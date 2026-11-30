@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from acf.config import Settings
+from acf.providers.andrewsimms import AndrewSimms
 from acf.providers.base import Provider, UnavailableSource
+from acf.providers.hyundainz import HyundaiNZ
 from acf.providers.twocheapcars import TwoCheapCars
 
 CHECKED = "2026-11-30"
@@ -95,6 +97,50 @@ UNAVAILABLE: list[UnavailableSource] = [
         "Site returns HTTP 403 to automated clients (bot protection). Not bypassed by design.",
         f"HTTP 403 observed {CHECKED}",
     ),
+    UnavailableSource(
+        "giltrap",
+        "Giltrap group (incl. Kia North Shore)",
+        "https://www.giltrap.com",
+        "unavailable",
+        "Terms of use: you must not 'use any data gathering and extraction tools or software to extract information from the "
+        "Internet Sites'. Written permission required.",
+        f"giltrap.com/terms-of-use (read {CHECKED})",
+    ),
+    UnavailableSource(
+        "ingham",
+        "Ingham Driven (incl. Auckland Kia/Hyundai branches)",
+        "https://www.inghamdriven.nz",
+        "unavailable",
+        "Terms: 'No other use, including reproducing, adapting, distributing, storing ... any material appearing on this Site "
+        "is allowed without our written permission.'",
+        f"inghamdriven.nz/terms-and-conditions/1/549/ (read {CHECKED})",
+    ),
+    UnavailableSource(
+        "ebbett",
+        "Ebbett group (incl. Pukekohe Kia/Hyundai)",
+        "https://www.ebbett.co.nz",
+        "unavailable",
+        "Terms: content 'should not be changed, copied, reproduced, sold, rented, used ... in any other way without the prior "
+        "written permission of the Ebbett Group'.",
+        f"ebbett.co.nz/terms-and-conditions (read {CHECKED})",
+    ),
+    UnavailableSource(
+        "kianz",
+        "Kia NZ (national)",
+        "https://www.kia.co.nz",
+        "unavailable",
+        "No national used-car listing exists (/used-cars/ redirects to the home page); used Kias are listed by individual "
+        "dealers (Andrew Simms Auckland Central Kia is integrated; Giltrap/Ingham/Ebbett prohibit automation).",
+        f"kia.co.nz (checked {CHECKED})",
+    ),
+    UnavailableSource(
+        "genesisnz",
+        "Genesis NZ",
+        "https://www.genesis.com",
+        "unavailable",
+        "No reachable NZ used-vehicle listing found (genesis.com/nz/en returned 404; genesis.co.nz did not resolve).",
+        f"connection attempts {CHECKED}",
+    ),
 ]
 
 
@@ -103,6 +149,10 @@ def build_providers(settings: Settings) -> list[Provider]:
     out: list[Provider] = []
     if "twocheapcars" in wanted:
         out.append(TwoCheapCars(min_year=settings.min_year))
+    if "andrewsimms" in wanted:
+        out.append(AndrewSimms(min_year=settings.min_year))
+    if "hyundainz" in wanted:
+        out.append(HyundaiNZ(min_year=settings.min_year))
     if "fixture" in wanted:
         if not settings.allow_fixture_provider:
             raise RuntimeError("fixture provider requested but ACF_ALLOW_FIXTURE_PROVIDER is not set")

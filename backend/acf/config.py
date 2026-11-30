@@ -68,7 +68,7 @@ class Settings:
     refresh_rate_limit_per_hour: int = field(default_factory=lambda: _int("ACF_REFRESH_PER_HOUR", 6))
     enroll_code_ttl_minutes: int = field(default_factory=lambda: _int("ACF_ENROLL_TTL_MIN", 15))
     retention_days: int = field(default_factory=lambda: _int("ACF_RETENTION_DAYS", 180))
-    providers_enabled: str = field(default_factory=lambda: _env("ACF_PROVIDERS", "twocheapcars"))  # type: ignore[arg-type]
+    providers_enabled: str = field(default_factory=lambda: _env("ACF_PROVIDERS", "twocheapcars,hyundainz,andrewsimms"))  # type: ignore[arg-type]
     allow_fixture_provider: bool = field(default_factory=lambda: _bool("ACF_ALLOW_FIXTURE_PROVIDER", False))
 
     @property

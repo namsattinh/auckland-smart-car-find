@@ -64,3 +64,14 @@ def test_mandatory_confirmed_requires_high_confidence():
     indirect = ev(["Touchscreen", "EyeSight", "Blind Spot Monitor"])
     ok, problems = e.mandatory_confirmed(indirect)
     assert not ok and any("indirect" in p for p in problems)
+
+
+def test_hyundai_kia_terms():
+    r = ev(
+        desc="Smart Cruise Control with Stop & Go | Blind Spot Collision-Avoidance Assist | Lane Keep Assist & "
+        "Forward Collision Avoidance | Dual 12.3'' Panoramic Displays (Digital Cluster + Touchscreen) | Lane Following Assist"
+    )
+    assert all(r[f].status == "confirmed" and r[f].confidence == "high" for f in e.MANDATORY)
+    assert r["lane_centering"].status == "confirmed"
+    assert ev(desc="Forward Collision Warning")["aeb"].status == "unknown"  # warning only is not AEB
+    assert ev(desc="FCA dealer group vehicle")["aeb"].status == "unknown"  # ambiguous abbreviation not used

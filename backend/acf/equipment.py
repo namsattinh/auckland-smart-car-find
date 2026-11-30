@@ -68,7 +68,11 @@ _POSITIVE: list[tuple[str, str, str]] = [
         r"autonomous\s+emergency\s+brak|automatic\s+emergency\s+brak|emergency\s+brak(e|ing)|(?-i:\bAEB\b)|"
         r"pre[\s-]?collision\s+brak|collision\s+mitigation\s+brak|(?-i:\bCMBS\b)|smart\s+city\s+brake|(?-i:\bSCBS\b)|"
         r"forward\s+collision\s+mitigation|(?-i:\bFCM\b)|intelligent\s+emergency\s+brak|collision\s+avoidance\s+brak|"
-        r"smart\s+brake\s+support|(?-i:\bSBS\b)|autonomous\s+brak",
+        r"smart\s+brake\s+support|(?-i:\bSBS\b)|autonomous\s+brak|"
+        # Hyundai/Kia name for their AEB; official manuals: "Emergency braking ... braking is assisted with strong braking
+        # power" (ownersmanual.kia.com MQ4 t00434, ownersmanual.hyundai.com SX2HEV id1ebffc4df2e). "FCA" alone is not
+        # used: it is ambiguous on multi-brand dealer pages (Fiat Chrysler Automobiles).
+        r"forward\s+collision[\s-]+avoidance",
         "high",
     ),
     ("aeb", r"pre[\s-]?collision\s+(safety\s+)?system|(?-i:\bPCS\b)|honda\s+sensing|eyesight|safety\s+sense", "medium"),
@@ -76,7 +80,11 @@ _POSITIVE: list[tuple[str, str, str]] = [
     ("android_auto", r"android\s*auto", "high"),
     ("lane_keep_assist", r"lane\s+keep(ing)?\s+assist|(?-i:\bLKA\b)|(?-i:\bLKAS\b)", "high"),
     ("lane_departure_warning", r"lane\s+departure|(?-i:\bLDW\b)|(?-i:\bLDA\b)", "high"),
-    ("lane_centering", r"lane\s+(centring|centering|trace)|lane\s+tracing", "high"),
+    (
+        "lane_centering",
+        r"lane\s+(centring|centering|trace)|lane\s+tracing|lane\s+following\s+assist|highway\s+driving\s+assist",
+        "high",
+    ),
     (
         "camera_360",
         r"360[\s°-]*(degree\s+)?(camera|view|monitor)|around\s+view|surround\s+view|panoramic\s+view\s+monitor|multi[\s-]?terrain\s+monitor",
