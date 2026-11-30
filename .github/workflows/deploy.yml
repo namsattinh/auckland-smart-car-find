@@ -1,6 +1,7 @@
 name: Deploy backend
 # Deploys (or rolls back) a published release to the shared Oracle VM through the acfdeploy forced command.
 # Requires CI green on main; requires repository secrets ACF_DEPLOY_SSH_KEY, ACF_DEPLOY_HOST, ACF_DEPLOY_KNOWN_HOSTS.
+# Run: gh workflow run deploy.yml -R namsattinh/auckland-smart-car-find -f action=deploy -f version=vX.Y.Z -f confirm="I APPROVE deploy vX.Y.Z"
 on:
   workflow_dispatch:
     inputs:
