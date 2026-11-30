@@ -35,7 +35,17 @@ Machine-readable copy: `GET /api/v1/providers` (from `backend/acf/providers/regi
   - invalid ID → HTTP 200 soft-404 titled "Sorry - Not Found";
   - live listing → canonical URL + matching "Stock Code".
 
-## Re-evaluation with the sourced equipment KB (same live data)
+## V2 fresh live run (2026-11-30 13:59–14:03 UTC, V2 code + Vehicle Knowledge Database)
+- 91 listing pages checked, 91 verified active, 0 verification failures.
+- 53 in Auckland (all 2016+); 50 with advertised price ≤ NZD 30,000.
+- Classification: **0 confirmed · 37 potential · 54 rejected**.
+  - Rejected: 38 outside Auckland, 14 not SUV/crossover, 2 over budget.
+- Duplicates: none (single source, distinct stock numbers).
+- 6 potential matches are one item from confirmation (touchscreen): 4 × C-HR Hybrid G and 2 × CX-5 20S Proactive New Shape. Details: VEHICLE_KNOWLEDGE_REPORT.md.
+- Trade Me: see TRADEME_INTEGRATION_REPORT.md (no authorised integration; 0 % coverage; request prepared).
+- Owner-submitted listings: `POST /api/v1/imports`, kept separate from the active lists.
+
+## Re-evaluation with the sourced equipment KB (earlier V1 data)
 With the official Toyota and Mazda entries, the Auckland Toyota C-HR **G** (4 listings) and Mazda CX-5 **PROACTIVE** (2 listings) now have ACC, BSM and AEB confirmed by manufacturer documents. They are still "unverified" for one reason only: **touchscreen** is not evidenced (JDM head units are usually dealer- or aftermarket-fitted). C-HR **S** grades also lack BSM, as the source says.
 
 ## Known coverage limitations

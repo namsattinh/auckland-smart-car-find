@@ -21,8 +21,10 @@
 | `db.py`, `migrations/` | SQLite (WAL, FK, busy timeout, 4 MB cache), ordered migrations, seed of default settings |
 | `http.py` | Polite, SSRF-safe client: https only, host allowlist per provider (checked on every redirect), no IP literals, robots.txt (wildcards), min interval, body cap |
 | `providers/` | `Provider` contract (`discover`, `fetch` → `PageResult`); `twocheapcars.py` adapter; `registry.py` (enabled providers + investigated-but-unavailable list); `fixture.py` (synthetic, tests only) |
-| `equipment.py` | Evidence extraction (listing features/title/description, knowledge base), strict non-equivalences |
-| `matching.py` | Mandatory gates → confirmed / unverified / rejected; 0–100 internal score |
+| `knowledge.py`, `data/vehicle_knowledge.json` | Vehicle Knowledge Database: cited variants + standard/optional equipment, variant matching (make/model/market/year/grade), DB sync, research tasks |
+| `equipment.py` | Per-car equipment states from listing text + exact-variant knowledge; strict non-equivalences |
+| `imports.py` | Owner-submitted listings (manual import); permitted provider URLs verified, others never fetched |
+| `matching.py` | Mandatory gates → confirmed / potential / rejected (+ unverified basics, availability_unknown); 0–100 internal score |
 | `dedup.py` | VIN / plate exact; conservative cross-source fuzzy; representative selection |
 | `pipeline.py` | Collection run, persistence of every outcome, re-evaluation, pre-send revalidation, current list |
 | `worker.py` | Daily report state machine (Pacific/Auckland), manual jobs, overlap prevention, restart recovery, retention |
@@ -37,7 +39,8 @@
 verified_at, ORC, drive-away price, synthetic flag) · `vehicles` (dedup groups) · `listing_verifications`
 (every check: HTTP status, final URL, outcome, price seen, changes) · `vehicle_specifications` (per-feature
 evidence, source, confidence, date) · `vehicle_matching_results` · `collection_runs` · `provider_runs` ·
-`daily_reports` (one per Auckland date) · `email_deliveries` (unique per date+recipient) · `scheduled_jobs`
+`daily_reports` (one per Auckland date) · migration 0002: `knowledge_sources`, `vehicle_variants`, `variant_equipment`,
+`variant_characteristics`, `listing_variant_matches`, `research_tasks`, `manual_imports`, plus potential/uncertainty columns · · `email_deliveries` (unique per date+recipient) · `scheduled_jobs`
 (unique partial index: one running job) · `devices` · `enrollment_codes` · `application_events` · `kv`.
 
 ## Key decisions

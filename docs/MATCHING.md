@@ -1,11 +1,15 @@
 # Matching, equipment evidence and validation rules
 
-## Classification
-| Class | Meaning | Shown in app / email |
+## Classification (V2: three levels)
+| Class | Rule | Shown |
 |---|---|---|
-| confirmed | Every mandatory rule is met **with evidence**; the listing was verified active within 26 h (app) or within 60 min (email) | yes |
-| unverified | Nothing definitely fails, but something mandatory is unknown | no |
-| rejected | A mandatory rule definitely fails | no |
+| **confirmed** | Basics met (Auckland, 2016+, SUV/crossover); verified active within 26 h (app) or 60 min (email); drive-away price (price + mandatory ORC + fee allowance) known and within budget; touchscreen, ACC, BSM and AEB each **evidenced** with high confidence, either by the listing (CONFIRMED_PRESENT) or by exact-variant standard specification (INFERRED_FROM_STANDARD_SPECIFICATION) | app "Confirmed Matches", email "CONFIRMED MATCHES" |
+| **potential** | Basics met; verified active; **advertised** price within budget; no confirmed mandatory failure; but at least one mandatory item still uncertain after research. Uncertain items: equipment UNKNOWN, only indirect evidence, or on-road costs unknown. The uncertainties are listed per car | app "Potential Matches" (with an uncertainty note), email "POTENTIAL MATCHES - NOT FULLY VERIFIED" |
+| **rejected** | A confirmed mandatory failure: outside Auckland, older than 2016, over budget, not an SUV, mandatory equipment CONFIRMED_ABSENT, or sold/expired/withdrawn | never |
+| unverified | A basic fact (location, year, body, price) could not be read | never |
+| availability_unknown | Not verified active recently: temporarily unavailable, verification failed, or stale | never |
+
+Missing advertisement text is **never** evidence of absence. Unknown equipment alone never rejects a car.
 
 ## Mandatory rules (all must pass)
 1. The listing is `active` (see validation) and verified recently (`ACF_VERIFY_MAX_AGE_HOURS`, default 26).
@@ -31,9 +35,14 @@ Evidence sources, in order:
   - BSM: "blind spot", "BSM", "rear vehicle monitoring";
   - AEB: "autonomous/automatic emergency braking", "emergency brake", "pre-collision braking", "smart city brake support", "CMBS", "FCM";
   - touchscreen: "touch screen", "touch panel".
-- **Knowledge base** (`backend/acf/data/equipment_kb.json`): standard equipment for an exact make/model/year range/grade/market (JDM vs NZ-new). Every entry must cite a source that was actually read.
+- **Vehicle Knowledge Database** (`backend/acf/data/vehicle_knowledge.json` → tables `knowledge_sources`, `vehicle_variants`, `variant_equipment`; module `knowledge.py`): standard equipment for an exact make/model/market (JDM ≠ NZ-new)/year range/grade pattern. Every non-UNKNOWN state must cite a source that was actually read (validated at load).
+  - Variant states: STANDARD, OPTIONAL, NOT_AVAILABLE, UNKNOWN.
+  - Individual-car states: CONFIRMED_PRESENT (listing), CONFIRMED_ABSENT (listing says not fitted, or NOT_AVAILABLE for a non-retrofittable feature), INFERRED_FROM_STANDARD_SPECIFICATION, UNKNOWN.
+  - OPTIONAL equipment needs evidence about the individual car.
+  - Grade-specific variants override generic ones. Conflicting facts at the same specificity become UNKNOWN.
+  - "Originally fitted" does not prove the system still works; listing evidence of absence overrides the spec.
 
-Current KB entries (all `market: JDM`, confidence high):
+Current knowledge entries (all `market: JDM`, confidence high; full list in VEHICLE_KNOWLEDGE_REPORT.md):
 - **Toyota C-HR 2016–2019:**
   - Toyota Safety Sense P on all grades, which gives ACC and AEB (Toyota releases of 14 Dec 2016 and 26 Nov 2014);
   - Blind Spot Monitor on G and G-T.
@@ -62,7 +71,15 @@ Short abbreviations are matched case-sensitively, so "acc." is not ACC.
 
 Optional features never cause rejection; they only raise the ranking: CarPlay, Android Auto, lane keep/departure, lane centring, 360° camera, HUD, premium audio, sunroof, electric/memory seats, leather.
 
+## Research backlog
+Each unresolved mandatory item of a potential match becomes a `research_tasks` row, keyed by make|model|year|grade|market|feature.
+- Reasons: `no_variant_knowledge`, `feature_unknown`, `optional_needs_listing_evidence`, `conflict`.
+- Priority: listings affected × 10, plus 40 if it is the only open item (plus 20 if one of two).
+- Tasks marked done are never reopened automatically.
+- Visible at `GET /api/v1/research/backlog`.
+
 ## Internal score (0–100, never shown in email)
+Confirmed matches are sorted by score. Potential matches are sorted by number of open items first (fewest first), then by score.
 | Component | Weight | Rule |
 |---|---|---|
 | Reliability / maintenance tier (estimate) | 25 | Toyota/Lexus 1.0, Honda/Mazda 0.9, Mitsubishi/Hyundai/Kia/Suzuki 0.8, Subaru 0.75, Nissan 0.7, other 0.5 |

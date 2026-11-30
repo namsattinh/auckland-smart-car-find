@@ -1,6 +1,6 @@
 # CLAUDE.md — instructions for any AI coding agent on Auckland Smart Car Finder
 
-Read first: `REQUIREMENTS.md` (owner's authoritative requirements, summarised), `PROJECT_HANDOVER.md` (current state),
+Read first: `REQUIREMENTS.md` (owner's authoritative requirements: master prompt V1 + **Master Prompt Update V2.0**, which wins on conflicts), `PROJECT_HANDOVER.md` (current state),
 `ARCHITECTURE.md`, `PROVIDER_COVERAGE.md`, `DEPLOYMENT.md`, `docs/MATCHING.md`, `docs/SCHEDULER.md`, `docs/SECURITY.md`.
 
 ## What this is
@@ -11,15 +11,26 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
 
 ## Non-negotiable rules
 - **Accuracy over quantity.** Never fabricate listings, specifications, test results, deployments or email delivery.
-  Unknown ≠ no. Missing mandatory evidence ⇒ "unverified", never "confirmed".
+  Unknown ≠ no. Missing mandatory evidence ⇒ at most "potential", never "confirmed".
 - Mandatory: Auckland; SUV/crossover; year ≥ 2016; drive-away price (price + mandatory ORC) ≤ configured max
   (default NZD 30,000); touchscreen, Adaptive Cruise Control, Blind Spot Monitoring, AEB each **evidenced**.
   Cruise control ≠ ACC; parking sensors ≠ BSM; collision warning ≠ AEB; navigation/CarPlay ≠ touchscreen.
+- Three levels (docs/MATCHING.md): **confirmed** (all mandatory evidenced), **potential** (basics met, verified active,
+  advertised price within budget, no confirmed failure, but equipment/ORC uncertain — shown in a separate section with
+  the open items), **rejected** (confirmed failure). Unverified availability is never shown. Missing ad text ≠ absence.
+- Two databases: listings (`vehicle_listings`…) and the **Vehicle Knowledge Database** (`acf/data/vehicle_knowledge.json`
+  → `vehicle_variants`/`variant_equipment`; STANDARD/OPTIONAL/NOT_AVAILABLE/UNKNOWN; JDM ≠ NZ-new). Exact-variant
+  official standard equipment may confirm a feature (INFERRED_FROM_STANDARD_SPECIFICATION); OPTIONAL needs per-car
+  evidence. Every fact cites a source actually read; never invent. Research tasks are generated automatically
+  (`research_tasks`); resolving them = adding cited JSON entries (see VEHICLE_KNOWLEDGE_REPORT.md).
+- **Trade Me is a critical priority but has no authorised integration** (TRADEME_INTEGRATION_REPORT.md). Never scrape
+  it or bypass its bot protection; manual imports (`/api/v1/imports`) never fetch unauthorised pages.
 - Listings must be revalidated shortly before each email. HTTP 200 alone is not proof; temporary failures are not
   proof of sale.
 - Only legitimate data access: official APIs/feeds, or public pages where robots.txt and terms permit. Never bypass
   CAPTCHA, auth, rate limits or bot protection. Record unavailable sources in `providers/registry.py` + PROVIDER_COVERAGE.md.
-- Email: exactly six fields per vehicle (name, odometer, fuel, year, price, link); no photos/ads/scores; one message
+- Email: sections CONFIRMED MATCHES / POTENTIAL MATCHES - NOT FULLY VERIFIED; exactly six fields per vehicle (name,
+  odometer, fuel, year, price — "+ on-road costs (unknown)" when ORC unknown — link); no photos/ads/scores; one message
   per recipient; at most one daily email per Auckland date; "accepted" ≠ delivered.
 - Security: no secrets in git; `.env.example` only; device tokens stored hashed; HTTPS only; synthetic test data only.
 - **NASDAQ Scanner protection:** never modify its repo, files (`/opt|/var/lib|/etc/nasdaq-scanner-v2`, `nsv2*` units,
@@ -43,9 +54,9 @@ uv venv -p 3.12 .venv && . .venv/bin/activate && uv pip sync backend/requirement
 (cd backend && python -m pytest -q && ruff check acf tests && ruff format --check acf tests)
 python scripts/membench.py --listings 400        # memory budget for the 1 GB VM
 (cd android/app && flutter analyze && flutter test)
-bash scripts/build_release.sh v1.0.0              # backend tarball in dist/
+bash scripts/build_release.sh v2.0.0              # backend tarball in dist/
 bash scripts/build_apk.sh                         # APK in dist/
-bash scripts/package_zip.sh v1.0.0                # reconstructable ZIP
+bash scripts/package_zip.sh v2.0.0                # reconstructable ZIP
 bash scripts/dev.sh setup|start|enroll|collect    # local run (synthetic provider by default)
 ```
 

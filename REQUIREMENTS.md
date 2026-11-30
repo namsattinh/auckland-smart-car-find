@@ -52,3 +52,66 @@ Status legend: ✅ implemented and tested here · 🟡 implemented, verification
 | 40 | Both apps run without contention | 🟡 | Measured 41/62 MB, slice cap 220 MB; VM check pending |
 | 41 | APK doesn't replace the NASDAQ app | ✅ | unique applicationId |
 | 42 | Independent upgrade/rollback | ✅/🟡 | `acf-deploy` rollback (CI vm-e2e pending first CI run) |
+
+---
+
+# Master Prompt Update V2.0 (2026-11-30) — summary and acceptance status
+
+V2 consolidates V1 and wins on conflicts. It adds:
+- a separate **Vehicle Knowledge Database**: independent, cited specifications; standard vs optional equipment; JDM ≠ NZ-new;
+- **three-level classification** (confirmed / potential / rejected);
+- **Trade Me as a critical priority**, investigated through every legitimate method;
+- an automatic research backlog;
+- separate Confirmed/Potential sections in the app and email;
+- reports TRADEME_INTEGRATION_REPORT.md and VEHICLE_KNOWLEDGE_REPORT.md.
+
+Legend: ✅ implemented and tested · 🟡 implemented, verification pending (deploy/device/authorisation) · ⛔ blocked · ❌ not done.
+
+| AC | Criterion | Status | Evidence / blocker |
+|---|---|---|---|
+| 01 | Preserve working functionality | ✅ | All V1 tests kept (updated only where V2 changed the rules) |
+| 02 | No unnecessary rebuild | ✅ | Additive migration 0002; same stack |
+| 03 | NASDAQ unaffected | 🟡 | Nothing touched; VM before/after check runs with the owner's deploy |
+| 04 | Independent Car Finder | ✅ | Own repo, DB, services, port, users, APK id |
+| 05 | Real listings collected | ✅ | Fresh run: 91 active (2 Cheap Cars) |
+| 06 | Additional permitted providers investigated/implemented | ✅/⛔ | 12 sources investigated; only 2 Cheap Cars permits automation (PROVIDER_COVERAGE.md) |
+| 07 | Trade Me high priority | ✅ | TRADEME_INTEGRATION_REPORT.md |
+| 08 | All reasonable legitimate Trade Me methods investigated | ✅ | 8 methods |
+| 09 | Accurate Trade Me status | ✅ | "No authorised integration, 0 % coverage" |
+| 10 | Authorisation request prepared | ✅ | docs/PERMISSION_REQUESTS.md §1 (not sent; the owner sends it) |
+| 11 | No unauthorised Trade Me access | ✅ | No scraping; imports never fetch Trade Me pages (test) |
+| 12 | Listing DB operational | ✅ | |
+| 13 | Knowledge DB operational | ✅ | Migration 0002, knowledge.py, sync, tests |
+| 14 | Independent technical research | ✅ | 6 official manufacturer sources read |
+| 15 | Persistent reusable knowledge | ✅ | Versioned JSON synced to DB; reused on every run |
+| 16 | Accurate variant identification | ✅ | Make/model/market/year/grade, confidence recorded (21 high / 13 medium / 57 none) |
+| 17 | Distinguish markets | ✅ | test_markets_are_never_equated |
+| 18 | Distinguish standard/optional | ✅ | OPTIONAL needs per-car evidence (tests) |
+| 19 | Missing ad info is not automatic rejection | ✅ | 37 potential instead of hidden |
+| 20 | Mandatory equipment verified with evidence | ✅ | |
+| 21 | Unknown not confirmed | ✅ | |
+| 22 | Confirmed absence rejected | ✅ | tests |
+| 23–25 | Correct confirmed / potential / rejected | ✅ | test_matching (V2 cases) |
+| 26 | Unverified availability not active | ✅ | `availability_unknown` never shown |
+| 27 | Reprocess real 2 Cheap Cars data | ✅ | Fresh run 2026-11-30 13:59 UTC |
+| 28 | Before/after results | ✅ | VEHICLE_KNOWLEDGE_REPORT.md |
+| 29–31 | Android Confirmed / Potential sections; no rejected | ✅ | Flutter tests |
+| 32–40 | Settings, time, DST, recipients, persistence, refresh (no email) | ✅ | V1 tests retained |
+| 41 | Separate email sections | ✅ | test_email |
+| 42 | Six fields | ✅ | |
+| 43 | Revalidate before email | ✅ | Confirmed **and** potential re-checked |
+| 44–46 | Dedup, remove sold/expired, failure ≠ zero results | ✅ | |
+| 47–48 | Actual coverage, no pretend searches | ✅ | |
+| 49 | Daily operation independent of Claude | ✅/🟡 | Worker on the VM; deploy pending |
+| 50 | Accurate enrichment capability | ✅ | Report: backlog automated, research manual/dev-session |
+| 51 | Works with phone/computer off | 🟡 | After deploy |
+| 52 | Installable APK | 🟡 | Built (debug-signed); release key needs the owner's setup |
+| 53 | APK does not interfere with NASDAQ | ✅ | Unique applicationId |
+| 54–55 | Tests implemented, executed and documented | ✅ | TEST_REPORT.md |
+| 56–58 | No fake listings/specs, no secrets in git | ✅ | |
+| 59 | Backup/restore | ✅ | Unit tests and CI vm-e2e |
+| 60 | Independent upgrade/rollback | ✅ | CI vm-e2e |
+| 61 | Reconstructable ZIP | ✅ | auckland-smart-car-finder-v2.0.0.zip |
+| 62 | Another agent can continue | ✅ | CLAUDE.md, handover, reports |
+| 63 | Acceptable Oracle resources | 🟡 | Measured 42/59 MB; VM check at deploy |
+| 64 | Actual costs reported | ✅ | NZD 0/month |

@@ -1,5 +1,25 @@
 # Test report
 
+## V2.0.0 (2026-11-30, development sandbox) — EXECUTED
+| Suite | Tests | Result |
+|---|---|---|
+| backend total (unit + mock integration, synthetic) | **167** | **167 passed** |
+| — new `test_knowledge.py` | 17 | pass: standard-spec inference, grade override, OPTIONAL needs per-car evidence, retrofittable vs non-retrofittable NOT_AVAILABLE, conflicts → UNKNOWN, JDM ≠ NZ-new, year range, missing ad ≠ absence, negation beats spec, validation rejects uncited/malformed knowledge, shipped knowledge valid, DB sync idempotent, research tasks upsert and never reopen done |
+| — `test_matching.py` (V2) | 18 | pass: potential vs confirmed vs rejected, unknown ORC → potential (not rejected) unless the advertised price is over budget, indirect evidence → potential, confirmed absence rejects, stale / temporarily unavailable / verification-failed → availability_unknown (hidden), unknown basics → unverified (hidden) |
+| — `test_email.py` (V2) | 9 | pass: CONFIRMED / POTENTIAL sections, six fields in both, "+ on-road costs (unknown)", "No confirmed matches today." |
+| — `test_api.py` (V2) | 39 | pass: potential list + uncertainties, research backlog, knowledge summary, history potential count, manual import (Trade Me URL not fetched, not listed; permitted-provider URL verified), auth on all new endpoints |
+| — `test_worker.py` (V2) | 16 | pass incl. potential-only daily email |
+| Flutter | **12** | **12 passed**; `flutter analyze` clean. New: Potential section, uncertainty note, unknown-ORC price |
+| Static | — | ruff clean; ShellCheck clean; pip-audit: no known vulnerabilities |
+| Memory | — | worker 42 MB, API 59 MB peak (budgets 120 / 90) |
+| Live (real 2 Cheap Cars, 2026-11-30 13:59–14:03 UTC) | — | 91 checked, 91 active, 0 failures; 0 confirmed, 37 potential, 54 rejected (details in VEHICLE_KNOWLEDGE_REPORT.md) |
+| Trade Me live tests | — | **not executed**: no authorised access (TRADEME_INTEGRATION_REPORT.md) |
+| Device, deployment, real email | — | **not executed**: owner actions pending |
+
+---
+
+# V1 test report (kept for history)
+
 _Run 2026-11-30 (NZDT) in the development sandbox (Linux x86-64, Python 3.12, Flutter 3.47.9). Only tests that were
 actually executed are reported as passed._
 

@@ -1,33 +1,32 @@
 # Project handover — Auckland Smart Car Finder
 
-_Last updated: 2026-11-30 22:30 NZDT. Owner times Pacific/Auckland; technical times UTC._
+_Last updated: 2026-12-01 03:30 NZDT (v2.0.0). Owner times Pacific/Auckland; technical times UTC._
 
-## Status
+## Status (v2.0.0, Master Prompt Update V2.0)
 | Area | State |
 |---|---|
-| Repository | **github.com/namsattinh/auckland-smart-car-find** (branch `main`); created by owner 2026-11-30 |
-| Backend (FastAPI, SQLite, providers, validation, matching, dedup, scheduler, email, auth, backup) | Complete; 136 tests pass locally and in CI |
-| Android app (Flutter; Cars/Settings/History) | Complete; 11 tests + analyze pass locally and in CI; local APK is **debug-signed** |
-| Live data | 2 Cheap Cars works (real run: 89 active, 52 Auckland). **0 confirmed today.** After the sourced KB, the C-HR G and CX-5 PROACTIVE miss only touchscreen evidence |
-| Equipment KB | 6 entries from official Toyota (C-HR 2016 release, TSS 2014 release) and Mazda (CX-5 KF 2016 equipment table) documents |
-| CI | **All green** (run 46390933634): backend, flutter, gitleaks, shell, vm-e2e (real installer, forced-command deploy, rollback, isolation checks on a systemd runner) |
-| Production | **Not deployed.** Needs the owner's Cloud Shell run (signing setup + `acf_cloudshell_setup.sh`) |
+| Repository | github.com/namsattinh/auckland-smart-car-find (`main`) |
+| Backend | V2 complete in development: Vehicle Knowledge Database, three-level classification, research backlog, manual imports; 167 tests pass |
+| Android | Confirmed / Potential sections with uncertainty note; 12 tests pass; APK v2.0.0 built locally (**debug-signed**) |
+| Live data | Fresh 2 Cheap Cars run: 91 active, 53 Auckland → **0 confirmed · 37 potential · 54 rejected**; 6 potential matches need only touchscreen proof |
+| Knowledge | 9 variants, 6 official sources; touchscreen unresolved for all JDM variants (VEHICLE_KNOWLEDGE_REPORT.md) |
+| Trade Me | No authorised integration (API approval required and normally refused for personal use; scraping prohibited). Request drafted, not sent. Manual import works. TRADEME_INTEGRATION_REPORT.md |
+| CI | Green for v1 (run 46390933634); V2 run after push (see Actions) |
+| Production | **Not deployed**; needs the owner's Cloud Shell run |
 | NASDAQ Scanner | Not touched |
 
-## Progress checklist
-- [x] Phase 0: investigate sources, terms and robots; environment; NASDAQ docs (read-only)
-- [x] Phase 1: repo, schema, settings, auth, config
-- [x] Phase 2: live provider (2 Cheap Cars) + coverage registry; live run
-- [x] Phase 3: validation, dedup, matching, equipment evidence + sourced KB
-- [x] Phase 4: scheduler (DST), email (idempotent, six fields)
-- [x] Phase 5: Flutter app + APK (debug-signed)
-- [x] Phase 6: tests (136 backend + 11 Flutter), security checks, memory benchmark, local installer/deploy run
-- [x] Phase 7: CI / Release / Deploy workflows, GitHub repo, CI all green (run 46390933634)
-- [ ] Phase 7: release-signed APK (needs owner: `acf_android_signing_setup.sh`)
-- [ ] Phase 8: production deploy, real email, HTTPS route, NASDAQ before/after (needs owner Cloud Shell run)
-- [ ] Phase 8: real-device test (owner's phone)
-- [ ] Owner decision: "needs checking" list / source permissions / email alerts (see Owner actions)
-- [x] Phase 9: docs, ZIP package (rebuilt after each phase)
+## Progress checklist (V2 phases)
+- [x] Phase 0 audit and baseline (V1 preserved; additive migration)
+- [x] Phase 1 Knowledge DB, migrations, variant identification, evidence, backlog
+- [x] Phase 2 fresh 2 Cheap Cars run, reprocess, before/after
+- [x] Phase 3 classification, equipment, ranking, validation, regression
+- [x] Phase 4 Trade Me: all legitimate methods investigated; request drafted; manual import implemented
+- [x] Phase 5 provider expansion (investigated in V1; no new permitted source found)
+- [x] Phase 6 automated enrichment: backlog, reuse, re-classification (research itself is manual/dev-session)
+- [x] Phase 7 Android sections + email sections
+- [x] Phase 8 scheduler, email, refresh with V2 lists (tests)
+- [ ] Phase 9 signed APK, deployment, NASDAQ before/after (owner actions)
+- [x] Phase 10 docs, reports, ZIP v2.0.0
 
 ## Layout
 ```
@@ -54,7 +53,9 @@ See ARCHITECTURE.md → Data model and `backend/acf/migrations/0001_init.sql`.
   - `GET /cars`, `GET /cars/{id}` (incl. equipment evidence);
   - `GET|PUT /settings` (price, time, auto, recipients);
   - `POST /refresh`, `GET /refresh/{job_id}`;
-  - `GET /history`, `GET /emails`, `GET /providers`.
+  - `GET /history`, `GET /emails`, `GET /providers`;
+  - V2: `GET /cars` also returns `potential[]` (with `uncertainties`, `price_includes_orc`); `GET /research/backlog`;
+    `GET /knowledge/summary`; `GET|POST /imports`, `DELETE /imports/{id}` (owner-submitted listings, kept separate).
 
 ## Providers, validation, matching, scheduler, email
 - Providers: PROVIDER_COVERAGE.md.
@@ -119,4 +120,5 @@ Bump `backend/acf/__init__.py` and `android/app/pubspec.yaml`, add a CHANGELOG e
 2. In OCI Cloud Shell, run the signing setup and the Cloud Shell setup (DEPLOYMENT.md). They need: typed approvals, a Gmail **App Password** for the sender account (hidden input), and `ROUTE ACF` to approve the HTTPS route.
 3. Install the APK on the phone and enter the enrollment code.
 4. Optional legal decision: whether Turners e-mail alerts may be processed. Their Website Terms 4.2 restrict storing content.
-5. Product decision (asked 2026-11-30): add a separate "needs checking" list (all rules met except exactly one unevidenced item, e.g. touchscreen), and/or have Claude draft permission requests to Trade Me and Auckland dealer groups.
+5. ~~Product decision on a "needs checking" list~~: superseded by V2 (Potential section implemented).
+6. Send the Trade Me / dealer permission requests (docs/PERMISSION_REQUESTS.md) if wanted; confirm the two Trade Me help pages in a browser.
