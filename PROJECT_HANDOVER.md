@@ -11,7 +11,7 @@ _Last updated: 2026-12-01 03:30 NZDT (v2.0.0). Owner times Pacific/Auckland; tec
 | Live data | Fresh 2 Cheap Cars run: 91 active, 53 Auckland → **0 confirmed · 37 potential · 54 rejected**; 6 potential matches need only touchscreen proof |
 | Knowledge | 9 variants, 6 official sources; touchscreen unresolved for all JDM variants (VEHICLE_KNOWLEDGE_REPORT.md) |
 | Trade Me | No authorised integration (API approval required and normally refused for personal use; scraping prohibited). Request drafted, not sent. Manual import works. TRADEME_INTEGRATION_REPORT.md |
-| CI | Green for v1 (run 46390933634); V2 run after push (see Actions) |
+| CI | **v2.0.0 all green** (run 46436285793): backend, flutter, gitleaks, shell, vm-e2e |
 | Production | **Not deployed**; needs the owner's Cloud Shell run |
 | NASDAQ Scanner | Not touched |
 

@@ -11,6 +11,7 @@
 | — `test_worker.py` (V2) | 16 | pass incl. potential-only daily email |
 | Flutter | **12** | **12 passed**; `flutter analyze` clean. New: Potential section, uncertainty note, unknown-ORC price |
 | Static | — | ruff clean; ShellCheck clean; pip-audit: no known vulnerabilities |
+| GitHub Actions CI (run 46436285793, v2.0.0) | — | **all green**: backend, flutter (analyze, test, APK build), gitleaks, shell, vm-e2e (real installer, deploy, rollback on systemd) |
 | Memory | — | worker 42 MB, API 59 MB peak (budgets 120 / 90) |
 | Live (real 2 Cheap Cars, 2026-11-30 13:59–14:03 UTC) | — | 91 checked, 91 active, 0 failures; 0 confirmed, 37 potential, 54 rejected (details in VEHICLE_KNOWLEDGE_REPORT.md) |
 | Trade Me live tests | — | **not executed**: no authorised access (TRADEME_INTEGRATION_REPORT.md) |
