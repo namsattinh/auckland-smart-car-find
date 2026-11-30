@@ -1,0 +1,4 @@
+{
+  "_doc": "Standard-equipment knowledge base. Each entry MUST cite a source that was actually read. market: 'JDM' (Japanese import) or 'NZ-new'. Only confidence 'high' can confirm a mandatory feature. Feature values: true = standard, false = not standard (dealer option or unavailable); omit when unknown. See docs/MATCHING.md.",
+  "entries": []
+}

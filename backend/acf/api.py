@@ -1,0 +1,355 @@
+"""REST API (FastAPI). Versioned under /api/v1. OpenAPI at /api/v1/openapi.json.
+
+Public: GET /api/v1/health, POST /api/v1/auth/enroll (rate-limited, one-time codes).
+Everything else requires `Authorization: Bearer <device token>`.
+"""
+
+import json
+import re
+import sqlite3
+import threading
+import time
+from collections import defaultdict, deque
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, field_validator
+
+from acf import __version__, auth, db, pipeline, timeutil
+from acf.config import Settings, get_settings
+from acf.providers.registry import UNAVAILABLE, build_providers
+from acf.worker import Worker, enqueue_refresh
+
+EMAIL_RX = re.compile(
+    r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+)
+MAX_RECIPIENTS = 20
+
+
+def validate_email(v: str) -> str:
+    v = v.strip()
+    if len(v) > 254 or not EMAIL_RX.match(v) or ".." in v:
+        raise ValueError(f"invalid email address: {v!r}")
+    return v
+
+
+class SettingsIn(BaseModel):
+    max_price_nzd: int = Field(ge=1000, le=1_000_000, description="Maximum drive-away price incl. on-road costs")
+    delivery_time: str = Field(description="HH:MM, 24-hour, Pacific/Auckland")
+    auto_enabled: bool
+    recipients: list[str] = Field(default_factory=list, max_length=MAX_RECIPIENTS)
+
+    @field_validator("delivery_time")
+    @classmethod
+    def _time(cls, v: str) -> str:
+        timeutil.parse_hhmm(v)
+        return v
+
+    @field_validator("recipients")
+    @classmethod
+    def _rcpts(cls, v: list[str]) -> list[str]:
+        out, seen = [], set()
+        for e in v:
+            e = validate_email(e)
+            if e.lower() in seen:
+                raise ValueError(f"duplicate email address: {e}")
+            seen.add(e.lower())
+            out.append(e)
+        return out
+
+
+class EnrollIn(BaseModel):
+    code: str = Field(min_length=6, max_length=20)
+    device_name: str = Field(default="Android device", max_length=60)
+
+
+class RateLimiter:
+    def __init__(self, limit: int, window_s: int):
+        self.limit, self.window = limit, window_s
+        self.hits: dict[str, deque] = defaultdict(deque)
+        self.lock = threading.Lock()
+
+    def allow(self, key: str) -> bool:
+        now = time.monotonic()
+        with self.lock:
+            q = self.hits[key]
+            while q and now - q[0] > self.window:
+                q.popleft()
+            if len(q) >= self.limit:
+                return False
+            q.append(now)
+            return True
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    s = settings or get_settings()
+    providers = build_providers(s)
+    include_syn = any(p.synthetic for p in providers)
+    init = db.connect(s.db_path)
+    db.migrate(init)
+    with db.tx(init):
+        pipeline.sync_sources(init, providers)
+    init.close()
+
+    app = FastAPI(
+        title="Auckland Smart Car Finder API",
+        version=__version__,
+        openapi_url="/api/v1/openapi.json",
+        docs_url="/api/v1/docs",
+        redoc_url=None,
+    )
+    enroll_rl = RateLimiter(10, 3600)
+    refresh_rl = RateLimiter(s.refresh_rate_limit_per_hour, 3600)
+
+    def get_conn():
+        conn = db.connect(s.db_path, cross_thread=True)
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
+
+    def require_device(request: Request, conn: Conn) -> int:
+        h = request.headers.get("authorization", "")
+        token = h[7:].strip() if h.lower().startswith("bearer ") else None
+        dev = auth.check_token(conn, token)
+        if dev is None:
+            raise HTTPException(401, "authentication required", headers={"WWW-Authenticate": "Bearer"})
+        return dev
+
+    Device = Annotated[int, Depends(require_device)]
+
+    @app.exception_handler(ValueError)
+    async def _value_error(_req, exc: ValueError):
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+    @app.middleware("http")
+    async def _headers(request: Request, call_next):
+        resp = await call_next(request)
+        resp.headers["Cache-Control"] = "no-store"
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["Referrer-Policy"] = "no-referrer"
+        return resp
+
+    # ---- public --------------------------------------------------------------------------------
+    @app.get("/api/v1/health")
+    def health(conn: Conn):
+        ok = conn.execute("SELECT 1").fetchone()[0] == 1
+        last = conn.execute(
+            "SELECT status, finished_at FROM collection_runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        return {
+            "status": "ok" if ok else "degraded",
+            "version": __version__,
+            "schema": db.schema_version(conn),
+            "last_collection_status": last[0] if last else None,
+            "last_collection_at": last[1] if last else None,
+        }
+
+    @app.post("/api/v1/auth/enroll")
+    def enroll(body: EnrollIn, request: Request, conn: Conn):
+        ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[-1].strip()
+        if not enroll_rl.allow(ip):
+            raise HTTPException(429, "too many enrollment attempts; try again later")
+        token = auth.enroll(conn, body.code, body.device_name)
+        if not token:
+            raise HTTPException(400, "invalid or expired enrollment code")
+        return {"token": token}
+
+    # ---- private -------------------------------------------------------------------------------
+    def _worker(conn) -> Worker:
+        return Worker(conn, s, providers)
+
+    def _refresh_status(conn) -> dict | None:
+        r = conn.execute("SELECT * FROM scheduled_jobs ORDER BY requested_at DESC LIMIT 1").fetchone()
+        return _job(r) if r else None
+
+    def _job(r) -> dict:
+        return {
+            "job_id": r["id"],
+            "kind": r["kind"],
+            "status": r["status"],
+            "requested_at": r["requested_at"],
+            "started_at": r["started_at"],
+            "finished_at": r["finished_at"],
+            "progress": r["progress"],
+            "error": r["error"],
+        }
+
+    @app.get("/api/v1/me")
+    def me(dev: Device):
+        return {"device_id": dev}
+
+    @app.get("/api/v1/cars")
+    def cars(dev: Device, conn: Conn):
+        now = db.utcnow()
+        rows = pipeline.current_cars(conn, s, now, include_synthetic=include_syn)
+        last_ok = conn.execute(
+            "SELECT finished_at FROM collection_runs WHERE status IN ('succeeded','partial') ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        last = conn.execute(
+            "SELECT status, error, finished_at FROM collection_runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        return {
+            "count": len(rows),
+            "cars": [pipeline.car_public(r) for r in rows],
+            "last_successful_update_utc": last_ok[0] if last_ok else None,
+            "last_successful_update_local": timeutil.fmt_local(db.parse_iso(last_ok[0])) if last_ok else None,
+            "last_run_status": last[0] if last else None,
+            "last_run_error": last[1] if last else None,
+            "schedule": _worker(conn).next_scheduled(),
+            "refresh": _refresh_status(conn),
+            "verified_within_hours": s.verify_max_age_hours,
+        }
+
+    @app.get("/api/v1/cars/{listing_id}")
+    def car(listing_id: int, dev: Device, conn: Conn):
+        r = conn.execute(
+            "SELECT l.*, m.classification, m.reasons_json FROM vehicle_listings l LEFT JOIN vehicle_matching_results m ON m.listing_id=l.id WHERE l.id=?",
+            (listing_id,),
+        ).fetchone()
+        if not r or (r["is_synthetic"] and not include_syn):
+            raise HTTPException(404, "not found")
+        specs = [
+            dict(x)
+            for x in conn.execute(
+                "SELECT feature, status, source, evidence, confidence, verified_at FROM vehicle_specifications WHERE listing_id=?",
+                (listing_id,),
+            )
+        ]
+        d = pipeline.car_public(dict(r))
+        d.update(
+            status=r["status"],
+            status_reason=r["status_reason"],
+            classification=r["classification"],
+            reasons=json.loads(r["reasons_json"] or "[]"),
+            equipment=specs,
+            location=r["location"],
+            dealer=r["dealer"],
+        )
+        return d
+
+    def _settings_out(conn) -> dict:
+        us = pipeline.user_settings(conn)
+        rc = [r[0] for r in conn.execute("SELECT email FROM email_recipients ORDER BY id")]
+        return {
+            "max_price_nzd": us["max_price_nzd"],
+            "delivery_time": us["delivery_time"],
+            "timezone": "Pacific/Auckland",
+            "auto_enabled": us["auto_enabled"],
+            "recipients": rc,
+            "updated_at": us["updated_at"],
+            "schedule": _worker(conn).next_scheduled(),
+            "email_sender_configured": s.email_configured,
+        }
+
+    @app.get("/api/v1/settings")
+    def get_settings_ep(dev: Device, conn: Conn):
+        return _settings_out(conn)
+
+    @app.put("/api/v1/settings")
+    def put_settings(body: SettingsIn, dev: Device, conn: Conn):
+        before = pipeline.user_settings(conn)
+        with db.tx(conn):
+            conn.execute(
+                "UPDATE user_settings SET max_price_nzd=?, delivery_time=?, auto_enabled=?, updated_at=? WHERE id=1",
+                (body.max_price_nzd, body.delivery_time, int(body.auto_enabled), db.now_iso()),
+            )
+            conn.execute("DELETE FROM email_recipients")
+            for e in body.recipients:
+                conn.execute("INSERT INTO email_recipients(email, created_at) VALUES (?,?)", (e, db.now_iso()))
+            if before["delivery_time"] != body.delivery_time or before["auto_enabled"] != body.auto_enabled:
+                db.kv_set(conn, "schedule_changed_at", db.now_iso())
+            db.event(
+                conn,
+                "settings",
+                f"settings saved by device {dev}: price={body.max_price_nzd}, time={body.delivery_time}, auto={body.auto_enabled}, recipients={len(body.recipients)}",
+            )
+        if before["max_price_nzd"] != body.max_price_nzd:
+            pipeline.reevaluate_all(conn, s, providers, db.utcnow(), None)  # no network; re-applies the budget
+        return _settings_out(conn)
+
+    @app.post("/api/v1/refresh", status_code=202)
+    def refresh(dev: Device, conn: Conn):
+        if not refresh_rl.allow(f"dev{dev}"):
+            raise HTTPException(429, "refresh limit reached; try again later")
+        jid, created = enqueue_refresh(conn)
+        r = conn.execute("SELECT * FROM scheduled_jobs WHERE id=?", (jid,)).fetchone()
+        return {**_job(r), "created": created}
+
+    @app.get("/api/v1/refresh/{job_id}")
+    def refresh_status(job_id: str, dev: Device, conn: Conn):
+        r = conn.execute("SELECT * FROM scheduled_jobs WHERE id=?", (job_id,)).fetchone()
+        if not r:
+            raise HTTPException(404, "job not found")
+        return _job(r)
+
+    @app.get("/api/v1/history")
+    def history(dev: Device, conn: Conn, limit: int = 30):
+        limit = max(1, min(limit, 200))
+        rows = conn.execute(
+            """SELECT r.*, d.status AS email_status, d.email_summary, d.note AS report_note
+               FROM collection_runs r LEFT JOIN daily_reports d ON d.run_id = r.id ORDER BY r.id DESC LIMIT ?""",
+            (limit,),
+        ).fetchall()
+        out = []
+        for r in rows:
+            start = db.parse_iso(r["started_at"])
+            out.append(
+                {
+                    "run_id": r["id"],
+                    "kind": r["kind"],
+                    "status": r["status"],
+                    "started_local": timeutil.fmt_local(start),
+                    "started_utc": r["started_at"],
+                    "finished_utc": r["finished_at"],
+                    "listings_collected": r["listings_collected"],
+                    "confirmed_matches": r["confirmed_matches"],
+                    "removed_listings": r["removed_listings"],
+                    "providers_ok": r["providers_ok"],
+                    "providers_failed": r["providers_failed"],
+                    "error": r["error"],
+                    "email_status": r["email_status"] or ("not applicable (manual refresh)" if r["kind"] == "manual" else None),
+                    "email_summary": json.loads(r["email_summary"]) if r["email_summary"] else None,
+                    "note": r["report_note"],
+                }
+            )
+        reports = [
+            dict(x)
+            for x in conn.execute(
+                "SELECT report_date, delivery_at_utc, status, email_summary, note FROM daily_reports ORDER BY report_date DESC LIMIT ?",
+                (limit,),
+            )
+        ]
+        return {"runs": out, "daily_reports": reports}
+
+    @app.get("/api/v1/emails")
+    def emails(dev: Device, conn: Conn, limit: int = 50):
+        rows = conn.execute(
+            "SELECT report_date, recipient, status, attempts, last_error, updated_at FROM email_deliveries ORDER BY id DESC LIMIT ?",
+            (max(1, min(limit, 500)),),
+        )
+        return {
+            "deliveries": [dict(r) for r in rows],
+            "note": "'accepted' means the sending server accepted the message; inbox delivery is not confirmed.",
+        }
+
+    @app.get("/api/v1/providers")
+    def providers_ep(dev: Device, conn: Conn):
+        rows = [dict(r) for r in conn.execute("SELECT * FROM listing_sources ORDER BY availability DESC, id")]
+        if not include_syn:
+            rows = [r for r in rows if r["id"] != "fixture"]
+        return {
+            "sources": rows,
+            "complete_market_coverage": False,
+            "note": "Coverage is limited to the working sources listed; it is not the complete Auckland market.",
+            "unavailable_count": len(UNAVAILABLE),
+        }
+
+    return app
+
+
+def app_factory() -> FastAPI:
+    return create_app()

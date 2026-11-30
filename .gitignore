@@ -1,0 +1,31 @@
+# secrets / local config
+.env
+*.env
+!.env.example
+*.jks
+*.keystore
+key.properties
+# data
+*.db
+*.db-wal
+*.db-shm
+*.db.gz
+backups/
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+# build outputs
+dist/
+build/
+*.apk
+*.aab
+*.zip
+# flutter
+android/app/.dart_tool/
+android/app/build/
+android/app/.flutter-plugins*
+android/app/android/local.properties
+android/app/android/.gradle/

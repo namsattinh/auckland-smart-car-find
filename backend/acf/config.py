@@ -1,0 +1,80 @@
+"""Environment-driven settings. No secrets have defaults; nothing secret is ever logged."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+def _env(name: str, default: str | None = None) -> str | None:
+    v = os.environ.get(name)
+    return v if v not in (None, "") else default
+
+
+def _int(name: str, default: int) -> int:
+    return int(_env(name, str(default)))  # type: ignore[arg-type]
+
+
+def _float(name: str, default: float) -> float:
+    return float(_env(name, str(default)))  # type: ignore[arg-type]
+
+
+def _bool(name: str, default: bool) -> bool:
+    return (_env(name, "1" if default else "0") or "").lower() in ("1", "true", "yes", "on")
+
+
+@dataclass(frozen=True)
+class Settings:
+    db_path: Path = field(default_factory=lambda: Path(_env("ACF_DB_PATH", "/var/lib/auckland-smart-car-finder/acf.db")))  # type: ignore[arg-type]
+    backup_dir: Path = field(default_factory=lambda: Path(_env("ACF_BACKUP_DIR", "/var/lib/auckland-smart-car-finder/backups")))  # type: ignore[arg-type]
+    timezone: str = "Pacific/Auckland"
+
+    # Matching rules (owner requirements; env-overridable, documented in docs/MATCHING.md)
+    min_year: int = field(default_factory=lambda: _int("ACF_MIN_YEAR", 2016))
+    preferred_max_km: int = field(default_factory=lambda: _int("ACF_PREFERRED_MAX_KM", 100_000))
+    # Mandatory regulated fees a dealer adds on top of price + ORC (e.g. Tyrewise stewardship fee).
+    extra_fee_allowance_nzd: int = field(default_factory=lambda: _int("ACF_EXTRA_FEE_ALLOWANCE_NZD", 40))
+
+    # Verification
+    verify_max_age_hours: float = field(default_factory=lambda: _float("ACF_VERIFY_MAX_AGE_HOURS", 26.0))
+    pre_send_verify_max_age_minutes: int = field(default_factory=lambda: _int("ACF_PRESEND_VERIFY_MAX_AGE_MIN", 60))
+
+    # Polite HTTP
+    http_timeout_s: float = field(default_factory=lambda: _float("ACF_HTTP_TIMEOUT_S", 25.0))
+    http_min_interval_s: float = field(default_factory=lambda: _float("ACF_HTTP_MIN_INTERVAL_S", 3.0))
+    user_agent: str = field(
+        default_factory=lambda: _env(
+            "ACF_USER_AGENT", "AucklandSmartCarFinder/1.0 (personal non-commercial; low-rate; robots.txt compliant)"
+        )
+    )  # type: ignore[arg-type]
+    max_detail_pages_per_run: int = field(default_factory=lambda: _int("ACF_MAX_DETAIL_PAGES", 400))
+
+    # Scheduler
+    min_lead_minutes: int = field(default_factory=lambda: _int("ACF_MIN_LEAD_MIN", 20))
+    max_lead_minutes: int = field(default_factory=lambda: _int("ACF_MAX_LEAD_MIN", 120))
+    catchup_hours: int = field(default_factory=lambda: _int("ACF_CATCHUP_HOURS", 12))
+    worker_poll_s: float = field(default_factory=lambda: _float("ACF_WORKER_POLL_S", 15.0))
+
+    # Email (sender account is configuration, recipients live in the DB)
+    smtp_host: str = field(default_factory=lambda: _env("ACF_SMTP_HOST", "smtp.gmail.com"))  # type: ignore[arg-type]
+    smtp_port: int = field(default_factory=lambda: _int("ACF_SMTP_PORT", 465))
+    smtp_user: str | None = field(default_factory=lambda: _env("ACF_SMTP_USER"))
+    smtp_password: str | None = field(default_factory=lambda: _env("ACF_SMTP_PASSWORD"), repr=False)
+    smtp_from: str | None = field(default_factory=lambda: _env("ACF_SMTP_FROM"))
+    email_max_attempts: int = field(default_factory=lambda: _int("ACF_EMAIL_MAX_ATTEMPTS", 3))
+
+    # API
+    refresh_rate_limit_per_hour: int = field(default_factory=lambda: _int("ACF_REFRESH_PER_HOUR", 6))
+    enroll_code_ttl_minutes: int = field(default_factory=lambda: _int("ACF_ENROLL_TTL_MIN", 15))
+    retention_days: int = field(default_factory=lambda: _int("ACF_RETENTION_DAYS", 180))
+    providers_enabled: str = field(default_factory=lambda: _env("ACF_PROVIDERS", "twocheapcars"))  # type: ignore[arg-type]
+    allow_fixture_provider: bool = field(default_factory=lambda: _bool("ACF_ALLOW_FIXTURE_PROVIDER", False))
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.smtp_user and self.smtp_password and self.smtp_from)
+
+
+def get_settings() -> Settings:
+    return Settings()

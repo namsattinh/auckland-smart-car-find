@@ -1,0 +1,107 @@
+import json
+
+from acf import pipeline
+from acf.providers.fixture import FixtureProvider
+from acf.synthetic import SyntheticSite
+from tests.conftest import good_car
+
+
+def run(conn, settings, providers, clock):
+    return pipeline.run_collection(conn, settings, providers, kind="manual", now_fn=clock)
+
+
+def cars(conn, settings, clock):
+    return pipeline.current_cars(conn, settings, clock(), include_synthetic=True)
+
+
+def test_collect_confirm_and_public_fields(conn, settings, provider, clock):
+    rid = run(conn, settings, [provider], clock)
+    r = conn.execute("SELECT * FROM collection_runs WHERE id=?", (rid,)).fetchone()
+    assert r["status"] == "succeeded" and r["listings_collected"] == 1 and r["confirmed_matches"] == 1
+    pub = pipeline.car_public(cars(conn, settings, clock)[0])
+    assert set(pub) >= {"name", "year", "odometer_km", "fuel", "price_nzd", "url"} and "score" not in pub
+    assert pub["price_nzd"] == 27000 + 755  # drive-away; tyre-fee allowance applied only to the budget check
+
+
+def test_sold_listing_removed_on_next_run(conn, settings, site, provider, clock):
+    run(conn, settings, [provider], clock)
+    site.cars["20001"].state = "removed"
+    clock.advance(hours=1)
+    rid = run(conn, settings, [provider], clock)
+    assert cars(conn, settings, clock) == []
+    assert conn.execute("SELECT removed_listings FROM collection_runs WHERE id=?", (rid,)).fetchone()[0] == 1
+    assert conn.execute("SELECT status FROM vehicle_listings").fetchone()[0] == "expired"
+
+
+def test_temporary_failure_is_not_sold(conn, settings, site, provider, clock):
+    run(conn, settings, [provider], clock)
+    site.cars["20001"].state = "error"
+    clock.advance(hours=1)
+    run(conn, settings, [provider], clock)
+    st = conn.execute("SELECT status, verified_at FROM vehicle_listings").fetchone()
+    assert st[0] == "temporarily_unavailable" and st[1] is not None
+    assert cars(conn, settings, clock) == []  # not shown as verified while it cannot be checked
+    site.cars["20001"].state = "active"
+    clock.advance(hours=1)
+    run(conn, settings, [provider], clock)
+    assert len(cars(conn, settings, clock)) == 1
+
+
+def test_price_change_detected(conn, settings, site, provider, clock):
+    run(conn, settings, [provider], clock)
+    site.cars["20001"].price = 25500
+    clock.advance(hours=1)
+    run(conn, settings, [provider], clock)
+    ch = conn.execute("SELECT changes_json FROM listing_verifications ORDER BY id DESC LIMIT 1").fetchone()[0]
+    assert json.loads(ch)["price_nzd"] == [27000, 25500]
+    assert conn.execute("SELECT COUNT(*) FROM application_events WHERE kind='price_change'").fetchone()[0] == 1
+
+
+def test_stale_listing_not_shown(conn, settings, provider, clock):
+    run(conn, settings, [provider], clock)
+    clock.advance(hours=27)
+    assert cars(conn, settings, clock) == []
+
+
+def test_budget_change_reevaluates(conn, settings, provider, clock):
+    run(conn, settings, [provider], clock)
+    conn.execute("UPDATE user_settings SET max_price_nzd=20000")
+    pipeline.reevaluate_all(conn, settings, [provider], clock(), None)
+    assert cars(conn, settings, clock) == []
+
+
+def test_partial_and_complete_provider_failure(conn, settings, clock):
+    ok = FixtureProvider(SyntheticSite([good_car()]))
+    bad_site = SyntheticSite([good_car("30001")])
+    bad_site.sitemap_ok = False
+    bad = FixtureProvider(bad_site)
+    bad.id = "fixture2"
+    rid = run(conn, settings, [ok, bad], clock)
+    r = conn.execute("SELECT status, providers_ok, providers_failed FROM collection_runs WHERE id=?", (rid,)).fetchone()
+    assert tuple(r) == ("partial", 1, 1)
+    rid = run(conn, settings, [bad], clock)
+    assert conn.execute("SELECT status FROM collection_runs WHERE id=?", (rid,)).fetchone()[0] == "failed"
+    assert conn.execute("SELECT last_error FROM listing_sources WHERE id='fixture2'").fetchone()[0]
+
+
+def test_duplicate_across_sources_listed_once(conn, settings, clock):
+    a = FixtureProvider(SyntheticSite([good_car("1", price=27000)]))
+    b_site = SyntheticSite([good_car("2", price=26800, km=60100)])
+    b = FixtureProvider(b_site)
+    b.id = "fixture_b"
+    run(conn, settings, [a, b], clock)
+    out = cars(conn, settings, clock)
+    assert len(out) == 1 and out[0]["price_nzd"] == 26800  # cheapest verified listing chosen
+
+
+def test_synthetic_hidden_unless_requested(conn, settings, provider, clock):
+    run(conn, settings, [provider], clock)
+    assert pipeline.current_cars(conn, settings, clock(), include_synthetic=False) == []
+
+
+def test_revalidate_before_send_removes_sold(conn, settings, site, provider, clock):
+    run(conn, settings, [provider], clock)
+    site.cars["20001"].state = "sold"
+    out = pipeline.revalidate_confirmed(conn, settings, [provider], clock, include_synthetic=True)
+    assert out == {"checked": 1, "no_longer_active": 1}
+    assert cars(conn, settings, clock) == []
