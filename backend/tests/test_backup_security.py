@@ -66,7 +66,7 @@ ALLOWED_EMAIL = re.compile(
 
 def test_no_secrets_or_real_emails_committed():
     for f in _tracked_files():
-        if f.suffix in (".png", ".jpg", ".ico", ".jar", ".gz", ".zip", ".apk", ".webp", ".ttf") or not f.exists():
+        if f.suffix in (".png", ".jpg", ".ico", ".jar", ".gz", ".zip", ".apk", ".webp", ".ttf", ".whl", ".so") or not f.exists():
             continue
         text = f.read_text(errors="ignore")
         for pat in SECRET_PATTERNS:

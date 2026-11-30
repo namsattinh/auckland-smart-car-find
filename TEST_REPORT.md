@@ -1,0 +1,41 @@
+# Test report
+
+_Run 2026-11-30 (NZDT) in the development sandbox (Linux x86-64, Python 3.12, Flutter 3.47.9). Only tests that were
+actually executed are reported as passed._
+
+## 1. Unit + mock integration tests (synthetic data only) — EXECUTED
+| Suite | Tests | Result | Covers |
+|---|---|---|---|
+| backend `tests/test_api.py` | 31 | pass | auth required on every private endpoint (401), enrollment single-use/expiry/rate-limit, revoked token, hashed token storage, default settings (30000 / 08:00 / ON / Pacific/Auckland), save + remove recipients, invalid price/time/email/duplicates/too many (422), refresh queue + no overlap + rate limit, budget change applied, provider coverage honesty, health without secrets, OpenAPI |
+| backend `tests/test_worker.py` | 15 | pass | full day collect-then-send-once, 07:30 schedule, change to past time → tomorrow, change during collection, auto OFF + manual refresh (no email), OFF after collection → skipped, no recipients, collection failure notice (not "no vehicles"), "No matching vehicles found today.", sold between collection and send excluded, downtime catch-up + missed, restart recovery + DB-level overlap prevention, scheduled waits for manual job, settings persist across restart/migrations, DST-start nonexistent time |
+| backend `tests/test_validation.py` | 16 | pass | active, sold, withdrawn, redirect to search (removed), soft 404 (HTTP 200), 410, redirect to homepage, 503/timeout = temporarily unavailable (not sold), wrong vehicle id, off-site redirect refused, HTTP 200 alone insufficient, detail parsing, missing details, unknown ORC label, ORC unknown when FAQ unreadable |
+| backend `tests/test_http.py` | 14 | pass | SSRF (http, other host, IP literals v4/v6, credentials, ports, file://), robots.txt wildcards/precedence/agent groups, 5xx robots = disallow, throttling, network errors |
+| backend `tests/test_matching.py` | 13 | pass | default budget incl. ORC + fee allowance, changed budget, unknown ORC → unverified, ORC-included price, < 2016 rejected, location, SUV body rules, missing vs absent equipment, optional features never reject, > 100k km allowed but ranked lower, hybrid/PHEV preferred and petrol accepted, inactive/stale |
+| backend `tests/test_equipment.py` | 12 | pass | cruise ≠ ACC, parking sensors ≠ BSM, collision warning ≠ AEB, navigation/CarPlay ≠ touchscreen, package names = indirect only, negation, case-sensitive abbreviations, knowledge-base lookup (grade + market), retrofittable vs absent, KB entries cite sources |
+| backend `tests/test_pipeline.py` | 10 | pass | collect/confirm/public fields (no score), removed listing counted, temporary failure not sold, price change detected, stale hidden, budget re-evaluation, partial + complete provider failure, cross-source duplicate shown once (cheapest), synthetic hidden in production, pre-send revalidation |
+| backend `tests/test_email.py` | 7 | pass | exactly six fields, no score/images, clickable link, no-matches/failure/partial texts, HTML escaping of listing text, one message per recipient + idempotent re-run, retry limit, interrupted send → unknown and not re-sent |
+| backend `tests/test_dedup.py` | 5 | pass | VIN exact, different VINs never merged, cross-source fuzzy only, conservative thresholds, representative choice |
+| backend `tests/test_timeutil.py` | 7 | pass | HH:MM validation, NZDT/NZST offsets, DST gap/repeat, next delivery, lead time |
+| backend `tests/test_backup_security.py` | 5 | pass | backup/restore round-trip, never overwrite, corruption detected, retention, no secrets/real emails/DBs/keys tracked in git |
+| **backend total** | **135** | **135 passed** (1.7 s) | |
+| Flutter `test/app_test.dart` | 11 | **11 passed** | price/email/duplicate validation, formatting, https-only links + server URL; enrollment flow (wrong code, token stored); Cars tab six fields, last/next update, View Listing opens browser; Refresh Now polling + button disabled while running; Settings defaults, change price/time (24 h picker)/recipients + save payload; remove recipient, duplicate/invalid email blocked, auto OFF; History tab; offline error + retry; revoked token → enrollment |
+
+Static checks executed: `ruff check` + `ruff format --check` clean; `flutter analyze` no issues; ShellCheck 0.11.0 (warning level) clean on all scripts; `pip-audit` → no known vulnerabilities.
+
+Performance/memory (`scripts/membench.py --listings 400`, synthetic): worker peak RSS **41 MB**, API **62 MB** (budgets 120 / 90 MB; systemd limits 160 / 110 MB, slice 220 MB).
+
+## 2. Live integration tests (real permitted source) — EXECUTED
+- 2 Cheap Cars full collection, 2026-11-30 04:57–05:02 UTC, from the sandbox: sitemap 654 URLs; 90 pages checked; 89 active, 1 verification failure (since fixed); 52 in Auckland; **0 confirmed** (equipment not evidenced in listings). Details: PROVIDER_COVERAGE.md.
+- Real-site behaviours confirmed: soft-404 for invalid ids (HTTP 200 "Sorry - Not Found"), 301 to search page for removed listings, ORC NZD 755 published in FAQ.
+
+## 3. Build — EXECUTED
+- Android release APK built locally: `app-release.apk`, 52.0 MB, package `nz.aucklandsmartcarfinder.auckland_smart_car_finder`, versionName 1.0.0 / versionCode 10000, targetSdk 36, permission INTERNET only. **Signed with the debug key** (release key needs the owner's one-time signing setup). `apksigner verify` passed.
+- Backend release tarball (`scripts/build_release.sh v1.0.0`) builds reproducibly.
+
+## 4. NOT executed yet (blocked — see PROJECT_HANDOVER.md)
+| Test | Why not yet |
+|---|---|
+| GitHub Actions CI (incl. `vm-e2e` real installer on a systemd runner) | separate GitHub repository not created yet |
+| Production deploy, scheduler on the VM, real email send, HTTPS route, NASDAQ before/after health | needs repository + owner's Cloud Shell run (`DEPLOY ACF`, Gmail App Password) |
+| APK install / start / upgrade / link opening on a real phone | requires the owner's Android device |
+| Live collection from the VM's IP | needs deployment |

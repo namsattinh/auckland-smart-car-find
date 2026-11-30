@@ -37,6 +37,7 @@ jobs:
         run: |
           [[ "$V" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad version"; exit 1; }
           [ "$C" = "I APPROVE $A $V" ] || { echo "approval phrase does not match"; exit 1; }
+          [ "$A" = status ] && exit 0
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$V" --jq .sha)
           gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs" --jq '.check_runs[] | "\(.name) \(.conclusion)"' | tee checks.txt
           if grep -v -E ' (success|skipped|neutral)$' checks.txt | grep -q .; then echo "CI is not green for $V"; exit 1; fi
