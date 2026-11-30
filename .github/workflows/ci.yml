@@ -119,18 +119,19 @@ jobs:
           git -c user.email=ci@example.com -c user.name=ci commit -qam "ci: version bump for e2e"
           sha=$(bash scripts/build_release.sh "v$next" | cut -d' ' -f1)
           DEPLOY "deploy v$next $sha" < "dist/acf-v$next.tar.gz"
-          DEPLOY "health" | grep -q "\"version\":\"$next\""
+          DEPLOY "health" > h.txt; grep -q "\"version\":\"$next\"" h.txt
           if DEPLOY "deploy v$next $sha" < "dist/acf-v$next.tar.gz"; then
             echo "re-deploy of an installed version must be refused"; exit 1; fi
           DEPLOY "rollback v$cur"
-          DEPLOY "health" | grep -q "\"version\":\"$cur\""
+          DEPLOY "health" > h.txt; grep -q "\"version\":\"$cur\"" h.txt
           DEPLOY "status"
       - name: Isolation and limits
         run: |
           systemctl show acf.slice -p MemoryMax | grep -q 'MemoryMax=230686720'
           systemctl show acf-api -p User | grep -q 'User=acf'
           ss -ltn | grep -q '127.0.0.1:874' && ! ss -ltn | grep -q '0.0.0.0:874'
-          test "$(stat -c %a /etc/auckland-smart-car-finder/acf.env)" = 640
+          test "$(sudo stat -c %a /etc/auckland-smart-car-finder/acf.env)" = 640
+          if cat /etc/auckland-smart-car-finder/acf.env 2>/dev/null; then echo "secrets readable by an unprivileged user"; exit 1; fi
           sudo acf-admin enroll | grep -q 'Enrollment code'
           sudo acf-admin backup
           curl -fsS http://127.0.0.1:8731/healthz
