@@ -42,6 +42,27 @@
    "type": "manufacturer",
    "publisher": "Honda Motor Co., Ltd.",
    "retrieved": "2026-11-30"
+  },
+  "ancap-2021-hyundai-tucson-nx4": {
+   "url": "https://cdn.ancap.com.au/app/public/assets/02b12cb0c2d0a3d1ecd085a882fc7d7e8ae475b4/original.pdf",
+   "title": "ANCAP technical report: Hyundai Tucson, May 2021 onwards, all variants (AU from May 2021, NZ from July 2021)",
+   "type": "independent_technical",
+   "publisher": "ANCAP",
+   "retrieved": "2026-11-30"
+  },
+  "kia-manual-mq4-fca": {
+   "url": "https://ownersmanual.kia.com/full_webhelp/MQ4/2023/en_GB/topics/t00434.html",
+   "title": "Kia owner's manual: Forward Collision-Avoidance Assist operation (Emergency Braking)",
+   "type": "manufacturer",
+   "publisher": "Kia Corporation",
+   "retrieved": "2026-11-30"
+  },
+  "hyundai-manual-fca": {
+   "url": "https://ownersmanual.hyundai.com/full_webhelp/SX2HEV/2024/en_AU/id1ebffc4df2e.html",
+   "title": "Hyundai owner's manual: Forward Collision-Avoidance Assist operation (Emergency braking)",
+   "type": "manufacturer",
+   "publisher": "Hyundai Motor Company",
+   "retrieved": "2026-11-30"
   }
  },
  "variants": [
@@ -264,6 +285,38 @@
    "body": "SUV",
    "equipment": {},
    "notes": "honda-2016-02-25-vezel-mc: Honda SENSING standard on HYBRID X/Z/RS·Honda SENSING and X/RS·Honda SENSING (selectable on all grades). The release does not list the 2016 Vezel Honda SENSING components, so ACC/AEB are NOT inferred yet (research task)."
+  },
+  {
+   "id": "hyundai-tucson-nx4-nznew-all",
+   "make": "Hyundai",
+   "model": "Tucson",
+   "generation": "4th gen NX4 (NZ from July 2021)",
+   "market": "NZ-new",
+   "year_from": 2021,
+   "year_to": 2025,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "STANDARD",
+     "source": "ancap-2021-hyundai-tucson-nx4",
+     "confidence": "high",
+     "evidence": "ANCAP: 'Autonomous emergency braking (Car-to-Car, Vulnerable Road User, and Junction Assist) ... are standard on all variants.' (rating applies to all variants; introduced in New Zealand in July 2021)"
+    },
+    "lane_keep_assist": {
+     "state": "STANDARD",
+     "source": "ancap-2021-hyundai-tucson-nx4",
+     "confidence": "high",
+     "evidence": "ANCAP: lane keep assist (LKA), lane departure warning (LDW) and emergency lane keeping standard on all variants."
+    },
+    "lane_departure_warning": {
+     "state": "STANDARD",
+     "source": "ancap-2021-hyundai-tucson-nx4",
+     "confidence": "high",
+     "evidence": "ANCAP: LDW standard on all variants."
+    }
+   },
+   "notes": "ANCAP marks Blind Spot Monitoring '[NOT STANDARD]' (not on every variant) -> per-trim research needed. ACC not legible in the PDF text table -> UNKNOWN. Applies only to listings evidenced as NZ-new."
   }
  ]
 }

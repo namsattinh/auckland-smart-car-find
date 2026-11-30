@@ -69,6 +69,17 @@ A KB "not standard" entry gives:
 
 Short abbreviations are matched case-sensitively, so "acc." is not ACC.
 
+Hyundai/Kia wording:
+- "Forward Collision-Avoidance (Assist)" counts as AEB. Official Kia and Hyundai owner's manuals describe its "Emergency braking" stage.
+- "Smart Cruise Control" counts as ACC.
+- "Blind-Spot Collision-Avoidance/Warning" and "Blind-Spot View Monitor" count as BSM.
+- "Lane Following Assist" and "Highway Driving Assist" count as lane centring.
+- The bare abbreviation "FCA" is ignored: on multi-brand dealer pages it can mean Fiat Chrysler Automobiles.
+
+Market (JDM / NZ-new):
+- For a provider with a fixed market, that market is used (2 Cheap Cars = JDM).
+- Otherwise the market comes only from explicit listing wording ("NZ New" or "Japanese import"). Conflicting wording leaves it unknown.
+
 Optional features never cause rejection; they only raise the ranking: CarPlay, Android Auto, lane keep/departure, lane centring, 360° camera, HUD, premium audio, sunroof, electric/memory seats, leather.
 
 ## Research backlog
@@ -82,7 +93,7 @@ Each unresolved mandatory item of a potential match becomes a `research_tasks` r
 Confirmed matches are sorted by score. Potential matches are sorted by number of open items first (fewest first), then by score.
 | Component | Weight | Rule |
 |---|---|---|
-| Reliability / maintenance tier (estimate) | 25 | Toyota/Lexus 1.0, Honda/Mazda 0.9, Mitsubishi/Hyundai/Kia/Suzuki 0.8, Subaru 0.75, Nissan 0.7, other 0.5 |
+| Reliability / ownership (evidence only) | 25 | From the variant's cited `reliability/assessment` characteristic: good 0.8, average 0.5, concerns 0.2. **Without evidence every vehicle gets 0.5, regardless of brand or country of origin** (no Japanese/Korean/European tiers). |
 | Powertrain | 15 | Hybrid/PHEV 1.0, Petrol 0.7, EV 0.6, Diesel 0.5 |
 | Year | 15 | linear from min year to current year |
 | Odometer | 15 | ≤ 100,000 km: 1.0 → 0.4 linearly; above: 0.4 → 0 by 200,000 km (allowed, ranked lower) |
@@ -90,7 +101,7 @@ Confirmed matches are sorted by score. Potential matches are sorted by number of
 | Optional features | 10 | confirmed optional features / 6, capped |
 | Comfort / size class (estimate) | 10 | e.g. RX 1.0, Harrier 0.9, CX-5/CR-V 0.8, RAV4/Outlander 0.75, C-HR/Vezel 0.5 |
 
-The reliability, comfort, sound-insulation and motion-sickness aspects are **estimates** based on vehicle class and brand track record, not guarantees.
+Comfort/size class is an estimate based on the vehicle's physical size class (the same basis for every brand). Sound insulation and motion sickness are not scored until cited evidence exists. Nothing here is a guarantee. Korean, Japanese and other SUVs are treated identically; tests (`test_no_brand_or_country_bias_without_evidence`) enforce this.
 
 ## Listing validation (provider `classify`)
 | Observation | Outcome |
