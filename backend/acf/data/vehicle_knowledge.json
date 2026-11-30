@@ -1,97 +1,269 @@
 {
-  "_doc": "Vehicle Knowledge Database (curated, version-controlled). Synced into SQLite tables knowledge_sources / vehicle_variants / variant_equipment / variant_characteristics at start-up. Every equipment state MUST cite a source in 'sources' that was actually read. States: STANDARD | OPTIONAL | NOT_AVAILABLE | UNKNOWN. A variant applies to a listing only when make, model, market and year range match and, if given, 'match_regex' matches the listing's grade/variant text (case-insensitive). When several variants match, more specific ones (with match_regex) override general ones; conflicting states at the same specificity become UNKNOWN. Never equate JDM (Japanese import) and NZ-new specifications. See docs/MATCHING.md and VEHICLE_KNOWLEDGE_REPORT.md.",
-  "sources": {
-    "toyota-2016-12-14-chr-launch": {
-      "url": "https://global.toyota/en/detail/14483905",
-      "title": "Toyota Launches the New C-HR (Japan), 14 Dec 2016 (Japanese version: https://global.toyota/jp/detail/14478678/)",
-      "type": "manufacturer",
-      "publisher": "Toyota Motor Corporation",
-      "retrieved": "2026-11-30"
-    },
-    "toyota-2014-11-26-tss": {
-      "url": "https://global.toyota/en/detail/4228209",
-      "title": "Toyota Safety Sense C / P announcement, 26 Nov 2014",
-      "type": "manufacturer",
-      "publisher": "Toyota Motor Corporation",
-      "retrieved": "2026-11-30"
-    },
-    "mazda-2016-12-15-cx5-kf-release": {
-      "url": "https://newsroom.mazda.com/ja/publicity/release/2016/201612/161215a.pdf",
-      "title": "新型「マツダ CX-5」を発表 (new CX-5 KF, Japan), 15 Dec 2016, incl. equipment table (主要装備)",
-      "type": "manufacturer",
-      "publisher": "Mazda Motor Corporation",
-      "retrieved": "2026-11-30"
-    }
+ "_doc": "Vehicle Knowledge Database (curated, version-controlled). Synced into SQLite tables knowledge_sources / vehicle_variants / variant_equipment / variant_characteristics at start-up. Every equipment state MUST cite a source in 'sources' that was actually read. States: STANDARD | OPTIONAL | NOT_AVAILABLE | UNKNOWN. A variant applies to a listing only when make, model, market and year range match and, if given, 'match_regex' matches the listing's grade/variant text (case-insensitive). When several variants match, more specific ones (with match_regex) override general ones; conflicting states at the same specificity become UNKNOWN. Never equate JDM (Japanese import) and NZ-new specifications. See docs/MATCHING.md and VEHICLE_KNOWLEDGE_REPORT.md.",
+ "sources": {
+  "toyota-2016-12-14-chr-launch": {
+   "url": "https://global.toyota/en/detail/14483905",
+   "title": "Toyota Launches the New C-HR (Japan), 14 Dec 2016 (Japanese version: https://global.toyota/jp/detail/14478678/)",
+   "type": "manufacturer",
+   "publisher": "Toyota Motor Corporation",
+   "retrieved": "2026-11-30"
   },
-  "variants": [
-    {
-      "id": "toyota-chr-ax10-jdm-all",
-      "make": "Toyota", "model": "C-HR", "generation": "1st gen (ZYX10/NGX50), Japan launch Dec 2016", "market": "JDM",
-      "year_from": 2016, "year_to": 2019, "match_regex": null, "body": "SUV",
-      "equipment": {
-        "aeb": {"state": "STANDARD", "source": "toyota-2016-12-14-chr-launch", "confidence": "high",
-                "evidence": "'Toyota Safety Sense P, a collision avoidance assist package, is offered as a standard in all grades.' TSS P includes a Pre-collision System with automatic braking (approx. 10 km/h to top speed) per toyota-2014-11-26-tss."},
-        "adaptive_cruise": {"state": "STANDARD", "source": "toyota-2016-12-14-chr-launch", "confidence": "high",
-                "evidence": "TSS P standard on all grades; TSS P 'also includes radar cruise control' (レーダークルーズコントロールも装備) per toyota-2014-11-26-tss."},
-        "lane_departure_warning": {"state": "STANDARD", "source": "toyota-2014-11-26-tss", "confidence": "high",
-                "evidence": "TSS P includes Lane Departure Alert (LDA)."}
-      },
-      "notes": "Touchscreen not recorded: the launch release lists no standard audio/navigation; Japanese C-HRs usually have dealer-fitted head units."
+  "toyota-2014-11-26-tss": {
+   "url": "https://global.toyota/en/detail/4228209",
+   "title": "Toyota Safety Sense C / P announcement, 26 Nov 2014",
+   "type": "manufacturer",
+   "publisher": "Toyota Motor Corporation",
+   "retrieved": "2026-11-30"
+  },
+  "mazda-2016-12-15-cx5-kf-release": {
+   "url": "https://newsroom.mazda.com/ja/publicity/release/2016/201612/161215a.pdf",
+   "title": "新型「マツダ CX-5」を発表 (new CX-5 KF, Japan), 15 Dec 2016, incl. equipment table (主要装備)",
+   "type": "manufacturer",
+   "publisher": "Mazda Motor Corporation",
+   "retrieved": "2026-11-30"
+  },
+  "toyota-2019-04-10-rav4-launch": {
+   "url": "https://global.toyota/en/newsroom/toyota/27541875.html",
+   "title": "Toyota Rolls Out All-New RAV4 (Japan launch), 10 Apr 2019",
+   "type": "manufacturer",
+   "publisher": "Toyota Motor Corporation",
+   "retrieved": "2026-11-30"
+  },
+  "nissan-2017-06-08-xtrail-propilot": {
+   "url": "https://global.nissannews.com/en/releases/170608-02-e",
+   "title": "Nissan releases X-Trail with ProPILOT autonomous drive technology (Japan), 8 Jun 2017",
+   "type": "manufacturer",
+   "publisher": "Nissan Motor Co., Ltd.",
+   "retrieved": "2026-11-30"
+  },
+  "honda-2016-02-25-vezel-mc": {
+   "url": "https://global.honda/jp/news/2016/4160225-vezel.html",
+   "title": "「VEZEL(ヴェゼル)」を一部変更し発売 (Honda SENSING grades), 25 Feb 2016",
+   "type": "manufacturer",
+   "publisher": "Honda Motor Co., Ltd.",
+   "retrieved": "2026-11-30"
+  }
+ },
+ "variants": [
+  {
+   "id": "toyota-chr-ax10-jdm-all",
+   "make": "Toyota",
+   "model": "C-HR",
+   "generation": "1st gen (ZYX10/NGX50), Japan launch Dec 2016",
+   "market": "JDM",
+   "year_from": 2016,
+   "year_to": 2019,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "STANDARD",
+     "source": "toyota-2016-12-14-chr-launch",
+     "confidence": "high",
+     "evidence": "'Toyota Safety Sense P, a collision avoidance assist package, is offered as a standard in all grades.' TSS P includes a Pre-collision System with automatic braking (approx. 10 km/h to top speed) per toyota-2014-11-26-tss."
     },
-    {
-      "id": "toyota-chr-ax10-jdm-g",
-      "make": "Toyota", "model": "C-HR", "generation": "1st gen, Japan launch Dec 2016", "market": "JDM",
-      "year_from": 2016, "year_to": 2019, "match_regex": "(^|\\s)G(-T)?(\\s|$)", "body": "SUV",
-      "equipment": {
-        "blind_spot": {"state": "STANDARD", "source": "toyota-2016-12-14-chr-launch", "confidence": "high",
-                "evidence": "Main Standard Equipment \"G\", \"G-T\": ... Blind Spot Monitor ..."}
-      },
-      "notes": "S / S-T grades: BSM not listed as standard in the release (may have been optional) -> UNKNOWN."
+    "adaptive_cruise": {
+     "state": "STANDARD",
+     "source": "toyota-2016-12-14-chr-launch",
+     "confidence": "high",
+     "evidence": "TSS P standard on all grades; TSS P 'also includes radar cruise control' (レーダークルーズコントロールも装備) per toyota-2014-11-26-tss."
     },
-    {
-      "id": "mazda-cx5-kf-jdm-all",
-      "make": "Mazda", "model": "CX-5", "generation": "2nd gen KF (Japan sales from Feb 2017)", "market": "JDM",
-      "year_from": 2018, "year_to": 2020, "match_regex": null, "body": "SUV",
-      "equipment": {
-        "aeb": {"state": "STANDARD", "source": "mazda-2016-12-15-cx5-kf-release", "confidence": "high",
-                "evidence": "Equipment table: アドバンスト・スマート・シティ・ブレーキ・サポート（アドバンストSCBS） ○ on all grades (20S, 20S PROACTIVE, 25S, 25S PROACTIVE, 25S L Package, XD, XD PROACTIVE, XD L Package)."}
-      },
-      "notes": "2018+ listings are KF (KE production ended 2016)."
-    },
-    {
-      "id": "mazda-cx5-kf-jdm-2017-newshape",
-      "make": "Mazda", "model": "CX-5", "generation": "2nd gen KF", "market": "JDM",
-      "year_from": 2017, "year_to": 2017, "match_regex": "new\\s*shape", "body": "SUV",
-      "equipment": {
-        "aeb": {"state": "STANDARD", "source": "mazda-2016-12-15-cx5-kf-release", "confidence": "high",
-                "evidence": "Advanced SCBS standard on all KF grades (equipment table)."}
-      },
-      "notes": "2017 listings must say 'New Shape' to exclude the previous KE generation."
-    },
-    {
-      "id": "mazda-cx5-kf-jdm-proactive-lpkg",
-      "make": "Mazda", "model": "CX-5", "generation": "2nd gen KF", "market": "JDM",
-      "year_from": 2018, "year_to": 2020, "match_regex": "proactive|l[\\s-]?package", "body": "SUV",
-      "equipment": {
-        "adaptive_cruise": {"state": "STANDARD", "source": "mazda-2016-12-15-cx5-kf-release", "confidence": "high",
-                "evidence": "マツダ・レーダー・クルーズ・コントロール（MRCC）［全車速追従機能付］ ○ on PROACTIVE and L Package grades."},
-        "blind_spot": {"state": "STANDARD", "source": "mazda-2016-12-15-cx5-kf-release", "confidence": "high",
-                "evidence": "ブラインド・スポット・モニタリング（BSM） ○ on PROACTIVE and L Package grades."},
-        "lane_keep_assist": {"state": "STANDARD", "source": "mazda-2016-12-15-cx5-kf-release", "confidence": "high",
-                "evidence": "レーンキープ・アシスト・システム（LAS） ○ on PROACTIVE and L Package grades."}
-      }
-    },
-    {
-      "id": "mazda-cx5-kf-jdm-2017-proactive-lpkg",
-      "make": "Mazda", "model": "CX-5", "generation": "2nd gen KF", "market": "JDM",
-      "year_from": 2017, "year_to": 2017, "match_regex": "(?=.*(proactive|l[\\s-]?package))(?=.*new\\s*shape)", "body": "SUV",
-      "equipment": {
-        "adaptive_cruise": {"state": "STANDARD", "source": "mazda-2016-12-15-cx5-kf-release", "confidence": "high",
-                "evidence": "MRCC (all-speed following) ○ on PROACTIVE and L Package grades."},
-        "blind_spot": {"state": "STANDARD", "source": "mazda-2016-12-15-cx5-kf-release", "confidence": "high",
-                "evidence": "BSM ○ on PROACTIVE and L Package grades."}
-      },
-      "notes": "Touchscreen not recorded: the table lists a 7-inch WVGA centre display & commander control on all grades but does not state touch operation."
+    "lane_departure_warning": {
+     "state": "STANDARD",
+     "source": "toyota-2014-11-26-tss",
+     "confidence": "high",
+     "evidence": "TSS P includes Lane Departure Alert (LDA)."
     }
-  ]
+   },
+   "notes": "Touchscreen not recorded: the launch release lists no standard audio/navigation; Japanese C-HRs usually have dealer-fitted head units."
+  },
+  {
+   "id": "toyota-chr-ax10-jdm-g",
+   "make": "Toyota",
+   "model": "C-HR",
+   "generation": "1st gen, Japan launch Dec 2016",
+   "market": "JDM",
+   "year_from": 2016,
+   "year_to": 2019,
+   "match_regex": "(^|\\s)G(-T)?(\\s|$)",
+   "body": "SUV",
+   "equipment": {
+    "blind_spot": {
+     "state": "STANDARD",
+     "source": "toyota-2016-12-14-chr-launch",
+     "confidence": "high",
+     "evidence": "Main Standard Equipment \"G\", \"G-T\": ... Blind Spot Monitor ..."
+    }
+   },
+   "notes": "S / S-T grades: BSM not listed as standard in the release (may have been optional) -> UNKNOWN."
+  },
+  {
+   "id": "mazda-cx5-kf-jdm-all",
+   "make": "Mazda",
+   "model": "CX-5",
+   "generation": "2nd gen KF (Japan sales from Feb 2017)",
+   "market": "JDM",
+   "year_from": 2018,
+   "year_to": 2020,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "STANDARD",
+     "source": "mazda-2016-12-15-cx5-kf-release",
+     "confidence": "high",
+     "evidence": "Equipment table: アドバンスト・スマート・シティ・ブレーキ・サポート（アドバンストSCBS） ○ on all grades (20S, 20S PROACTIVE, 25S, 25S PROACTIVE, 25S L Package, XD, XD PROACTIVE, XD L Package)."
+    }
+   },
+   "notes": "2018+ listings are KF (KE production ended 2016)."
+  },
+  {
+   "id": "mazda-cx5-kf-jdm-2017-newshape",
+   "make": "Mazda",
+   "model": "CX-5",
+   "generation": "2nd gen KF",
+   "market": "JDM",
+   "year_from": 2017,
+   "year_to": 2017,
+   "match_regex": "new\\s*shape",
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "STANDARD",
+     "source": "mazda-2016-12-15-cx5-kf-release",
+     "confidence": "high",
+     "evidence": "Advanced SCBS standard on all KF grades (equipment table)."
+    }
+   },
+   "notes": "2017 listings must say 'New Shape' to exclude the previous KE generation."
+  },
+  {
+   "id": "mazda-cx5-kf-jdm-proactive-lpkg",
+   "make": "Mazda",
+   "model": "CX-5",
+   "generation": "2nd gen KF",
+   "market": "JDM",
+   "year_from": 2018,
+   "year_to": 2020,
+   "match_regex": "proactive|l[\\s-]?package",
+   "body": "SUV",
+   "equipment": {
+    "adaptive_cruise": {
+     "state": "STANDARD",
+     "source": "mazda-2016-12-15-cx5-kf-release",
+     "confidence": "high",
+     "evidence": "マツダ・レーダー・クルーズ・コントロール（MRCC）［全車速追従機能付］ ○ on PROACTIVE and L Package grades."
+    },
+    "blind_spot": {
+     "state": "STANDARD",
+     "source": "mazda-2016-12-15-cx5-kf-release",
+     "confidence": "high",
+     "evidence": "ブラインド・スポット・モニタリング（BSM） ○ on PROACTIVE and L Package grades."
+    },
+    "lane_keep_assist": {
+     "state": "STANDARD",
+     "source": "mazda-2016-12-15-cx5-kf-release",
+     "confidence": "high",
+     "evidence": "レーンキープ・アシスト・システム（LAS） ○ on PROACTIVE and L Package grades."
+    }
+   }
+  },
+  {
+   "id": "mazda-cx5-kf-jdm-2017-proactive-lpkg",
+   "make": "Mazda",
+   "model": "CX-5",
+   "generation": "2nd gen KF",
+   "market": "JDM",
+   "year_from": 2017,
+   "year_to": 2017,
+   "match_regex": "(?=.*(proactive|l[\\s-]?package))(?=.*new\\s*shape)",
+   "body": "SUV",
+   "equipment": {
+    "adaptive_cruise": {
+     "state": "STANDARD",
+     "source": "mazda-2016-12-15-cx5-kf-release",
+     "confidence": "high",
+     "evidence": "MRCC (all-speed following) ○ on PROACTIVE and L Package grades."
+    },
+    "blind_spot": {
+     "state": "STANDARD",
+     "source": "mazda-2016-12-15-cx5-kf-release",
+     "confidence": "high",
+     "evidence": "BSM ○ on PROACTIVE and L Package grades."
+    }
+   },
+   "notes": "Touchscreen not recorded: the table lists a 7-inch WVGA centre display & commander control on all grades but does not state touch operation."
+  },
+  {
+   "id": "toyota-rav4-xa50-jdm-all",
+   "make": "Toyota",
+   "model": "RAV4",
+   "generation": "5th gen XA50 (Japan launch Apr 2019; RAV4 not sold in Japan 2016-2019)",
+   "market": "JDM",
+   "year_from": 2019,
+   "year_to": 2021,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "STANDARD",
+     "source": "toyota-2019-04-10-rav4-launch",
+     "confidence": "high",
+     "evidence": "'The latest Toyota Safety Sense preventive safety package comes standard on all models, and includes ... A pre-collision safety system to detect preceding vehicles or pedestrians ... to support collision prevention and mitigate damage.' Toyota's PCS is the collision-avoidance system with automatic braking (toyota-2014-11-26-tss)."
+    },
+    "adaptive_cruise": {
+     "state": "STANDARD",
+     "source": "toyota-2019-04-10-rav4-launch",
+     "confidence": "high",
+     "evidence": "Toyota Safety Sense standard on all models includes 'Dynamic Radar Cruise Control with full-speed range'."
+    },
+    "lane_centering": {
+     "state": "STANDARD",
+     "source": "toyota-2019-04-10-rav4-launch",
+     "confidence": "high",
+     "evidence": "'Lane Tracing Assist (LTA) that supports steering so cars remain centered in the same lane during use of Radar Cruise Control.'"
+    }
+   },
+   "notes": "Blind Spot Monitor and touchscreen are not stated in the release -> UNKNOWN (research task)."
+  },
+  {
+   "id": "nissan-xtrail-t32-mc-jdm-20x",
+   "make": "Nissan",
+   "model": "X-Trail",
+   "generation": "T32 minor change (Japan, from Jun 2017)",
+   "market": "JDM",
+   "year_from": 2018,
+   "year_to": 2020,
+   "match_regex": "20\\s*X(?!t)",
+   "body": "SUV",
+   "equipment": {
+    "adaptive_cruise": {
+     "state": "OPTIONAL",
+     "source": "nissan-2017-06-08-xtrail-propilot",
+     "confidence": "high",
+     "evidence": "'ProPILOT ... (factory option on 20X/20X Hybrid)'; '*1: ProPILOT is available as a factory-installed option.' Needs evidence for the individual car (e.g. 'ProPILOT' in the listing)."
+    },
+    "lane_keep_assist": {
+     "state": "OPTIONAL",
+     "source": "nissan-2017-06-08-xtrail-propilot",
+     "confidence": "high",
+     "evidence": "'Intelligent Lane Intervention ... (factory option on 20X/20X Hybrid)'."
+    }
+   },
+   "notes": "2017 listings excluded (could be pre- or post-June 2017 model). AEB/BSM grade availability not stated -> research task."
+  },
+  {
+   "id": "honda-vezel-ru-mc2016-jdm-sensing",
+   "make": "Honda",
+   "model": "Vezel",
+   "generation": "RU (minor change Feb 2016)",
+   "market": "JDM",
+   "year_from": 2016,
+   "year_to": 2018,
+   "match_regex": "honda\\s*sensing",
+   "body": "SUV",
+   "equipment": {},
+   "notes": "honda-2016-02-25-vezel-mc: Honda SENSING standard on HYBRID X/Z/RS·Honda SENSING and X/RS·Honda SENSING (selectable on all grades). The release does not list the 2016 Vezel Honda SENSING components, so ACC/AEB are NOT inferred yet (research task)."
+  }
+ ]
 }
