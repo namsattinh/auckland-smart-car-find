@@ -16,7 +16,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from acf import __version__, auth, db, pipeline, timeutil
+from acf import __version__, auth, db, imports, knowledge, pipeline, timeutil
 from acf.config import Settings, get_settings
 from acf.providers.registry import UNAVAILABLE, build_providers
 from acf.worker import Worker, enqueue_refresh
@@ -59,6 +59,21 @@ class SettingsIn(BaseModel):
         return out
 
 
+class ImportIn(BaseModel):
+    url: str = Field(min_length=10, max_length=500)
+    title: str | None = Field(default=None, max_length=200)
+    make: str | None = Field(default=None, max_length=40)
+    model: str | None = Field(default=None, max_length=40)
+    variant: str | None = Field(default=None, max_length=80)
+    year: int | None = Field(default=None, ge=1990, le=2100)
+    odometer_km: int | None = Field(default=None, ge=0, le=1_000_000)
+    price_nzd: int | None = Field(default=None, ge=0, le=1_000_000)
+    fuel: str | None = Field(default=None, max_length=20)
+    location: str | None = Field(default=None, max_length=80)
+    market: str | None = Field(default=None, pattern="^(JDM|NZ-new|unknown)$")
+    notes: str | None = Field(default=None, max_length=2000)
+
+
 class EnrollIn(BaseModel):
     code: str = Field(min_length=6, max_length=20)
     device_name: str = Field(default="Android device", max_length=60)
@@ -90,6 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     db.migrate(init)
     with db.tx(init):
         pipeline.sync_sources(init, providers)
+    knowledge.sync_to_db(init)
     init.close()
 
     app = FastAPI(
@@ -185,7 +201,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/v1/cars")
     def cars(dev: Device, conn: Conn):
         now = db.utcnow()
-        rows = pipeline.current_cars(conn, s, now, include_synthetic=include_syn)
+        lists = pipeline.current_lists(conn, s, now, include_synthetic=include_syn)
+        rows = lists["confirmed"]
         last_ok = conn.execute(
             "SELECT finished_at FROM collection_runs WHERE status IN ('succeeded','partial') ORDER BY id DESC LIMIT 1"
         ).fetchone()
@@ -194,7 +211,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ).fetchone()
         return {
             "count": len(rows),
-            "cars": [pipeline.car_public(r) for r in rows],
+            "cars": [pipeline.car_public(r) for r in rows],  # confirmed matches (kept as 'cars' for compatibility)
+            "potential_count": len(lists["potential"]),
+            "potential": [pipeline.car_public(r) for r in lists["potential"]],
             "last_successful_update_utc": last_ok[0] if last_ok else None,
             "last_successful_update_local": timeutil.fmt_local(db.parse_iso(last_ok[0])) if last_ok else None,
             "last_run_status": last[0] if last else None,
@@ -307,6 +326,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "finished_utc": r["finished_at"],
                     "listings_collected": r["listings_collected"],
                     "confirmed_matches": r["confirmed_matches"],
+                    "potential_matches": r["potential_matches"],
                     "removed_listings": r["removed_listings"],
                     "providers_ok": r["providers_ok"],
                     "providers_failed": r["providers_failed"],
@@ -347,6 +367,52 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "note": "Coverage is limited to the working sources listed; it is not the complete Auckland market.",
             "unavailable_count": len(UNAVAILABLE),
         }
+
+    @app.get("/api/v1/research/backlog")
+    def research_backlog(dev: Device, conn: Conn, status: str = "open", limit: int = 100):
+        rows = conn.execute(
+            "SELECT make, model, year, grade, market, feature, reason, priority, listings_affected, status, updated_at "
+            "FROM research_tasks WHERE status=? ORDER BY priority DESC, listings_affected DESC LIMIT ?",
+            (status, max(1, min(limit, 500))),
+        ).fetchall()
+        return {
+            "tasks": [dict(r) for r in rows],
+            "note": "Research tasks are created automatically; resolving them needs authorised research (see VEHICLE_KNOWLEDGE_REPORT.md).",
+        }
+
+    @app.get("/api/v1/knowledge/summary")
+    def knowledge_summary(dev: Device, conn: Conn):
+        q = lambda sql: conn.execute(sql).fetchone()[0]  # noqa: E731
+        by_state = {r[0]: r[1] for r in conn.execute("SELECT state, COUNT(*) FROM variant_equipment GROUP BY state")}
+        matched = {
+            r[0]: r[1] for r in conn.execute("SELECT confidence, COUNT(*) FROM listing_variant_matches GROUP BY confidence")
+        }
+        return {
+            "sources": q("SELECT COUNT(*) FROM knowledge_sources"),
+            "variants": q("SELECT COUNT(*) FROM vehicle_variants"),
+            "equipment_facts_by_state": by_state,
+            "listings_by_identification_confidence": matched,
+            "open_research_tasks": q("SELECT COUNT(*) FROM research_tasks WHERE status='open'"),
+        }
+
+    @app.get("/api/v1/imports")
+    def imports_list(dev: Device, conn: Conn):
+        return {
+            "imports": imports.list_all(conn),
+            "note": "Owner-submitted listings are kept separate and never appear in the active lists or the email.",
+        }
+
+    @app.post("/api/v1/imports", status_code=201)
+    def imports_submit(body: ImportIn, dev: Device, conn: Conn):
+        if not refresh_rl.allow(f"imp{dev}"):
+            raise HTTPException(429, "too many imports; try again later")
+        return imports.submit(conn, body.url, body.model_dump(exclude={"url"}, exclude_none=True), providers, s)
+
+    @app.delete("/api/v1/imports/{import_id}")
+    def imports_delete(import_id: int, dev: Device, conn: Conn):
+        if not imports.delete(conn, import_id):
+            raise HTTPException(404, "not found")
+        return {"deleted": import_id}
 
     return app
 

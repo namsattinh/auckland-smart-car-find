@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime
 
-from acf import db, dedup, equipment, matching
+from acf import db, dedup, equipment, knowledge, matching
 from acf.config import Settings
 from acf.http import PoliteClient, RobotsDisallowed
 from acf.providers.base import ListingRef, PageOutcome, PageResult, Provider
@@ -98,6 +98,7 @@ def apply_result(conn: sqlite3.Connection, p: Provider, ref: ListingRef, res: Pa
             vin=lst.vin,
             registration=lst.registration,
             stock_number=lst.stock_number,
+            market=getattr(p, "market", None),
             features_json=json.dumps(lst.features),
             description=lst.description,
         )
@@ -144,10 +145,18 @@ def apply_result(conn: sqlite3.Connection, p: Provider, ref: ListingRef, res: Pa
 
 
 def evaluate_listing(
-    conn: sqlite3.Connection, lid: int, s: Settings, us: dict, now: datetime, run_id: int | None, market: str
+    conn: sqlite3.Connection,
+    lid: int,
+    s: Settings,
+    us: dict,
+    now: datetime,
+    run_id: int | None,
+    market: str,
+    tasks: dict | None = None,
 ) -> str:
     r = conn.execute("SELECT * FROM vehicle_listings WHERE id=?", (lid,)).fetchone()
-    evs = equipment.evaluate(
+    market = r["market"] or market
+    evs, vm, facts = equipment.evaluate_full(
         title=r["title"],
         features=json.loads(r["features_json"]),
         description=r["description"],
@@ -161,9 +170,17 @@ def evaluate_listing(
     conn.execute("DELETE FROM vehicle_specifications WHERE listing_id=?", (lid,))
     for ev in evs.values():
         conn.execute(
-            "INSERT INTO vehicle_specifications(listing_id, feature, status, source, evidence, confidence, verified_at) VALUES (?,?,?,?,?,?,?)",
-            (lid, ev.feature, ev.status, ev.source, ev.evidence[:500], ev.confidence, now_s),
+            "INSERT INTO vehicle_specifications(listing_id, feature, status, source, evidence, confidence, verified_at, state, variant_id)"
+            " VALUES (?,?,?,?,?,?,?,?,?)",
+            (lid, ev.feature, ev.status, ev.source, ev.evidence[:700], ev.confidence, now_s, ev.state, ev.variant_id),
         )
+    conn.execute(
+        "INSERT INTO listing_variant_matches(listing_id, variant_ids, confidence, method, matched_at) VALUES (?,?,?,?,?) "
+        "ON CONFLICT(listing_id) DO UPDATE SET variant_ids=excluded.variant_ids, confidence=excluded.confidence, "
+        "method=excluded.method, matched_at=excluded.matched_at",
+        (lid, json.dumps([v["id"] for v in vm.variants]), vm.confidence, vm.method, now_s),
+    )
+    conn.execute("UPDATE vehicle_listings SET identification_confidence=? WHERE id=?", (vm.confidence, lid))
     mi = matching.MatchInput(
         status=r["status"],
         verified_at=db.parse_iso(r["verified_at"]),
@@ -187,37 +204,74 @@ def evaluate_listing(
     )
     res = matching.evaluate(mi)
     conn.execute(
-        """INSERT INTO vehicle_matching_results(listing_id, run_id, classification, reasons_json, score, evaluated_at)
-           VALUES (?,?,?,?,?,?) ON CONFLICT(listing_id) DO UPDATE SET run_id=excluded.run_id,
+        """INSERT INTO vehicle_matching_results(listing_id, run_id, classification, reasons_json, score, evaluated_at, uncertainties_json)
+           VALUES (?,?,?,?,?,?,?) ON CONFLICT(listing_id) DO UPDATE SET run_id=excluded.run_id,
            classification=excluded.classification, reasons_json=excluded.reasons_json, score=excluded.score,
-           evaluated_at=excluded.evaluated_at""",
-        (lid, run_id, res.classification, json.dumps(res.reasons), res.score, now_s),
+           evaluated_at=excluded.evaluated_at, uncertainties_json=excluded.uncertainties_json""",
+        (lid, run_id, res.classification, json.dumps(res.reasons), res.score, now_s, json.dumps(res.uncertainties)),
     )
     # Stored/displayed drive-away price = advertised price + ORC; the fee allowance only pads the budget check.
     shown = matching.total_price(r["price_nzd"], r["orc_nzd"], mi.orc_included, 0)
     conn.execute("UPDATE vehicle_listings SET total_price_nzd=? WHERE id=?", (shown, lid))
+    if tasks is not None and res.classification == "potential" and r["make"] and r["model"]:
+        _collect_research_tasks(tasks, r, market, evs, vm, facts, len(res.uncertainties))
     return res.classification
 
 
+def _collect_research_tasks(tasks: dict, r, market: str, evs: dict, vm, facts: dict, n_unc: int) -> None:
+    """Every unresolved mandatory feature of a potential match becomes (or refreshes) a research task."""
+    for f in equipment.MANDATORY:
+        ev = evs[f]
+        if ev.status == "confirmed" and ev.confidence == "high":
+            continue
+        if not vm.variants:
+            reason = "no_variant_knowledge"
+        elif f in facts and facts[f].state == "OPTIONAL":
+            reason = "optional_needs_listing_evidence"
+        elif f in facts and facts[f].state == "UNKNOWN" and "conflicting" in facts[f].evidence:
+            reason = "conflict"
+        else:
+            reason = "feature_unknown"
+        key = knowledge.task_key(r["make"], r["model"], r["year"], r["variant"], market, f)
+        t = tasks.setdefault(
+            key,
+            {
+                "make": r["make"],
+                "model": r["model"],
+                "year": r["year"],
+                "grade": r["variant"],
+                "market": market,
+                "feature": f,
+                "reason": reason,
+                "priority": 0,
+                "listings": 0,
+            },
+        )
+        t["listings"] += 1
+        # one missing item away from confirmed = highest value; more listings = higher value
+        t["priority"] = t["listings"] * 10 + (40 if n_unc == 1 else 20 if n_unc == 2 else 0)
+
+
 def reevaluate_all(conn: sqlite3.Connection, s: Settings, providers: list[Provider], now: datetime, run_id: int | None) -> dict:
-    """Re-apply matching (e.g. after a budget change) to every listing seen in the retention window."""
+    """Re-apply knowledge + matching (e.g. after a budget or knowledge change) to every listing still advertised."""
     us = user_settings(conn)
+    knowledge.sync_to_db(conn)
     markets = {p.id: getattr(p, "market", "unknown") for p in providers}
-    counts = {"confirmed": 0, "unverified": 0, "rejected": 0}
-    ids = [
-        r[0]
-        for r in conn.execute("SELECT id, source_id FROM vehicle_listings WHERE status NOT IN ('sold','expired','withdrawn')")
-    ]
-    for lid in ids:
-        src = conn.execute("SELECT source_id FROM vehicle_listings WHERE id=?", (lid,)).fetchone()[0]
+    counts = {"confirmed": 0, "potential": 0, "unverified": 0, "availability_unknown": 0, "rejected": 0}
+    tasks: dict = {}
+    rows = conn.execute(
+        "SELECT id, source_id FROM vehicle_listings WHERE status NOT IN ('sold','expired','withdrawn')"
+    ).fetchall()
+    for lid, src in rows:
         with db.tx(conn):
-            counts[evaluate_listing(conn, lid, s, us, now, run_id, markets.get(src, "unknown"))] += 1
+            counts[evaluate_listing(conn, lid, s, us, now, run_id, markets.get(src, "unknown"), tasks)] += 1
     with db.tx(conn):
         conn.execute(
             "UPDATE vehicle_matching_results SET classification='rejected', reasons_json=? WHERE listing_id IN "
             "(SELECT id FROM vehicle_listings WHERE status IN ('sold','expired','withdrawn'))",
             (json.dumps(["listing no longer advertised"]),),
         )
+    knowledge.upsert_research_tasks(conn, tasks)
     assign_vehicles(conn)
     return counts
 
@@ -335,15 +389,20 @@ def run_collection(
                 conn.execute("UPDATE listing_sources SET last_error=?, last_error_at=? WHERE id=?", (err, db.iso(now_fn()), p.id))
     progress("Evaluating and filtering vehicles")
     counts = reevaluate_all(conn, s, providers, now_fn(), run_id)
-    confirmed = len(current_cars(conn, s, now_fn(), include_synthetic=any(p.synthetic for p in providers)))
+    lists = current_lists(conn, s, now_fn(), include_synthetic=any(p.synthetic for p in providers))
+    confirmed, potential = len(lists["confirmed"]), len(lists["potential"])
     overall = "failed" if ok == 0 else ("partial" if failed else "succeeded")
     with db.tx(conn):
         conn.execute(
-            "UPDATE collection_runs SET status=?, finished_at=?, listings_collected=?, confirmed_matches=?, removed_listings=?, "
+            "UPDATE collection_runs SET status=?, finished_at=?, listings_collected=?, confirmed_matches=?, potential_matches=?, removed_listings=?, "
             "providers_ok=?, providers_failed=?, error=? WHERE id=?",
-            (overall, db.iso(now_fn()), collected, confirmed, removed, ok, failed, "; ".join(errors) or None, run_id),
+            (overall, db.iso(now_fn()), collected, confirmed, potential, removed, ok, failed, "; ".join(errors) or None, run_id),
         )
-        db.event(conn, "collection", f"run {run_id} {overall}: {collected} active, {confirmed} confirmed, {counts}")
+        db.event(
+            conn,
+            "collection",
+            f"run {run_id} {overall}: {collected} active, {confirmed} confirmed, {potential} potential, {counts}",
+        )
     progress("Finished")
     return run_id
 
@@ -351,8 +410,8 @@ def run_collection(
 def revalidate_confirmed(
     conn: sqlite3.Connection, s: Settings, providers: list[Provider], now_fn=db.utcnow, include_synthetic: bool = False
 ) -> dict:
-    """Re-check every currently confirmed listing right before an email is sent."""
-    cars = current_cars(conn, s, now_fn(), include_synthetic=include_synthetic, dedupe=False)
+    """Re-check every listing that could be emailed (confirmed and potential) right before an email is sent."""
+    cars = current_cars(conn, s, now_fn(), include_synthetic=include_synthetic, dedupe=False, classes=SHOWN_CLASSES)
     by_src = {p.id: p for p in providers}
     checked = changed = 0
     for src, plist in _group_by(cars, "source_id").items():
@@ -384,7 +443,10 @@ def _group_by(rows: list[dict], key: str) -> dict[str, list[dict]]:
     return out
 
 
-def current_cars(
+SHOWN_CLASSES = ("confirmed", "potential")
+
+
+def current_lists(
     conn: sqlite3.Connection,
     s: Settings,
     now: datetime,
@@ -392,12 +454,14 @@ def current_cars(
     include_synthetic: bool = False,
     dedupe: bool = True,
     max_age_minutes: int | None = None,
-) -> list[dict]:
-    """Confirmed, active, recently verified, de-duplicated vehicles, best first."""
+) -> dict[str, list[dict]]:
+    """Verified-active, recently verified, de-duplicated vehicles split into confirmed and potential, best first.
+    A vehicle is listed once (dedup runs across both classes before splitting)."""
     max_age_h = (max_age_minutes / 60) if max_age_minutes is not None else s.verify_max_age_hours
     rows = conn.execute(
-        """SELECT l.*, m.score, m.classification FROM vehicle_listings l JOIN vehicle_matching_results m ON m.listing_id=l.id
-           WHERE m.classification='confirmed' AND l.status='active' AND (? OR l.is_synthetic=0)""",
+        """SELECT l.*, m.score, m.classification, m.uncertainties_json FROM vehicle_listings l
+           JOIN vehicle_matching_results m ON m.listing_id=l.id
+           WHERE m.classification IN ('confirmed','potential') AND l.status='active' AND (? OR l.is_synthetic=0)""",
         (int(include_synthetic),),
     ).fetchall()
     out = []
@@ -412,6 +476,7 @@ def current_cars(
             by_vehicle.setdefault(r["vehicle_id"] or f"l{r['id']}", []).append(r)
         picked = []
         for g in by_vehicle.values():
+            conf = [r for r in g if r["classification"] == "confirmed"] or g  # prefer a confirmed listing of the vehicle
             items = [
                 dedup.DedupItem(
                     r["id"],
@@ -428,30 +493,64 @@ def current_cars(
                     r["verified_at"],
                     r["total_price_nzd"],
                 )
-                for r in g
+                for r in conf
             ]
             rep = dedup.representative(items)
-            picked.append(next(r for r in g if r["id"] == rep.listing_id))
+            picked.append(next(r for r in conf if r["id"] == rep.listing_id))
         out = picked
-    out.sort(key=lambda r: (-(r["score"] or 0), r["total_price_nzd"] or 0, r["id"]))
-    return out
+    confirmed = sorted(
+        (r for r in out if r["classification"] == "confirmed"),
+        key=lambda r: (-(r["score"] or 0), r["total_price_nzd"] or 0, r["id"]),
+    )
+    potential = sorted(
+        (r for r in out if r["classification"] == "potential"),
+        key=lambda r: (len(json.loads(r["uncertainties_json"] or "[]")), -(r["score"] or 0), r["id"]),
+    )
+    return {"confirmed": confirmed, "potential": potential}
+
+
+def current_cars(
+    conn: sqlite3.Connection,
+    s: Settings,
+    now: datetime,
+    *,
+    include_synthetic: bool = False,
+    dedupe: bool = True,
+    max_age_minutes: int | None = None,
+    classes: tuple[str, ...] = ("confirmed",),
+) -> list[dict]:
+    lists = current_lists(conn, s, now, include_synthetic=include_synthetic, dedupe=dedupe, max_age_minutes=max_age_minutes)
+    return [r for c in classes for r in lists[c]]
 
 
 def car_public(r: dict) -> dict:
-    """The six owner-facing fields (+ ids/timestamps for the app). No score, no internals."""
+    """The six owner-facing fields (+ ids, timestamps, classification and uncertainty list for the app). No score."""
     name = " ".join(x for x in (r.get("make"), r.get("model"), r.get("variant")) if x) or r["title"]
+    total = r.get("total_price_nzd")
     return {
         "id": r["id"],
         "name": name,
         "year": r["year"],
         "odometer_km": r["odometer_km"],
         "fuel": r["fuel"],
-        "price_nzd": r["total_price_nzd"],
+        "price_nzd": total if total is not None else r["price_nzd"],
+        "price_includes_orc": total is not None,
         "advertised_price_nzd": r["price_nzd"],
         "url": r["url"],
         "source": r["source_id"],
         "verified_at": r["verified_at"],
+        "classification": r.get("classification", "confirmed"),
+        "uncertainties": json.loads(r.get("uncertainties_json") or "[]"),
     }
 
 
-__all__ = ["run_collection", "revalidate_confirmed", "current_cars", "car_public", "user_settings", "reevaluate_all", "asdict"]
+__all__ = [
+    "run_collection",
+    "revalidate_confirmed",
+    "current_cars",
+    "current_lists",
+    "car_public",
+    "user_settings",
+    "reevaluate_all",
+    "asdict",
+]

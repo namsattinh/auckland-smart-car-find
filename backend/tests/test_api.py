@@ -36,6 +36,11 @@ PRIVATE = [
     ("get", "/api/v1/providers"),
     ("get", "/api/v1/refresh/x"),
     ("get", "/api/v1/cars/1"),
+    ("get", "/api/v1/research/backlog"),
+    ("get", "/api/v1/knowledge/summary"),
+    ("get", "/api/v1/imports"),
+    ("post", "/api/v1/imports"),
+    ("delete", "/api/v1/imports/1"),
 ]
 
 
@@ -174,3 +179,54 @@ def test_providers_report_coverage_honestly(client, token):
     j = client.get("/api/v1/providers", headers=H(token)).json()
     ids = {s["id"]: s["availability"] for s in j["sources"]}
     assert j["complete_market_coverage"] is False and ids["trademe"] == "unavailable" and ids["turners"] == "unavailable"
+
+
+def test_potential_section_backlog_and_knowledge(settings, client, token):
+    from acf.synthetic import SyntheticSite
+    from tests.conftest import good_car
+
+    site = SyntheticSite([good_car("1"), good_car("2", model="Vezel", make="Honda", features=["Cruise Control"], description="")])
+    c = db.connect(settings.db_path)
+    pipeline.run_collection(c, settings, [FixtureProvider(site)], kind="manual")
+    c.close()
+    j = client.get("/api/v1/cars", headers=H(token)).json()
+    assert j["count"] == 1 and j["potential_count"] == 1
+    pot = j["potential"][0]
+    assert pot["classification"] == "potential" and "Touchscreen infotainment not verified" in pot["uncertainties"]
+    assert set(pot) >= {"name", "year", "odometer_km", "fuel", "price_nzd", "url"} and "score" not in pot
+    tasks = client.get("/api/v1/research/backlog", headers=H(token)).json()["tasks"]
+    assert {t["feature"] for t in tasks} == {"touchscreen", "adaptive_cruise", "blind_spot", "aeb"}
+    assert all(t["reason"] == "no_variant_knowledge" and t["model"] == "Vezel" for t in tasks)
+    ks = client.get("/api/v1/knowledge/summary", headers=H(token)).json()
+    assert ks["variants"] >= 1 and ks["open_research_tasks"] == 4
+    hist = client.get("/api/v1/history", headers=H(token)).json()["runs"][0]
+    assert hist["confirmed_matches"] == 1 and hist["potential_matches"] == 1
+
+
+def test_manual_import_unauthorised_source_is_not_fetched_or_listed(client, token):
+    body = {
+        "url": "https://www.trademe.co.nz/a/motors/cars/toyota/listing/1234567",
+        "make": "Toyota",
+        "model": "C-HR",
+        "variant": "Hybrid G",
+        "year": 2017,
+        "price_nzd": 21000,
+        "market": "JDM",
+    }
+    r = client.post("/api/v1/imports", json=body, headers=H(token))
+    assert r.status_code == 201
+    j = r.json()
+    assert j["status"] == "unverifiable_source" and j["availability"].startswith("not verified")
+    assert j["equipment_preview"]["aeb"] == "INFERRED_FROM_STANDARD_SPECIFICATION"  # knowledge reused
+    assert client.get("/api/v1/cars", headers=H(token)).json()["potential_count"] == 0  # never in active lists
+    assert client.post("/api/v1/imports", json={"url": "http://insecure.example/car/1"}, headers=H(token)).status_code == 422
+    iid = client.get("/api/v1/imports", headers=H(token)).json()["imports"][0]["id"]
+    assert client.delete(f"/api/v1/imports/{iid}", headers=H(token)).status_code == 200
+
+
+def test_manual_import_permitted_provider_url_is_verified(client, token):
+    from acf.synthetic import SYN_BASE
+
+    r = client.post("/api/v1/imports", json={"url": f"{SYN_BASE}/car/10001/2019-toyota-rav4-hybrid-x-rv-suv"}, headers=H(token))
+    j = r.json()
+    assert j["status"] == "verified_via_provider" and j["classification"] == "confirmed"

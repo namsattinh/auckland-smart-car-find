@@ -2,7 +2,7 @@
 
 Evidence sources, in order:
 1. The individual listing (dealer feature list, title, description) — explicit, specific wording only.
-2. The curated knowledge base (acf/data/equipment_kb.json): standard equipment for an exact
+2. The Vehicle Knowledge Database (acf/data/vehicle_knowledge.json, see knowledge.py): standard equipment for an exact
    make/model/year range/grade/market, each entry with a cited source. Only entries with
    confidence 'high' can confirm a mandatory feature.
 
@@ -15,11 +15,10 @@ Deliberate non-equivalences (see docs/MATCHING.md):
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass
-from functools import lru_cache
-from importlib import resources
+
+from acf import knowledge
 
 MANDATORY = ("touchscreen", "adaptive_cruise", "blind_spot", "aeb")
 OPTIONAL = (
@@ -94,13 +93,22 @@ _NEGATION = re.compile(r"\b(no|without|not\s+(fitted|equipped|included)|non)\b[\
 _COMPILED = [(f, re.compile(p, re.I), c) for f, p, c in _POSITIVE]
 
 
+# Individual-vehicle equipment states (V2)
+PRESENT = "CONFIRMED_PRESENT"  # the listing itself states it (explicit wording)
+ABSENT = "CONFIRMED_ABSENT"  # listing says not fitted, or variant knowledge says NOT_AVAILABLE (non-retrofittable)
+INFERRED = "INFERRED_FROM_STANDARD_SPECIFICATION"  # exact variant standard equipment (official source)
+UNKNOWN = "UNKNOWN"
+
+
 @dataclass
 class Evidence:
     feature: str
-    status: str  # confirmed | absent | unknown
+    status: str  # confirmed | absent | unknown   (compact view of `state`)
     source: str  # listing_features | listing_description | knowledge_base | none
     evidence: str
     confidence: str  # high | medium | low | none
+    state: str = UNKNOWN
+    variant_id: str | None = None
 
 
 def _scan(text: str, source: str) -> dict[str, Evidence]:
@@ -110,9 +118,9 @@ def _scan(text: str, source: str) -> dict[str, Evidence]:
             before = text[max(0, m.start() - 20) : m.start()]
             snippet = text[max(0, m.start() - 30) : m.end() + 30].replace("\n", " ").strip()
             if _NEGATION.search(before):
-                ev = Evidence(feature, "absent", source, snippet, conf)
+                ev = Evidence(feature, "absent", source, snippet, conf, ABSENT)
             else:
-                ev = Evidence(feature, "confirmed", source, snippet, conf)
+                ev = Evidence(feature, "confirmed", source, snippet, conf, PRESENT)
             cur = found.get(feature)
             rank = {"high": 2, "medium": 1, "low": 0}
             if (
@@ -125,29 +133,38 @@ def _scan(text: str, source: str) -> dict[str, Evidence]:
     return found
 
 
-@lru_cache(maxsize=1)
-def knowledge_base() -> list[dict]:
-    raw = resources.files("acf.data").joinpath("equipment_kb.json").read_text(encoding="utf-8")
-    return json.loads(raw)["entries"]
+def _from_fact(feature: str, fact: knowledge.EquipmentFact) -> Evidence | None:
+    ref = f"{fact.evidence} [variant {fact.variant_id}; source {fact.source_url or fact.source_id}]"
+    if fact.state == "STANDARD":
+        return Evidence(feature, "confirmed", "knowledge_base", ref, fact.confidence, INFERRED, fact.variant_id)
+    if fact.state == "NOT_AVAILABLE":
+        if feature in RETROFITTABLE:  # could still be fitted later (aftermarket head unit)
+            return Evidence(
+                feature,
+                "unknown",
+                "knowledge_base",
+                "not factory-fitted on this variant; aftermarket possible. " + ref,
+                fact.confidence,
+                UNKNOWN,
+                fact.variant_id,
+            )
+        return Evidence(
+            feature, "absent", "knowledge_base", "not available on this variant. " + ref, fact.confidence, ABSENT, fact.variant_id
+        )
+    if fact.state == "OPTIONAL":
+        return Evidence(
+            feature,
+            "unknown",
+            "knowledge_base",
+            "optional on this variant; needs evidence for this vehicle. " + ref,
+            "none",
+            UNKNOWN,
+            fact.variant_id,
+        )
+    return Evidence(feature, "unknown", "knowledge_base", ref, "none", UNKNOWN, fact.variant_id)
 
 
-def kb_lookup(make: str | None, model: str | None, year: int | None, variant: str | None, market: str) -> list[dict]:
-    if not (make and model and year):
-        return []
-    out = []
-    for e in knowledge_base():
-        if e["make"].lower() != make.lower() or e["model"].lower() != (model or "").lower():
-            continue
-        if not (e["year_from"] <= year <= e["year_to"]) or e["market"] != market:
-            continue
-        grade = e.get("grade_regex")
-        if grade and not re.search(grade, variant or "", re.I):
-            continue
-        out.append(e)
-    return out
-
-
-def evaluate(
+def evaluate_full(
     *,
     title: str,
     features: list[str],
@@ -157,38 +174,34 @@ def evaluate(
     year: int | None,
     variant: str | None,
     market: str,
-) -> dict[str, Evidence]:
-    """Return per-feature evidence for mandatory and optional features."""
+    data: dict | None = None,
+) -> tuple[dict[str, Evidence], knowledge.VariantMatch, dict[str, knowledge.EquipmentFact]]:
+    """Per-feature evidence from (1) the listing itself, (2) exact-variant knowledge. Missing ad text never means absent."""
     result: dict[str, Evidence] = {}
-    feat_text = "\n".join(features)
-    from_features = _scan(feat_text, "listing_features")
+    from_features = _scan("\n".join(features), "listing_features")
     from_desc = _scan(title + "\n" + description, "listing_description")
-    kb = kb_lookup(make, model, year, variant, market)
+    vm = knowledge.match(make, model, year, variant, market, data)
+    facts = knowledge.equipment(vm, data) if vm.variants else {}
     for feature in MANDATORY + OPTIONAL:
         ev = from_features.get(feature) or from_desc.get(feature)
-        if ev is None or ev.status == "unknown":
-            for e in kb:
-                val = e["features"].get(feature)
-                if val is True:
-                    ev = Evidence(
-                        feature,
-                        "confirmed",
-                        "knowledge_base",
-                        f"{e['source']} ({e['source_url']}, retrieved {e['retrieved']})",
-                        e["confidence"],
-                    )
-                    break
-                if val is False:
-                    ev = Evidence(
-                        feature,
-                        "unknown" if feature in RETROFITTABLE else "absent",
-                        "knowledge_base",
-                        f"not standard: {e['source']} ({e['source_url']})",
-                        e["confidence"],
-                    )
-                    break
-        result[feature] = ev or Evidence(feature, "unknown", "none", "no explicit evidence found", "none")
-    return result
+        kb = _from_fact(feature, facts[feature]) if feature in facts else None
+        if ev is not None and ev.state == ABSENT:
+            pass  # the listing explicitly says it is not fitted (e.g. removed/never fitted)
+        elif kb is not None and kb.state == ABSENT and (ev is None or ev.confidence != "high"):
+            ev = kb
+        elif ev is None or ev.confidence != "high":
+            if kb is not None and kb.state == INFERRED:
+                ev = kb
+            elif ev is None and kb is not None:
+                ev = kb
+        result[feature] = ev or Evidence(
+            feature, "unknown", "none", "no evidence in listing or variant knowledge", "none", UNKNOWN
+        )
+    return result, vm, facts
+
+
+def evaluate(**kw) -> dict[str, Evidence]:
+    return evaluate_full(**kw)[0]
 
 
 def mandatory_confirmed(evs: dict[str, Evidence]) -> tuple[bool, list[str]]:

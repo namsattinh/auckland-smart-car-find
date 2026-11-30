@@ -31,6 +31,8 @@ def add_rcpts(conn, *emails):
 def test_exactly_six_fields_no_score_no_images():
     text, html = emailer.render(emailer.Report("list", [CAR]))
     block = text.strip().split("\n")
+    assert block[:2] == ["CONFIRMED MATCHES", ""]
+    block = block[2:]
     assert block == [
         "Toyota RAV4 Hybrid G",
         "Odometer: 68,000 km",
@@ -90,3 +92,30 @@ def test_interrupted_send_becomes_unknown_and_is_not_resent(conn):
 def test_message_id_and_subject():
     m = emailer.build_message(emailer.Report("none", []), "f@example.com", "t@example.com", "<id@x>")
     assert m["Subject"] == "Auckland Smart Car Finder - Daily Vehicle List" and re.match(r"<.+@.+>", m["Message-ID"])
+
+
+POT = dict(
+    CAR, name="Mazda CX-5 20S Proactive", price_nzd=24990, price_includes_orc=False, url="https://synthetic.acf.test/car/2/y"
+)
+
+
+def test_two_sections_and_unknown_orc_in_price_field():
+    text, html = emailer.render(emailer.Report("list", [CAR], potential=[POT]))
+    assert text.index("CONFIRMED MATCHES") < text.index("POTENTIAL MATCHES - NOT FULLY VERIFIED")
+    pot_block = text[text.index("POTENTIAL MATCHES") :]
+    assert "Price: NZD $24,990 + on-road costs (unknown)" in pot_block
+    lines = [ln for ln in pot_block.split("\n") if ln and not ln.startswith(("POTENTIAL", "These listings"))]
+    assert lines == [
+        "Mazda CX-5 20S Proactive",
+        "Odometer: 68,000 km",
+        "Fuel: Hybrid",
+        "Year: 2019",
+        "Price: NZD $24,990 + on-road costs (unknown)",
+        "Link: https://synthetic.acf.test/car/2/y",
+    ]
+    assert "POTENTIAL MATCHES - NOT FULLY VERIFIED" in html and 'href="https://synthetic.acf.test/car/2/y"' in html
+
+
+def test_only_potential_says_no_confirmed():
+    text, _ = emailer.render(emailer.Report("list", [], potential=[POT]))
+    assert "No confirmed matches today." in text and "POTENTIAL MATCHES" in text

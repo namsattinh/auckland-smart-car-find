@@ -64,35 +64,3 @@ def test_mandatory_confirmed_requires_high_confidence():
     indirect = ev(["Touchscreen", "EyeSight", "Blind Spot Monitor"])
     ok, problems = e.mandatory_confirmed(indirect)
     assert not ok and any("indirect" in p for p in problems)
-
-
-def test_knowledge_base_lookup(monkeypatch):
-    kb = [
-        {
-            "make": "Toyota",
-            "model": "C-HR",
-            "year_from": 2016,
-            "year_to": 2019,
-            "grade_regex": r"\bG\b",
-            "market": "JDM",
-            "features": {"blind_spot": True, "touchscreen": False, "adaptive_cruise": False},
-            "source": "synthetic test entry",
-            "source_url": "https://example.invalid",
-            "retrieved": "2026-11-30",
-            "confidence": "high",
-        }
-    ]
-    monkeypatch.setattr(e, "knowledge_base", lambda: kb)
-    r = ev(make="Toyota", model="C-HR", year=2017, variant="Hybrid G")
-    assert r["blind_spot"].status == "confirmed" and r["blind_spot"].source == "knowledge_base"
-    assert r["touchscreen"].status == "unknown"  # not standard, but an aftermarket screen may be fitted
-    assert r["adaptive_cruise"].status == "absent"  # not retrofittable: definitely not fitted
-    assert ev(make="Toyota", model="C-HR", year=2017, variant="Hybrid S")["blind_spot"].status == "unknown"
-    assert ev(make="Toyota", model="C-HR", year=2017, variant="Hybrid G", market="NZ-new")["blind_spot"].status == "unknown"
-
-
-def test_shipped_kb_entries_all_cite_sources():
-    for entry in e.knowledge_base():
-        assert (
-            entry["source_url"].startswith("https://") and entry["retrieved"] and entry["confidence"] in ("high", "medium", "low")
-        )

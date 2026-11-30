@@ -17,7 +17,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from acf.equipment import MANDATORY, OPTIONAL, Evidence, mandatory_confirmed
+from acf.equipment import LABELS, MANDATORY, OPTIONAL, Evidence
 
 # Body-type evidence: dealer body field first; these model names are SUVs/crossovers even when a dealer
 # labels a 7-seat variant "People Mover" (classification of the vehicle type, not of equipment).
@@ -162,10 +162,11 @@ class MatchInput:
 
 @dataclass
 class MatchResult:
-    classification: str
-    reasons: list[str] = field(default_factory=list)
+    classification: str  # confirmed | potential | rejected | unverified (basic facts unknown) | availability_unknown
+    reasons: list[str] = field(default_factory=list)  # why rejected / why not shown
     total_price_nzd: int | None = None
     score: float | None = None
+    uncertainties: list[str] = field(default_factory=list)  # what keeps a potential match from being confirmed
 
 
 def total_price(price: int | None, orc: int | None, orc_included: bool | None, extra: int) -> int | None:
@@ -194,41 +195,61 @@ def is_suv(body: str | None, model: str | None) -> bool | None:
 
 
 def evaluate(mi: MatchInput) -> MatchResult:
+    """Three-level classification (docs/MATCHING.md):
+    confirmed - basics met, verified active, drive-away price known and within budget, all mandatory equipment evidenced;
+    potential - basics met, verified active, advertised price within budget, no confirmed mandatory failure,
+                but equipment and/or on-road costs remain uncertain after research (listed separately, never as confirmed);
+    rejected  - a confirmed mandatory failure (incl. sold/expired/withdrawn, confirmed missing equipment).
+    Listings whose basic facts or availability are unverified are neither confirmed nor potential.
+    """
     hard: list[str] = []
-    soft: list[str] = []
-    if mi.status != "active":
-        hard.append(f"listing not active ({mi.status})")
+    basic_unknown: list[str] = []
+    availability: list[str] = []
+    unc: list[str] = []
+    if mi.status in ("sold", "expired", "withdrawn"):
+        hard.append(f"listing no longer advertised ({mi.status})")
+    elif mi.status != "active":
+        availability.append(f"availability not verified ({mi.status})")
     elif mi.verified_at is None or (mi.now - mi.verified_at).total_seconds() > mi.verify_max_age_hours * 3600:
-        soft.append("listing not verified recently")
+        availability.append("listing not verified recently")
     if mi.region is None:
-        soft.append("location unknown")
+        basic_unknown.append("location unknown")
     elif mi.region.strip().lower() != "auckland":
         hard.append(f"not in Auckland ({mi.region})")
     suv = is_suv(mi.body, mi.model)
     if suv is False:
         hard.append(f"not an SUV/crossover ({mi.body})")
     elif suv is None:
-        soft.append("body type unknown")
+        basic_unknown.append("body type unknown")
     if mi.year is None:
-        soft.append("manufacturing year unknown")
+        basic_unknown.append("manufacturing year unknown")
     elif mi.year < mi.min_year:
         hard.append(f"year {mi.year} older than {mi.min_year}")
     total = total_price(mi.price_nzd, mi.orc_nzd, mi.orc_included, mi.extra_fee_allowance_nzd)
     if mi.price_nzd is None:
-        soft.append("price unknown")
+        basic_unknown.append("price unknown")
     elif mi.price_nzd > mi.max_price_nzd:
         hard.append(f"price {mi.price_nzd} above budget {mi.max_price_nzd}")
     elif total is None:
-        soft.append("mandatory on-road costs unknown")
+        unc.append("on-road costs unknown")
     elif total > mi.max_price_nzd:
         hard.append(f"drive-away {total} above budget {mi.max_price_nzd}")
-    ok, problems = mandatory_confirmed(mi.evidence)
-    for p in problems:
-        (hard if "not fitted" in p else soft).append(p)
+    for f in MANDATORY:
+        ev = mi.evidence[f]
+        if ev.status == "absent":
+            hard.append(f"{LABELS[f]}: not fitted ({ev.evidence[:80]})")
+        elif ev.status != "confirmed":
+            unc.append(f"{LABELS[f]} not verified")
+        elif ev.confidence != "high":
+            unc.append(f"{LABELS[f]} only indirectly evidenced")
     if hard:
-        return MatchResult("rejected", hard + soft, total)
-    if soft:
-        return MatchResult("unverified", soft, total)
+        return MatchResult("rejected", hard + basic_unknown + availability, total, uncertainties=unc)
+    if basic_unknown:
+        return MatchResult("unverified", basic_unknown + availability, total, uncertainties=unc)
+    if availability:
+        return MatchResult("availability_unknown", availability, total, uncertainties=unc)
+    if unc:
+        return MatchResult("potential", [], total, score(mi, total), unc)
     return MatchResult("confirmed", [], total, score(mi, total))
 
 

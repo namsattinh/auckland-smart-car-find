@@ -52,7 +52,7 @@ def test_changed_budget_applies():
 
 def test_unknown_orc_is_not_confirmed():
     r = matching.evaluate(mi(orc_nzd=None, orc_included=None))
-    assert r.classification == "unverified" and "mandatory on-road costs unknown" in r.reasons
+    assert r.classification == "potential" and "on-road costs unknown" in r.uncertainties
 
 
 def test_orc_included_price():
@@ -75,7 +75,7 @@ def test_not_suv_rejected_but_7_seat_suv_model_accepted():
 
 def test_missing_mandatory_equipment_unverified_and_absent_rejected():
     r = matching.evaluate(mi(features=["Touchscreen", "Cruise Control", "Blind Spot Monitor", "AEB"]))
-    assert r.classification == "unverified" and any("Adaptive Cruise" in x for x in r.reasons)
+    assert r.classification == "potential" and any("Adaptive Cruise" in x for x in r.uncertainties)
     ev = equipment.evaluate(
         title="",
         features=FULL[:3],
@@ -109,4 +109,43 @@ def test_hybrid_preferred_petrol_accepted():
 
 def test_inactive_or_stale_not_confirmed():
     assert matching.evaluate(mi(status="sold")).classification == "rejected"
-    assert matching.evaluate(mi(verified_at=NOW - timedelta(hours=30))).classification == "unverified"
+    assert matching.evaluate(mi(verified_at=NOW - timedelta(hours=30))).classification == "availability_unknown"
+    assert matching.evaluate(mi(status="temporarily_unavailable")).classification == "availability_unknown"
+    assert matching.evaluate(mi(status="verification_failed")).classification == "availability_unknown"
+
+
+def test_potential_requires_basics_and_advertised_price_within_budget():
+    unknown_eq = ["Cruise Control"]
+    assert matching.evaluate(mi(features=unknown_eq)).classification == "potential"
+    assert matching.evaluate(mi(features=unknown_eq, price_nzd=31000)).classification == "rejected"
+    assert matching.evaluate(mi(features=unknown_eq, region="Hamilton")).classification == "rejected"
+    assert matching.evaluate(mi(features=unknown_eq, year=2015)).classification == "rejected"
+    assert matching.evaluate(mi(features=unknown_eq, region=None)).classification == "unverified"
+    assert matching.evaluate(mi(features=unknown_eq, body=None, model="Unknownmobile")).classification == "unverified"
+
+
+def test_unknown_orc_with_advertised_price_over_budget_rejected():
+    assert matching.evaluate(mi(price_nzd=30500, orc_nzd=None, orc_included=None)).classification == "rejected"
+
+
+def test_indirect_evidence_is_potential_not_confirmed():
+    r = matching.evaluate(mi(features=["Touchscreen", "EyeSight", "Blind Spot Monitor"]))
+    assert r.classification == "potential" and any("indirectly" in u for u in r.uncertainties)
+
+
+def test_confirmed_absence_rejects_even_with_other_uncertainty():
+    ev = equipment.evaluate(
+        title="",
+        features=["Cruise Control"],
+        description="no blind spot monitor",
+        make=None,
+        model=None,
+        year=None,
+        variant=None,
+        market="JDM",
+    )
+    assert matching.evaluate(mi(evidence=ev)).classification == "rejected"
+
+
+def test_potential_and_confirmed_are_scored_for_ranking():
+    assert matching.evaluate(mi(features=["Cruise Control"])).score is not None

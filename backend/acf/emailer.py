@@ -14,7 +14,7 @@ import smtplib
 import sqlite3
 import ssl
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from email.message import EmailMessage
 from email.utils import formatdate
 from typing import Protocol
@@ -33,6 +33,12 @@ def _km(v: int | None) -> str:
     return "unknown" if v is None else f"{v:,} km"
 
 
+def _price(c: dict) -> str:
+    if c.get("price_includes_orc", True):
+        return _money(c["price_nzd"]) + " (incl. on-road costs)"
+    return _money(c["price_nzd"]) + " + on-road costs (unknown)"
+
+
 def vehicle_lines(c: dict) -> list[tuple[str, str]]:
     """The six owner-specified fields, in order. Nothing else."""
     return [
@@ -40,17 +46,40 @@ def vehicle_lines(c: dict) -> list[tuple[str, str]]:
         ("Odometer", _km(c["odometer_km"])),
         ("Fuel", c["fuel"] or "unknown"),
         ("Year", str(c["year"])),
-        ("Price", _money(c["price_nzd"]) + " (incl. on-road costs)"),
+        ("Price", _price(c)),
         ("Link", c["url"]),
     ]
+
+
+CONFIRMED_TITLE = "CONFIRMED MATCHES"
+POTENTIAL_TITLE = "POTENTIAL MATCHES - NOT FULLY VERIFIED"
+POTENTIAL_NOTE = (
+    "These listings were verified as currently advertised, but at least one mandatory item (equipment or "
+    "on-road costs) is not yet confirmed. Please check with the seller."
+)
 
 
 @dataclass
 class Report:
     kind: str  # list | none | failure
-    cars: list[dict]
+    cars: list[dict]  # confirmed
     partial_note: str | None = None
     failure_note: str | None = None
+    potential: list[dict] = field(default_factory=list)
+
+
+def _section(t: list[str], h: list[str], cars: list[dict]) -> None:
+    for c in cars:
+        lines = vehicle_lines(c)
+        t.append(lines[0][1])
+        t.extend(f"{k}: {v}" for k, v in lines[1:])
+        t.append("")
+        url = html.escape(c["url"], quote=True)
+        h.append(
+            f"<p style='margin:0 0 16px 0'><b>{html.escape(lines[0][1])}</b><br>"
+            + "<br>".join(f"{k}: {html.escape(v)}" for k, v in lines[1:5])
+            + f'<br>Link: <a href="{url}">{url}</a></p>'
+        )
 
 
 def render(report: Report) -> tuple[str, str]:
@@ -64,21 +93,23 @@ def render(report: Report) -> tuple[str, str]:
         if report.failure_note:
             t.append(f"Details: {report.failure_note}")
             h.append(f"<p style='color:#555'>Details: {html.escape(report.failure_note)}</p>")
-    elif report.kind == "none":
+    elif report.kind == "none" or not (report.cars or report.potential):
         t.append("No matching vehicles found today.")
         h.append("<p>No matching vehicles found today.</p>")
     else:
-        for c in report.cars:
-            lines = vehicle_lines(c)
-            t.append(lines[0][1])
-            t.extend(f"{k}: {v}" for k, v in lines[1:])
-            t.append("")
-            url = html.escape(c["url"], quote=True)
+        t += [CONFIRMED_TITLE, ""]
+        h.append(f"<h3 style='margin:8px 0'>{CONFIRMED_TITLE}</h3>")
+        if report.cars:
+            _section(t, h, report.cars)
+        else:
+            t += ["No confirmed matches today.", ""]
+            h.append("<p>No confirmed matches today.</p>")
+        if report.potential:
+            t += [POTENTIAL_TITLE, POTENTIAL_NOTE, ""]
             h.append(
-                f"<p style='margin:0 0 16px 0'><b>{html.escape(lines[0][1])}</b><br>"
-                + "<br>".join(f"{k}: {html.escape(v)}" for k, v in lines[1:5])
-                + f'<br>Link: <a href="{url}">{url}</a></p>'
+                f"<h3 style='margin:16px 0 4px 0'>{POTENTIAL_TITLE}</h3><p style='color:#555'>{html.escape(POTENTIAL_NOTE)}</p>"
             )
+            _section(t, h, report.potential)
     if report.partial_note and report.kind != "failure":
         t.append(f"Note: {report.partial_note}")
         h.append(f"<p style='color:#555'>Note: {html.escape(report.partial_note)}</p>")

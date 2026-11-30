@@ -130,7 +130,7 @@ def test_collection_failure_sends_failure_notice_not_zero_results(conn, settings
 
 
 def test_no_matches_message(conn, settings, site, provider, clock):
-    site.cars["20001"].features = ["Cruise Control"]
+    site.cars["20001"].place = "Riccarton, Christchurch"  # outside Auckland -> rejected
     rcpt(conn, "a@example.com")
     s = FakeSender()
     w = mk(conn, settings, provider, clock, s)
@@ -214,3 +214,17 @@ def test_dst_start_day_schedule(conn, settings, provider):
     clk.t = datetime(2026, 9, 26, 14, 30, tzinfo=UTC)  # = 03:30 NZDT (shifted forward)
     w.tick()
     assert len(s.sent) == 1 and report(conn, "2026-09-27")["delivery_at_utc"] == "2026-09-26T14:30:00Z"
+
+
+def test_potential_only_email_has_sections(conn, settings, site, provider, clock):
+    site.cars["20001"].features = ["Cruise Control"]  # equipment not evidenced -> potential
+    site.cars["20001"].description = ""
+    rcpt(conn, "a@example.com")
+    s = FakeSender()
+    w = mk(conn, settings, provider, clock, s)
+    clock.t = datetime(2026, 12, 1, 19, 0, tzinfo=UTC)
+    w.tick()
+    body = s.sent[0].get_body(("plain",)).get_content()
+    assert "No confirmed matches today." in body and "POTENTIAL MATCHES - NOT FULLY VERIFIED" in body
+    assert "Toyota RAV4" in body
+    assert json.loads(report(conn)["email_summary"])["potential"] == 1

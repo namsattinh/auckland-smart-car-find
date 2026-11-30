@@ -260,20 +260,19 @@ class Worker:
             self._set(ds, "sending")
             if run["status"] != "failed":
                 pipeline.revalidate_confirmed(self.conn, self.s, self.providers, self.now, self.include_synthetic)
-        cars = [
-            pipeline.car_public(c)
-            for c in pipeline.current_cars(
-                self.conn,
-                self.s,
-                self.now(),
-                include_synthetic=self.include_synthetic,
-                max_age_minutes=self.s.pre_send_verify_max_age_minutes,
-            )
-        ]
+        lists = pipeline.current_lists(
+            self.conn,
+            self.s,
+            self.now(),
+            include_synthetic=self.include_synthetic,
+            max_age_minutes=self.s.pre_send_verify_max_age_minutes,
+        )
+        cars = [pipeline.car_public(c) for c in lists["confirmed"]]
+        potential = [pipeline.car_public(c) for c in lists["potential"]]
         if run["status"] == "failed":
             report = emailer.Report("failure", [], failure_note=run["error"])
-        elif cars:
-            report = emailer.Report("list", cars)
+        elif cars or potential:
+            report = emailer.Report("list", cars, potential=potential)
         else:
             report = emailer.Report("none", [])
         if run["status"] == "partial":
@@ -282,7 +281,12 @@ class Worker:
         delay_min = max(0, int((self.now() - db.parse_iso(row["delivery_at_utc"])).total_seconds() // 60))
         note = f"delivered {delay_min} min after the scheduled time" if delay_min > 5 else None
         if not rcpts:
-            self._set(ds, "skipped", note="no email recipients configured", summary=json.dumps({"vehicles": len(cars)}))
+            self._set(
+                ds,
+                "skipped",
+                note="no email recipients configured",
+                summary=json.dumps({"vehicles": len(cars), "potential": len(potential)}),
+            )
             return "skipped"
         sender = self.sender
         if sender is None:
@@ -296,6 +300,7 @@ class Worker:
             return "sending"
         final = "sent" if (summ["accepted"] + summ["skipped_already"]) > 0 or summ["unknown"] else "failed"
         summ["vehicles"] = len(cars)
+        summ["potential"] = len(potential)
         summ["kind"] = report.kind
         self._set(ds, final, note=note, summary=json.dumps(summ))
         return final
