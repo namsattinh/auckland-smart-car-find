@@ -17,6 +17,7 @@ REPO=${ACF_REPO:-namsattinh/auckland-smart-car-find}
 ST=$HOME/.auckland-smart-car-finder
 NS=$HOME/.nasdaq-scanner-v2
 mkdir -p "$ST" && chmod 700 "$ST"
+DK=$ST/deploy_key  # dedicated CI deploy key (acfdeploy forced command)
 
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 ask() { local a; read -r -p "$1 " a; printf '%s' "$a"; }
@@ -42,12 +43,14 @@ if "${SSH[@]}" "test -f /etc/auckland-smart-car-finder/port.env"; then
 else
   say "2/7 Install Auckland Smart Car Finder $VER (independent acf-* services, ~100 MB RAM, port auto-selected)"
   [ "$(ask 'Type DEPLOY ACF to continue:')" = "DEPLOY ACF" ] || { echo "Stopped. Nothing was installed."; exit 0; }
-  [ -f "$ST/deploy_ed25519" ] || ssh-keygen -q -t ed25519 -N "" -C "acf-deploy-ci" -f "$ST/deploy_ed25519"
+  # OCI Cloud Shell runs in FIPS mode (ED25519 is refused): use FIPS-approved ECDSA P-256, RSA 3072 as fallback.
+  [ -f "$DK" ] || ssh-keygen -q -t ecdsa -b 256 -N "" -C "acf-deploy-ci" -f "$DK" 2>/dev/null \
+    || ssh-keygen -q -t rsa -b 3072 -N "" -C "acf-deploy-ci" -f "$DK"
   (cd "$SRC" && bash scripts/build_release.sh "$VER") > "$ST/release.sha256"
   SHA=$(cut -d' ' -f1 "$ST/release.sha256")
   RD=$("${SSH[@]}" "mktemp -d /tmp/acf-setup.XXXXXX")
-  "${SCP[@]}" -r "$SRC/dist/acf-$VER.tar.gz" "$SRC/deployment" "$ST/deploy_ed25519.pub" "ubuntu@$VM_IP:$RD/"
-  "${SSH[@]}" "sudo bash $RD/deployment/vm/acf_setup_host.sh $RD/acf-$VER.tar.gz $SHA $RD/deploy_ed25519.pub; rm -rf $RD"
+  "${SCP[@]}" -r "$SRC/dist/acf-$VER.tar.gz" "$SRC/deployment" "$DK.pub" "ubuntu@$VM_IP:$RD/"
+  "${SSH[@]}" "sudo bash $RD/deployment/vm/acf_setup_host.sh $RD/acf-$VER.tar.gz $SHA $RD/deploy_key.pub; rm -rf $RD"
 fi
 
 say "3/7 Email sender (Gmail App Password; typed on the VM with hidden input)"
@@ -56,7 +59,7 @@ if [ "$(ask 'Configure the Gmail sender now? [y/N]')" = "y" ]; then
 fi
 
 say "4/7 GitHub secrets for deploys (repository $REPO)"
-gh secret set ACF_DEPLOY_SSH_KEY -R "$REPO" < "$ST/deploy_ed25519"
+gh secret set ACF_DEPLOY_SSH_KEY -R "$REPO" < "$DK"
 printf '%s' "$VM_IP" | gh secret set ACF_DEPLOY_HOST -R "$REPO"
 grep -v '^#' "$NS/known_hosts" | gh secret set ACF_DEPLOY_KNOWN_HOSTS -R "$REPO"
 echo "secrets set (values not shown)"

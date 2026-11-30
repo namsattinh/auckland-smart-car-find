@@ -106,7 +106,7 @@ jobs:
         run: |
           ver="v$(sed -n 's/^__version__ = "\(.*\)"/\1/p' backend/acf/__init__.py)"
           sha=$(bash scripts/build_release.sh "$ver" | cut -d' ' -f1)
-          ssh-keygen -q -t ed25519 -N "" -f "$RUNNER_TEMP/deploy_key"
+          ssh-keygen -q -t ecdsa -b 256 -N "" -f "$RUNNER_TEMP/deploy_key"  # same type as production (FIPS Cloud Shell)
           sudo bash deployment/vm/acf_setup_host.sh "dist/acf-$ver.tar.gz" "$sha" "$RUNNER_TEMP/deploy_key.pub"
           sudo bash deployment/vm/acf_inspect.sh
       - name: Deploy a second release over the forced command, then roll back
