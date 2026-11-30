@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Forced-command deploy tool for Auckland Smart Car Finder (runs as root via sudo for user acfdeploy).
+# SSH usage from CI:  ssh acfdeploy@vm "deploy v1.2.3 <sha256>" < release.tar.gz   (forced command)
+#                     ssh acfdeploy@vm "rollback v1.2.2" | "status" | "health"
+# Local usage:        acf-deploy install-local <tarball> <sha256>
+# Releases are immutable: /opt/auckland-smart-car-finder/releases/<version>; `current` is a symlink.
+set -euo pipefail
+APP=auckland-smart-car-finder
+OPT=/opt/$APP
+ETC=/etc/$APP
+MAX_BYTES=$((60 * 1024 * 1024))
+NSV2_HEALTH=http://127.0.0.1:8731/healthz
+
+log() { printf '[acf-deploy] %s\n' "$*"; }
+die() { printf '[acf-deploy] ERROR: %s\n' "$*" >&2; exit 1; }
+
+# The SSH forced command is: sudo /usr/local/sbin/acf-deploy --ssh "$SSH_ORIGINAL_COMMAND"
+# (sudo resets the environment, so the command arrives as an argument, never via env).
+VIA_SSH=0
+if [ "${1:-}" = "--ssh" ]; then
+  VIA_SSH=1
+  cmd=${2:-}
+  [[ "$cmd" =~ ^[A-Za-z0-9.\ _-]*$ ]] || { echo "[acf-deploy] ERROR: invalid characters" >&2; exit 1; }
+  set -f
+  # shellcheck disable=SC2086
+  set -- $cmd
+  set +f
+fi
+action=${1:-}
+
+port() { # shellcheck disable=SC1091
+  . "$ETC/port.env"; echo "$ACF_PORT"; }
+
+acf_health() { curl -fsS --max-time 10 "http://127.0.0.1:$(port)/api/v1/health"; }
+nsv2_health() { curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$NSV2_HEALTH" || true; }
+
+valid_version() { [[ "$1" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
+valid_sha() { [[ "$1" =~ ^[0-9a-f]{64}$ ]]; }
+
+install_release() { # <tarball> <sha256>
+  local tb=$1 sha=$2 ver tmp
+  echo "$sha  $tb" | sha256sum -c - >/dev/null || die "checksum mismatch"
+  tmp=$(mktemp -d)
+  tar -xzf "$tb" -C "$tmp" --no-same-owner
+  ver=$(cat "$tmp/VERSION" 2>/dev/null || true)
+  valid_version "$ver" || { rm -rf "$tmp"; die "release has no valid VERSION file"; }
+  if [ -d "$OPT/releases/$ver" ]; then rm -rf "$tmp"; die "$ver already installed (releases are immutable; use rollback)"; fi
+  grep -rIl -- "-----BEGIN [A-Z ]*PRIVATE KEY-----" "$tmp" >/dev/null && { rm -rf "$tmp"; die "release contains private key material"; }
+  mv "$tmp" "$OPT/releases/$ver"
+  chmod -R go-w "$OPT/releases/$ver"
+  if [ ! -x "$OPT/venv/bin/python" ]; then
+    UV_PYTHON_INSTALL_DIR=$OPT/python "$OPT/bin/uv" venv -q -p 3.12 "$OPT/venv"
+  fi
+  UV_CACHE_DIR=$OPT/.uv-cache VIRTUAL_ENV=$OPT/venv "$OPT/bin/uv" pip sync -q --require-hashes \
+    "$OPT/releases/$ver/backend/requirements.txt" || die "dependency install failed"
+  log "installed $ver"
+  switch_to "$ver"
+}
+
+switch_to() { # <version>
+  local ver=$1 prev
+  [ -d "$OPT/releases/$ver" ] || die "$ver not installed"
+  prev=$(readlink "$OPT/current" 2>/dev/null | xargs -r basename || true)
+  local before
+  before=$(nsv2_health)
+  ln -sfn "$OPT/releases/$ver" "$OPT/current.new" && mv -T "$OPT/current.new" "$OPT/current"
+  [ -n "$prev" ] && echo "$prev" > "$OPT/previous"
+  # migrations run on start (additive); stop worker first so no job runs mid-switch
+  systemctl restart acf-worker.service acf-api.service 2>/dev/null || true
+  sleep 4
+  if ! acf_health >/dev/null; then
+    log "health check failed for $ver"
+    if [ -n "$prev" ] && [ "$prev" != "$ver" ]; then
+      ln -sfn "$OPT/releases/$prev" "$OPT/current.new" && mv -T "$OPT/current.new" "$OPT/current"
+      systemctl restart acf-worker.service acf-api.service || true
+      die "rolled back to $prev"
+    fi
+    die "no previous release to roll back to"
+  fi
+  log "now running $ver; NASDAQ Scanner /healthz before=$before after=$(nsv2_health)"
+}
+
+case "$action" in
+  deploy)
+    ver=${2:-}; sha=${3:-}
+    valid_version "$ver" && valid_sha "$sha" || die "usage: deploy vX.Y.Z <sha256>"
+    tb=$(mktemp)
+    head -c "$MAX_BYTES" > "$tb"
+    install_release "$tb" "$sha"
+    rm -f "$tb"
+    ;;
+  install-local)
+    [ "$VIA_SSH" = 0 ] || die "install-local is not allowed over SSH"
+    install_release "${2:?tarball}" "${3:?sha256}"
+    ;;
+  rollback)
+    ver=${2:-}; valid_version "$ver" || die "usage: rollback vX.Y.Z"
+    switch_to "$ver"
+    ;;
+  status)
+    echo "current: $(readlink "$OPT/current" | xargs -r basename)"
+    echo "installed: $(ls "$OPT/releases" | paste -sd' ')"
+    systemctl is-active acf-api acf-worker acf-backup.timer | paste -sd' '
+    systemctl show acf.slice -p MemoryCurrent
+    ;;
+  health)
+    acf_health; echo
+    echo "nsv2 /healthz: $(nsv2_health)"
+    ;;
+  *) die "unknown command" ;;
+esac

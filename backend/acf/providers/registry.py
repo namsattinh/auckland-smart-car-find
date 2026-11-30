@@ -59,7 +59,7 @@ UNAVAILABLE: list[UnavailableSource] = [
         "Auckland City Toyota",
         "https://www.aucklandcitytoyota.co.nz",
         "unavailable",
-        "Domain redirects to toyota.co.nz dealer pages; Toyota NZ terms and robots not yet reviewed (pending).",
+        "Domain redirects to toyota.co.nz dealer pages, whose terms prohibit robots/scrapers (see toyotanz).",
         f"redirect observed {CHECKED}",
     ),
     UnavailableSource(
@@ -69,6 +69,31 @@ UNAVAILABLE: list[UnavailableSource] = [
         "unavailable",
         "Site did not respond during investigation; terms could not be reviewed.",
         f"connection attempts {CHECKED}",
+    ),
+    UnavailableSource(
+        "toyotanz",
+        "Toyota NZ used vehicles (incl. Auckland Toyota dealers)",
+        "https://www.toyota.co.nz/used-vehicles/",
+        "unavailable",
+        "Legal terms: you agree not to 'use a harvesting bot, robot, spider, scraper, or other unauthorised automated means "
+        "to access this website'. Written permission from Toyota NZ would be required.",
+        f"toyota.co.nz/legal-and-privacy-policy/ (read {CHECKED})",
+    ),
+    UnavailableSource(
+        "lexusnz",
+        "Lexus NZ pre-owned",
+        "https://www.lexus.co.nz/en/lexus-pre-owned/listing.html",
+        "unavailable",
+        "Same Toyota NZ legal terms prohibit robots/scrapers; robots.txt content signal 'use=reference'.",
+        f"lexus.co.nz/en/miscellaneous/legal-privacy.html (read {CHECKED})",
+    ),
+    UnavailableSource(
+        "hondanz",
+        "Honda NZ",
+        "https://www.honda.co.nz",
+        "unavailable",
+        "Site returns HTTP 403 to automated clients (bot protection). Not bypassed by design.",
+        f"HTTP 403 observed {CHECKED}",
     ),
 ]
 

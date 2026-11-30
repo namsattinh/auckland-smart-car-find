@@ -37,6 +37,9 @@ OPTIONAL = (
     "leather",
 )
 
+# Can be fitted after manufacture (aftermarket head units): "not standard" means unknown, not absent.
+RETROFITTABLE = {"touchscreen", "apple_carplay", "android_auto", "premium_audio"}
+
 LABELS = {
     "touchscreen": "Touchscreen infotainment",
     "adaptive_cruise": "Adaptive Cruise Control",
@@ -177,7 +180,11 @@ def evaluate(
                     break
                 if val is False:
                     ev = Evidence(
-                        feature, "absent", "knowledge_base", f"not standard: {e['source']} ({e['source_url']})", e["confidence"]
+                        feature,
+                        "unknown" if feature in RETROFITTABLE else "absent",
+                        "knowledge_base",
+                        f"not standard: {e['source']} ({e['source_url']})",
+                        e["confidence"],
                     )
                     break
         result[feature] = ev or Evidence(feature, "unknown", "none", "no explicit evidence found", "none")

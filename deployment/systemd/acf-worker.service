@@ -1,0 +1,36 @@
+[Unit]
+Description=Auckland Smart Car Finder worker (scheduler, collection, email)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=acf
+Group=acf
+Slice=acf.slice
+EnvironmentFile=/etc/auckland-smart-car-finder/acf.env
+WorkingDirectory=/opt/auckland-smart-car-finder/current
+ExecStart=/opt/auckland-smart-car-finder/venv/bin/python -m acf.worker
+Environment=PYTHONPATH=/opt/auckland-smart-car-finder/current/backend
+Restart=always
+RestartSec=5
+MemoryMax=160M
+Nice=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadWritePaths=/var/lib/auckland-smart-car-finder
+CapabilityBoundingSet=
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=acf-worker
+
+[Install]
+WantedBy=multi-user.target

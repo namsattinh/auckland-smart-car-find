@@ -1,0 +1,93 @@
+import 'package:flutter/material.dart';
+
+import 'api.dart';
+import 'screens.dart';
+import 'storage.dart';
+
+void main() {
+  runApp(const SmartCarFinderApp());
+}
+
+typedef ApiFactory = ApiClient Function(String baseUrl, String? token);
+
+class SmartCarFinderApp extends StatelessWidget {
+  const SmartCarFinderApp({super.key, this.store, this.apiFactory, this.launcher});
+  final TokenStore? store;
+  final ApiFactory? apiFactory;
+  final LinkLauncher? launcher;
+
+  @override
+  Widget build(BuildContext context) {
+    const seed = Color(0xFF1F5FA8);
+    return MaterialApp(
+      title: 'Auckland Smart Car Finder',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: seed), useMaterial3: true),
+      darkTheme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark), useMaterial3: true),
+      builder: (context, child) => MediaQuery(
+        // 24-hour time everywhere (time picker included)
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+      home: AuthGate(
+        store: store ?? const SecureTokenStore(),
+        apiFactory: apiFactory ?? (b, t) => ApiClient(b, token: t),
+        launcher: launcher ?? const UrlLauncherLinkLauncher(),
+      ),
+    );
+  }
+}
+
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key, required this.store, required this.apiFactory, required this.launcher});
+  final TokenStore store;
+  final ApiFactory apiFactory;
+  final LinkLauncher launcher;
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  bool _loading = true;
+  ApiClient? _api;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final token = await widget.store.read(kTokenKey);
+    final server = await widget.store.read(kServerKey) ?? kDefaultServer;
+    if (!mounted) return;
+    setState(() {
+      _api = token == null ? null : widget.apiFactory(server, token);
+      _loading = false;
+    });
+  }
+
+  Future<void> _signedIn(String server, String token) async {
+    await widget.store.write(kServerKey, server);
+    await widget.store.write(kTokenKey, token);
+    if (!mounted) return;
+    setState(() => _api = widget.apiFactory(server, token));
+  }
+
+  Future<void> _signOut() async {
+    await widget.store.delete(kTokenKey);
+    if (!mounted) return;
+    setState(() => _api = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_api == null) {
+      return EnrollScreen(apiFactory: widget.apiFactory, onEnrolled: _signedIn);
+    }
+    return HomeShell(api: _api!, launcher: widget.launcher, onUnauthorized: _signOut);
+  }
+}

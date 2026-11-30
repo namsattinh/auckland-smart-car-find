@@ -1,0 +1,19 @@
+[Unit]
+Description=Auckland Smart Car Finder database backup + restore drill
+
+[Service]
+Type=oneshot
+User=acf
+Group=acf
+Slice=acf.slice
+EnvironmentFile=/etc/auckland-smart-car-finder/acf.env
+Environment=PYTHONPATH=/opt/auckland-smart-car-finder/current/backend
+ExecStart=/opt/auckland-smart-car-finder/venv/bin/python -m acf.cli backup
+Nice=15
+IOSchedulingClass=idle
+MemoryMax=120M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/auckland-smart-car-finder

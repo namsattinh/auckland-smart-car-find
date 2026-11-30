@@ -1,0 +1,72 @@
+name: Release
+# Versioned release: backend tarball + release-signed APK, published as GitHub release vX.Y.Z.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. v1.0.0 (must match backend/acf/__init__.py and pubspec.yaml)"
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+env:
+  FLUTTER_VERSION: 3.47.9
+  FLUTTER_SHA256: 25ed8c3c29d51a7353f2a944310b478af8214920639524b19c50a19e6c044c5a
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with: { persist-credentials: false }
+      - name: Check versions
+        env: { V: "${{ inputs.version }}" }
+        run: |
+          [[ "$V" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad version"; exit 1; }
+          grep -q "^__version__ = \"${V#v}\"" backend/acf/__init__.py
+          grep -q "^version: ${V#v}+" android/app/pubspec.yaml
+      - name: Backend tarball
+        env: { V: "${{ inputs.version }}" }
+        run: bash scripts/build_release.sh "$V"
+      - name: Install Flutter (pinned, checksum-verified)
+        run: |
+          curl -fsSLo flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          echo "${FLUTTER_SHA256}  flutter.tar.xz" | sha256sum -c -
+          tar -xJf flutter.tar.xz -C "$RUNNER_TEMP" && rm flutter.tar.xz
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Signed APK
+        working-directory: android/app
+        env:
+          KS_B64: ${{ secrets.ACF_KEYSTORE_B64 }}
+          ACF_KEYSTORE_PASSWORD: ${{ secrets.ACF_KEYSTORE_PASSWORD }}
+          ACF_KEY_ALIAS: ${{ secrets.ACF_KEY_ALIAS }}
+          ACF_KEY_PASSWORD: ${{ secrets.ACF_KEY_PASSWORD }}
+          V: ${{ inputs.version }}
+        run: |
+          [ -n "$KS_B64" ] || { echo "Android signing secrets missing: run deployment/oci/acf_android_signing_setup.sh once"; exit 1; }
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          export ACF_KEYSTORE_PATH="$RUNNER_TEMP/acf-release.jks"
+          trap 'rm -f "$ACF_KEYSTORE_PATH"' EXIT
+          printf '%s' "$KS_B64" | base64 -d > "$ACF_KEYSTORE_PATH"
+          flutter --disable-analytics
+          flutter pub get --enforce-lockfile
+          flutter test
+          flutter build apk --release
+          apk="$GITHUB_WORKSPACE/dist/auckland-smart-car-finder-$V.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$apk"
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$apk" | tee "$RUNNER_TEMP/certs.txt"
+          if grep -q "CN=Android Debug" "$RUNNER_TEMP/certs.txt"; then echo "debug-signed APK refused"; exit 1; fi
+          (cd "$GITHUB_WORKSPACE/dist" && sha256sum "$(basename "$apk")" > "$(basename "$apk").sha256")
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ inputs.version }}
+        run: |
+          notes="Backend: acf-$V.tar.gz (sha256 $(cut -d' ' -f1 dist/acf-$V.tar.gz.sha256))
+          APK: auckland-smart-car-finder-$V.apk (sha256 $(cut -d' ' -f1 dist/auckland-smart-car-finder-$V.apk.sha256))
+          See CHANGELOG.md."
+          gh release create "$V" --title "Auckland Smart Car Finder $V" --notes "$notes" --target "$GITHUB_SHA" \
+            dist/acf-$V.tar.gz dist/acf-$V.tar.gz.sha256 dist/auckland-smart-car-finder-$V.apk dist/auckland-smart-car-finder-$V.apk.sha256

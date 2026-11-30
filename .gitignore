@@ -29,3 +29,4 @@ android/app/build/
 android/app/.flutter-plugins*
 android/app/android/local.properties
 android/app/android/.gradle/
+*.whl

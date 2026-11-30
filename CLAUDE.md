@@ -1,0 +1,53 @@
+# CLAUDE.md — instructions for any AI coding agent on Auckland Smart Car Finder
+
+Read first: `REQUIREMENTS.md` (owner's authoritative requirements, summarised), `PROJECT_HANDOVER.md` (current state),
+`ARCHITECTURE.md`, `PROVIDER_COVERAGE.md`, `DEPLOYMENT.md`, `docs/MATCHING.md`, `docs/SCHEDULER.md`, `docs/SECURITY.md`.
+
+## What this is
+An independent application (own repo, DB, services, scheduler, credentials, APK) that finds **real, currently active,
+verified** SUV listings in Auckland matching the owner's requirements, shows them in a Flutter Android app (tabs:
+Cars, Settings, History) and emails the list daily at a configurable Pacific/Auckland time.
+It shares only the Oracle VM (and, if the owner approves, the existing HTTPS endpoint) with NASDAQ Scanner.
+
+## Non-negotiable rules
+- **Accuracy over quantity.** Never fabricate listings, specifications, test results, deployments or email delivery.
+  Unknown ≠ no. Missing mandatory evidence ⇒ "unverified", never "confirmed".
+- Mandatory: Auckland; SUV/crossover; year ≥ 2016; drive-away price (price + mandatory ORC) ≤ configured max
+  (default NZD 30,000); touchscreen, Adaptive Cruise Control, Blind Spot Monitoring, AEB each **evidenced**.
+  Cruise control ≠ ACC; parking sensors ≠ BSM; collision warning ≠ AEB; navigation/CarPlay ≠ touchscreen.
+- Listings must be revalidated shortly before each email. HTTP 200 alone is not proof; temporary failures are not
+  proof of sale.
+- Only legitimate data access: official APIs/feeds, or public pages where robots.txt and terms permit. Never bypass
+  CAPTCHA, auth, rate limits or bot protection. Record unavailable sources in `providers/registry.py` + PROVIDER_COVERAGE.md.
+- Email: exactly six fields per vehicle (name, odometer, fuel, year, price, link); no photos/ads/scores; one message
+  per recipient; at most one daily email per Auckland date; "accepted" ≠ delivered.
+- Security: no secrets in git; `.env.example` only; device tokens stored hashed; HTTPS only; synthetic test data only.
+- **NASDAQ Scanner protection:** never modify its repo, files (`/opt|/var/lib|/etc/nasdaq-scanner-v2`, `nsv2*` units,
+  `/etc/nsv2-caddy`), DB, ports (8731) or credentials — except the single owner-approved, auto-rolled-back Caddy route
+  (`deployment/vm/acf_caddy_route.sh`). Verify NASDAQ health before/after any VM change. $0 cost; no new VM.
+- Communicate with the owner in Vietnamese; code/docs/UI/email in English. Owner times Pacific/Auckland.
+
+## Conventions
+- Python 3.12, FastAPI, SQLite (WAL). Schema change = new `backend/acf/migrations/NNNN_*.sql` (first line
+  `-- additive: true|false`). Dependencies: edit `requirements*.in`, then
+  `uv pip compile -p 3.12 --exclude-newer <date ≥ 2 weeks ago> --generate-hashes`.
+- Matching thresholds are env-configurable (`ACF_*`, `backend/acf/config.py`); document every rule in docs/MATCHING.md.
+- New provider = new module in `backend/acf/providers/` implementing `Provider` (discover + fetch/classify) + tests
+  with synthetic HTML in the same shape + registry entry + PROVIDER_COVERAGE.md row with the permission basis.
+- Equipment knowledge base (`backend/acf/data/equipment_kb.json`): only entries citing a source actually read.
+- Keep `PROJECT_HANDOVER.md`, `TEST_REPORT.md`, `CHANGELOG.md` in sync with reality at the end of each session.
+
+## Commands
+```bash
+uv venv -p 3.12 .venv && . .venv/bin/activate && uv pip sync backend/requirements.txt backend/requirements-dev.txt
+(cd backend && python -m pytest -q && ruff check acf tests && ruff format --check acf tests)
+python scripts/membench.py --listings 400        # memory budget for the 1 GB VM
+(cd android/app && flutter analyze && flutter test)
+bash scripts/build_release.sh v1.0.0              # backend tarball in dist/
+bash scripts/build_apk.sh                         # APK in dist/
+bash scripts/package_zip.sh v1.0.0                # reconstructable ZIP
+bash scripts/dev.sh setup|start|enroll|collect    # local run (synthetic provider by default)
+```
+
+## Current implementation status
+See `PROJECT_HANDOVER.md` §Status (kept current). Do not document planned work as done.

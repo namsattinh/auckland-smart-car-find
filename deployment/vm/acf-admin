@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Admin helper on the VM (run with sudo). Examples:
+#   sudo acf-admin enroll          # one-time Android enrollment code
+#   sudo acf-admin status | devices | revoke <id> | collect | backup | restore-check <file>
+#   sudo acf-admin set-email       # hidden prompt for the Gmail sender + app password
+#   sudo acf-admin logs            # recent logs of acf units
+set -euo pipefail
+APP=auckland-smart-car-finder
+ETC=/etc/$APP
+OPT=/opt/$APP
+[ "$(id -u)" = 0 ] || { echo "run with sudo" >&2; exit 1; }
+
+run_cli() {
+  # acf.env uses double-quoted values where needed, so it is valid for both systemd and bash.
+  sudo -u acf bash -c 'set -a; . "$0"; set +a; opt=$1; shift; export PYTHONPATH="$opt/current/backend"; exec "$opt/venv/bin/python" -m acf.cli "$@"' \
+    "$ETC/acf.env" "$OPT" "$@"
+}
+
+case "${1:-}" in
+  set-email)
+    read -r -p "Gmail sender address: " user
+    read -r -s -p "Gmail App Password (hidden): " pw; echo
+    [ -n "$user" ] && [ -n "$pw" ] || { echo "aborted"; exit 1; }
+    tmp=$(mktemp)
+    grep -v -E '^ACF_SMTP_(USER|PASSWORD|FROM|HOST|PORT)=' "$ETC/acf.env" > "$tmp" || true
+    {
+      echo "ACF_SMTP_HOST=smtp.gmail.com"
+      echo "ACF_SMTP_PORT=465"
+      echo "ACF_SMTP_USER=\"$user\""
+      echo "ACF_SMTP_PASSWORD=\"${pw// /}\""
+      echo "ACF_SMTP_FROM=\"Auckland Smart Car Finder <$user>\""
+    } >> "$tmp"
+    install -m 0640 -o root -g acf "$tmp" "$ETC/acf.env" && rm -f "$tmp"
+    systemctl restart acf-worker acf-api
+    echo "Sender saved; services restarted. (The password is never printed.)"
+    ;;
+  logs) journalctl -u acf-api -u acf-worker -u acf-backup --since "-1 day" --no-pager | tail -200 ;;
+  "") echo "usage: acf-admin enroll|status|devices|revoke <id>|collect|backup|restore-check <f>|set-email|logs" ;;
+  *) run_cli "$@" ;;
+esac

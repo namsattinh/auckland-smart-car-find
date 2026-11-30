@@ -60,7 +60,7 @@ SECRET_PATTERNS = [
     re.compile(r"\b[a-z]{4} [a-z]{4} [a-z]{4} [a-z]{4}\b(?=.*app password)", re.I),
 ]
 ALLOWED_EMAIL = re.compile(
-    r"@(([\w-]+\.)*example(\.[a-z]+)+|anthropic\.com|users\.noreply\.github\.com|localhost|x|y|auckland-smart-car-finder)\b"
+    r"(?i)@(([\w-]+\.)*example(\.[a-z]+)+|anthropic\.com|users\.noreply\.github\.com|localhost|x|y|auckland-smart-car-finder)\b"
 )
 
 

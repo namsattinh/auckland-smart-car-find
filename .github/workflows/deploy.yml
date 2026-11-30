@@ -1,0 +1,69 @@
+name: Deploy backend
+# Deploys (or rolls back) a published release to the shared Oracle VM through the acfdeploy forced command.
+# Requires CI green on main; requires repository secrets ACF_DEPLOY_SSH_KEY, ACF_DEPLOY_HOST, ACF_DEPLOY_KNOWN_HOSTS.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "deploy or rollback"
+        required: true
+        default: deploy
+        type: choice
+        options: [deploy, rollback, status]
+      version:
+        description: "Release version, e.g. v1.0.0"
+        required: true
+      confirm:
+        description: "Type: I APPROVE <action> <version>"
+        required: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check approval phrase and CI status
+        env:
+          A: ${{ inputs.action }}
+          V: ${{ inputs.version }}
+          C: ${{ inputs.confirm }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$V" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad version"; exit 1; }
+          [ "$C" = "I APPROVE $A $V" ] || { echo "approval phrase does not match"; exit 1; }
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$V" --jq .sha)
+          gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs" --jq '.check_runs[] | "\(.name) \(.conclusion)"' | tee checks.txt
+          if grep -v -E ' (success|skipped|neutral)$' checks.txt | grep -q .; then echo "CI is not green for $V"; exit 1; fi
+          grep -q '^vm-e2e success$' checks.txt || { echo "vm-e2e has not passed for $V"; exit 1; }
+      - name: Download release
+        if: inputs.action == 'deploy'
+        env: { GH_TOKEN: "${{ github.token }}", V: "${{ inputs.version }}" }
+        run: |
+          gh release download "$V" -R "$GITHUB_REPOSITORY" -p "acf-$V.tar.gz" -p "acf-$V.tar.gz.sha256"
+          sha256sum -c "acf-$V.tar.gz.sha256"
+      - name: Run on the VM (forced command; NASDAQ health is reported before/after)
+        env:
+          KEY: ${{ secrets.ACF_DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.ACF_DEPLOY_HOST }}
+          KNOWN: ${{ secrets.ACF_DEPLOY_KNOWN_HOSTS }}
+          A: ${{ inputs.action }}
+          V: ${{ inputs.version }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/acf && chmod 600 ~/.ssh/acf
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          trap 'rm -f ~/.ssh/acf' EXIT
+          SSH="ssh -i $HOME/.ssh/acf -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes acfdeploy@${HOST}"
+          case "$A" in
+            deploy) $SSH "deploy $V $(cut -d' ' -f1 "acf-$V.tar.gz.sha256")" < "acf-$V.tar.gz" ;;
+            rollback) $SSH "rollback $V" ;;
+            status) ;;
+          esac
+          $SSH status
+          $SSH health

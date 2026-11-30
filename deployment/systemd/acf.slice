@@ -1,0 +1,9 @@
+# Auckland Smart Car Finder resource envelope (independent from NASDAQ Scanner's nsv2.slice).
+[Unit]
+Description=Auckland Smart Car Finder slice
+
+[Slice]
+MemoryHigh=180M
+MemoryMax=220M
+CPUQuota=60%
+TasksMax=128

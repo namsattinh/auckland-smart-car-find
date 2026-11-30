@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Auckland Smart Car Finder backup (03:40 NZ time, outside NASDAQ US-session jobs)
+
+[Timer]
+OnCalendar=*-*-* 03:40:00 Pacific/Auckland
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target
