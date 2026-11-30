@@ -149,3 +149,24 @@ def test_confirmed_absence_rejects_even_with_other_uncertainty():
 
 def test_potential_and_confirmed_are_scored_for_ranking():
     assert matching.evaluate(mi(features=["Cruise Control"])).score is not None
+
+
+def test_no_brand_or_country_bias_without_evidence():
+    toyota = matching.evaluate(mi(make="Toyota", model="RAV4"))
+    kia = matching.evaluate(mi(make="Kia", model="Sportage"))
+    hyundai = matching.evaluate(mi(make="Hyundai", model="Tucson"))
+    nissan = matching.evaluate(mi(make="Nissan", model="X-Trail", fuel="Hybrid"))
+    assert toyota.score == kia.score == hyundai.score  # same size class, same facts -> same score
+    assert nissan.classification == kia.classification == "confirmed"
+
+
+def test_reliability_uses_cited_variant_evidence_only():
+    base = matching.evaluate(mi(make="Kia", model="Sorento")).score
+    good = matching.evaluate(mi(make="Kia", model="Sorento", reliability="good")).score
+    concerns = matching.evaluate(mi(make="Toyota", model="RAV4", reliability="concerns")).score
+    assert good > base and concerns < matching.evaluate(mi(make="Toyota", model="RAV4")).score
+
+
+def test_korean_suv_models_recognised():
+    for m in ("Santa Fe", "Sorento", "Tucson", "Sportage", "Kona", "Niro", "GV70", "Palisade"):
+        assert matching.is_suv("5 Doors, Hatchback" if m in ("Kona", "Niro") else None, m) in (True,), m

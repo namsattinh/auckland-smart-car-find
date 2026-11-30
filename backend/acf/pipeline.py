@@ -201,6 +201,7 @@ def evaluate_listing(
         min_year=s.min_year,
         preferred_max_km=s.preferred_max_km,
         evidence=evs,
+        reliability=(knowledge.characteristics(vm).get(("reliability", "assessment")) or {}).get("value"),
     )
     res = matching.evaluate(mi)
     conn.execute(

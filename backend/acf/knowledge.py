@@ -60,6 +60,11 @@ def validate(data: dict) -> None:
                 raise KnowledgeError(f"{v['id']}.{f}: state {e['state']} must cite a known source")
             if not e.get("evidence"):
                 raise KnowledgeError(f"{v['id']}.{f}: evidence text required")
+        for c in v.get("characteristics", []):
+            if c.get("source") not in sources or not c.get("value") or c.get("confidence") not in ("high", "medium", "low"):
+                raise KnowledgeError(f"{v['id']}: characteristic {c.get('key')} needs a known source, value and confidence")
+            if c["category"] == "reliability" and c["key"] == "assessment" and c["value"] not in ("good", "average", "concerns"):
+                raise KnowledgeError(f"{v['id']}: reliability assessment must be good|average|concerns")
 
 
 @dataclass
@@ -129,6 +134,15 @@ def equipment(vm: VariantMatch, data: dict | None = None) -> dict[str, Equipment
                     "none",
                 )
     return facts
+
+
+def characteristics(vm: VariantMatch) -> dict[tuple[str, str], dict]:
+    """Merged characteristics (category, key) -> {value, source, confidence, subjective, variant_id}; specific wins."""
+    out: dict[tuple[str, str], dict] = {}
+    for v in vm.variants:  # generic first, specific last -> specific overrides
+        for c in v.get("characteristics", []):
+            out[(c["category"], c["key"])] = {**c, "variant_id": v["id"]}
+    return out
 
 
 def sync_to_db(conn: sqlite3.Connection, data: dict | None = None) -> dict:

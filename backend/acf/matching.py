@@ -8,7 +8,8 @@ Classification:
 - confirmed  : every mandatory requirement is met with evidence. Only these are shown/emailed.
 
 The score is for internal sorting only and is never shown in the email. Subjective components
-(reliability tier, comfort/size class) are documented estimates, not guarantees (docs/MATCHING.md).
+(comfort/size class) are documented estimates, not guarantees; reliability uses cited per-variant evidence only and is
+neutral without it - never brand or country of origin (docs/MATCHING.md).
 """
 
 from __future__ import annotations
@@ -75,22 +76,30 @@ SUV_MODELS = {
     "s-cross",
     "rush",
     "c-hr hybrid",
+    "kona hybrid",
+    "niro",
+    "niro hybrid",
+    "niro phev",
+    "palisade",
+    "gv60",
+    "gv70",
+    "gv80",
+    "ix35",
+    "santa fe hybrid",
+    "sorento hybrid",
+    "sorento phev",
+    "sportage hybrid",
+    "tucson hybrid",
+    "stonic",
+    "venue",
 }
 NON_SUV_BODY = re.compile(r"\b(hatch(back)?|sedan|coupe|van|ute|wagon|convertible|cab)\b", re.I)
 
-# Estimated long-term reliability / maintenance-cost tier by make (0..1). Documented estimate.
-RELIABILITY_TIER = {
-    "lexus": 1.0,
-    "toyota": 1.0,
-    "honda": 0.9,
-    "mazda": 0.9,
-    "subaru": 0.75,
-    "mitsubishi": 0.8,
-    "hyundai": 0.8,
-    "kia": 0.8,
-    "suzuki": 0.8,
-    "nissan": 0.7,
-}
+# Reliability / ownership-cost component: EVIDENCE-BASED per variant (Vehicle Knowledge Database,
+# variant_characteristics category "reliability", key "assessment"), never by brand or country of origin.
+# Without evidence every vehicle gets the same neutral value; missing evidence is not proof of poor quality.
+RELIABILITY_ASSESSMENT = {"good": 0.8, "average": 0.5, "concerns": 0.2}
+RELIABILITY_NEUTRAL = 0.5
 # Estimated cabin size / comfort class by model (0..1). Documented estimate; larger, quieter = higher.
 COMFORT_CLASS = {
     "rx450h": 1.0,
@@ -123,6 +132,22 @@ COMFORT_CLASS = {
     "cx-3": 0.4,
     "xv": 0.5,
     "kicks": 0.4,
+    # Korean SUVs (same physical-size basis; no brand adjustment)
+    "santa fe hybrid": 0.85,
+    "sorento hybrid": 0.85,
+    "palisade": 0.95,
+    "gv80": 1.0,
+    "gv70": 0.9,
+    "gv60": 0.75,
+    "tucson hybrid": 0.75,
+    "sportage hybrid": 0.75,
+    "ix35": 0.6,
+    "kona": 0.45,
+    "kona hybrid": 0.45,
+    "niro": 0.5,
+    "niro hybrid": 0.5,
+    "niro phev": 0.5,
+    "seltos": 0.45,
 }
 POWERTRAIN = {"PHEV": 1.0, "Hybrid": 1.0, "Petrol": 0.7, "Electric": 0.6, "Diesel": 0.5}
 
@@ -158,6 +183,7 @@ class MatchInput:
     min_year: int
     preferred_max_km: int
     evidence: dict[str, Evidence]
+    reliability: str | None = None  # good | average | concerns (cited variant evidence) or None
 
 
 @dataclass
@@ -255,7 +281,7 @@ def evaluate(mi: MatchInput) -> MatchResult:
 
 def score(mi: MatchInput, total: int | None) -> float:
     s = 0.0
-    s += WEIGHTS["reliability"] * RELIABILITY_TIER.get((mi.make or "").lower(), 0.5)
+    s += WEIGHTS["reliability"] * RELIABILITY_ASSESSMENT.get(mi.reliability or "", RELIABILITY_NEUTRAL)
     s += WEIGHTS["powertrain"] * POWERTRAIN.get(mi.fuel or "", 0.5)
     span = max(1, mi.now.year - mi.min_year)
     s += WEIGHTS["year"] * max(0.0, min(1.0, ((mi.year or mi.min_year) - mi.min_year) / span))
