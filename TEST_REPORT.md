@@ -40,7 +40,8 @@ Performance/memory (`scripts/membench.py --listings 400`, synthetic): worker pea
 - GitHub Actions CI run 46390087770 (2026-11-30), on a real systemd runner:
   - backend ✅, flutter (analyze, test, APK build) ✅, gitleaks ✅, shell ✅;
   - vm-e2e: install ✅, forced-command deploy v1.0.1 ✅, duplicate refused ✅, rollback to v1.0.0 ✅, NASDAQ stand-in `/healthz` 200 before/after ✅.
-  - vm-e2e's last step failed on a **test bug**: the runner user could not `stat` the secrets file, which proves it is protected. Fixed in 7e5113b; rerun pending.
+  - vm-e2e's last step failed on a **test bug**: the runner user could not `stat` the secrets file, which proves it is protected. Fixed in 7e5113b.
+- GitHub Actions CI run 46390933634 (commit 7e5113b): **all jobs green**: backend, flutter, gitleaks, shell, vm-e2e (incl. secrets file 0640 and unreadable by unprivileged users, enrollment code, backup + restore drill under systemd).
 
 ## 5. NOT executed yet (blocked — see PROJECT_HANDOVER.md)
 | Test | Why not yet |

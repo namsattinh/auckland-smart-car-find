@@ -10,7 +10,7 @@ _Last updated: 2026-11-30 22:30 NZDT. Owner times Pacific/Auckland; technical ti
 | Android app (Flutter; Cars/Settings/History) | Complete; 11 tests + analyze pass locally and in CI; local APK is **debug-signed** |
 | Live data | 2 Cheap Cars works (real run: 89 active, 52 Auckland). **0 confirmed today.** After the sourced KB, the C-HR G and CX-5 PROACTIVE miss only touchscreen evidence |
 | Equipment KB | 6 entries from official Toyota (C-HR 2016 release, TSS 2014 release) and Mazda (CX-5 KF 2016 equipment table) documents |
-| CI | First run: backend, flutter, gitleaks, shell **green**. vm-e2e: install, forced-command deploy, duplicate refusal and rollback **green on a real systemd runner**; only the final check had a test bug (secrets dir correctly unreadable by the runner), fixed in 7e5113b |
+| CI | **All green** (run 46390933634): backend, flutter, gitleaks, shell, vm-e2e (real installer, forced-command deploy, rollback, isolation checks on a systemd runner) |
 | Production | **Not deployed.** Needs the owner's Cloud Shell run (signing setup + `acf_cloudshell_setup.sh`) |
 | NASDAQ Scanner | Not touched |
 
@@ -22,7 +22,7 @@ _Last updated: 2026-11-30 22:30 NZDT. Owner times Pacific/Auckland; technical ti
 - [x] Phase 4: scheduler (DST), email (idempotent, six fields)
 - [x] Phase 5: Flutter app + APK (debug-signed)
 - [x] Phase 6: tests (136 backend + 11 Flutter), security checks, memory benchmark, local installer/deploy run
-- [x] Phase 7: CI / Release / Deploy workflows, GitHub repo, CI green except one vm-e2e test bug (fixed, rerunning)
+- [x] Phase 7: CI / Release / Deploy workflows, GitHub repo, CI all green (run 46390933634)
 - [ ] Phase 7: release-signed APK (needs owner: `acf_android_signing_setup.sh`)
 - [ ] Phase 8: production deploy, real email, HTTPS route, NASDAQ before/after (needs owner Cloud Shell run)
 - [ ] Phase 8: real-device test (owner's phone)
@@ -96,7 +96,7 @@ None open. Fixed during development:
 - KB "not standard" wrongly treated as absent for retrofittable features.
 
 ## Remaining tasks (in order)
-1. ~~Owner creates the GitHub repo → push~~ done; CI green except a vm-e2e test bug fixed in 7e5113b (rerun in progress).
+1. ~~Owner creates the GitHub repo → push → CI green~~ done (run 46390933634).
 2. Owner runs `acf_android_signing_setup.sh`, then Release v1.0.0 (signed APK).
 3. Owner runs `acf_cloudshell_setup.sh` (DEPLOY ACF, Gmail sender, ROUTE ACF), then verify:
    - the scheduler;
