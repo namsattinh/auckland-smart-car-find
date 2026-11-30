@@ -1,15 +1,15 @@
 # Project handover — Auckland Smart Car Finder
 
-_Last updated: 2026-12-01 05:30 NZDT (v2.1.0). Owner times Pacific/Auckland; technical times UTC._
+_Last updated: 2026-12-01 05:30 NZDT (v2.2.0). Owner times Pacific/Auckland; technical times UTC._
 
-## Status (v2.1.0, Master Prompt Update V2.0 + Korean coverage)
+## Status (v2.2.0, Master Prompt Update V2.0 + Korean coverage)
 | Area | State |
 |---|---|
 | Repository | github.com/namsattinh/auckland-smart-car-find (`main`) |
-| Backend | V2 complete in development: Vehicle Knowledge Database, three-level classification, research backlog, manual imports, Korean coverage; 185 tests pass |
-| Android | Confirmed / Potential sections with uncertainty note; 12 tests pass; APK v2.1.0 built locally (**debug-signed**) |
-| Live data | 3 sources (Andrew Simms 320, Hyundai NZ 117, 2 Cheap Cars 91) → **1 confirmed (2021 Kia Seltos, NZD 25,800 drive-away) · 115 potential · 399 rejected**; 14 potential cars are one item away |
-| Knowledge | 10 variants, 9 sources (incl. ANCAP Tucson NX4); no brand/origin bias; touchscreen still the main gap (VEHICLE_KNOWLEDGE_REPORT.md) |
+| Backend | V2 complete in development: Vehicle Knowledge Database, three-level classification, research backlog, manual imports, Korean coverage and trim knowledge; 187 tests pass |
+| Android | Confirmed / Potential sections with uncertainty note; 12 tests pass; APK v2.2.0 built locally (**debug-signed**) |
+| Live data | 3 sources (Andrew Simms 320, Hyundai NZ 117, 2 Cheap Cars 91) → **2 confirmed (2021 Kia Seltos NZD 25,800; 2020 Kia Seltos LTD NZD 23,880, both drive-away) · 113 potential · 400 rejected** |
+| Knowledge | 40 variants, 25 sources (Kia NZ / Hyundai NZ brochures, ANCAP, Japanese manufacturers); no brand/origin bias; touchscreen still the main gap (VEHICLE_KNOWLEDGE_REPORT.md) |
 | Trade Me | No authorised integration (API approval required and normally refused for personal use; scraping prohibited). Request drafted, not sent. Manual import works. TRADEME_INTEGRATION_REPORT.md |
 | CI | **v2.0.0 all green** (run 46436285793): backend, flutter, gitleaks, shell, vm-e2e |
 | Production | **Not deployed**; needs the owner's Cloud Shell run |
@@ -23,7 +23,8 @@ _Last updated: 2026-12-01 05:30 NZDT (v2.1.0). Owner times Pacific/Auckland; tec
 - [x] Phase 4 Trade Me: all legitimate methods investigated; request drafted; manual import implemented
 - [x] Phase 5 provider expansion: Hyundai NZ (4 Auckland dealers) and Andrew Simms (Auckland Central Kia) added; Giltrap, Ingham, Ebbett, Kia NZ, Genesis NZ recorded as unavailable
 - [x] Korean addition: equal treatment (tests), Korean terms, Tucson NX4 knowledge, evidence-based comparison
-- [ ] Korean per-trim research (Santa Fe, Sorento, Sportage, Niro, Kona, Seltos, Genesis), recalls, reliability, NZ costs, comfort — open research tasks
+- [x] Korean per-trim research round 2: Seltos, Sportage, Niro, Niro Plus, Stonic, Tucson Series II, Kona (NZ-new, cited)
+- [ ] Still open: Santa Fe DM, Sorento 2017, Korando, Kona 2021+, Seltos facelift ACC/BSM, Niro SG2 by grade, Genesis; recalls, reliability, NZ costs, comfort
 - [x] Phase 6 automated enrichment: backlog, reuse, re-classification (research itself is manual/dev-session)
 - [x] Phase 7 Android sections + email sections
 - [x] Phase 8 scheduler, email, refresh with V2 lists (tests)
@@ -122,7 +123,7 @@ None open. Fixed during development:
    - a real email;
    - the app on the phone;
    - NASDAQ health before/after.
-4. Extend the sourced equipment KB (done: C-HR, CX-5 KF, RAV4, X-Trail, Tucson NX4). Next, equally: Seltos, Sportage, Niro, Kona, Santa Fe, Sorento, Outlander, Eclipse Cross, Vezel, CX-3. Touchscreen evidence remains the main gap.
+4. Extend the sourced equipment KB (done: C-HR, CX-5 KF, RAV4, X-Trail, Tucson NX4 and Series II, Seltos, Sportage, Niro, Stonic, Kona 2019). Next, equally: Santa Fe, Sorento, Korando, Outlander, Eclipse Cross, Vezel, CX-3. Many dealer listings do not state NZ-new, so brochure facts cannot apply to them. Touchscreen evidence remains the main gap.
 5. If the owner obtains permission from another source (dealer group, Turners e-mail alerts), add a provider.
 
 ## Recovery

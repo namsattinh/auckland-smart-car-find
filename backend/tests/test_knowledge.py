@@ -206,3 +206,42 @@ def test_sync_to_db_and_research_tasks(conn):
     knowledge.upsert_research_tasks(conn, t)
     assert conn.execute("SELECT status FROM research_tasks").fetchone()[0] == "done"  # never silently reopened
     assert db.schema_version(conn) >= 2
+
+
+def _states(make, model, year, grade, market="NZ-new"):
+    from acf import knowledge
+
+    vm = knowledge.match(make, model, year, grade, market)
+    return {f: x.state for f, x in knowledge.equipment(vm).items()}
+
+
+def test_korean_trim_patterns_distinguish_lx_lxplus_and_gt_line_plus():
+    lx = _states("Kia", "Seltos", 2021, "LX 2.0P 6A 5Dr Hatch")
+    assert lx["adaptive_cruise"] == lx["blind_spot"] == "NOT_AVAILABLE"
+    assert lx["touchscreen"] == lx["aeb"] == "STANDARD"
+    ltd = _states("Kia", "Seltos", 2020, "LTD IV 2.0P")
+    assert all(ltd[f] == "STANDARD" for f in ("touchscreen", "adaptive_cruise", "blind_spot", "aeb"))
+    assert _states("Kia", "Seltos", 2021, "LX+ 2.0P")["adaptive_cruise"] == "STANDARD"
+    # Sportage 2WD LX Plus ('Urban' = 2WD) has plain cruise; AWD LX Plus has smart cruise
+    assert _states("Kia", "Sportage", 2021, "Urban LX+ 2.0P 2WD")["adaptive_cruise"] == "NOT_AVAILABLE"
+    assert _states("Kia", "Sportage", 2021, "LX Plus 2.0D AWD")["adaptive_cruise"] == "STANDARD"
+    # Stonic 2021: GT Line has no BCA, GT Line+ has
+    assert _states("Kia", "Stonic", 2021, "GT-LINE 1.0PT")["blind_spot"] == "NOT_AVAILABLE"
+    plus = _states("Kia", "Stonic", 2021, "GT-LINE+ 1.0PT")
+    assert all(plus[f] == "STANDARD" for f in ("touchscreen", "adaptive_cruise", "blind_spot", "aeb"))
+    # Stonic MY22 LX-T is not LX Plus
+    assert _states("Kia", "Stonic", 2022, "LX-T 1.0PT")["blind_spot"] == "NOT_AVAILABLE"
+
+
+def test_korean_knowledge_respects_market_and_year_windows():
+    # NZ-new brochures never apply to unknown-market or out-of-range cars
+    assert _states("Kia", "Seltos", 2021, "LX 2.0P", market="unknown") == {}
+    assert _states("Hyundai", "Tucson", 2019, "2.0 MPi 2WD", market="JDM") == {}
+    assert "aeb" not in _states("Kia", "Sportage", 2018, "Urban LX 2.0P")  # 2018 builds straddle the May-2018 change
+    tl = _states("Hyundai", "Tucson", 2019, "2.0 MPi 2WD A6 PE")
+    assert tl["aeb"] == tl["adaptive_cruise"] == "NOT_AVAILABLE"
+    lim = _states("Hyundai", "Tucson", 2019, "1.6T GDI LIMITED")
+    assert all(lim[f] == "STANDARD" for f in ("touchscreen", "adaptive_cruise", "blind_spot", "aeb"))
+    # Niro 'HEV Light' without 'Plus' may be the all-new SG2 -> no inference
+    assert _states("Kia", "Niro", 2023, "HEV Light 1.6PH 6A") == {}
+    assert _states("Kia", "Niro", 2023, "Plus HEV Light")["touchscreen"] == "STANDARD"

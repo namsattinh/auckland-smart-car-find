@@ -63,6 +63,118 @@
    "type": "manufacturer",
    "publisher": "Hyundai Motor Company",
    "retrieved": "2026-11-30"
+  },
+  "kia-nz-seltos-brochure-2020": {
+   "url": "https://kia.co.nz/assets/Uploads/KIA190519-Seltos-Brochure-2020-v2.pdf",
+   "title": "Kia NZ Seltos brochure 2020 (LX, LX Plus, EX, LTD), equipment tables",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-11-30"
+  },
+  "kia-nz-seltos-brochure-my22": {
+   "url": "https://kia.co.nz/assets/Uploads/2022-Kia-Seltos-Brochure-FA-Web.pdf",
+   "title": "Kia NZ Seltos brochure, 'Specifications apply to 2022 (MY22) Seltos models'",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-11-30"
+  },
+  "kia-nz-2023-02-seltos-facelift": {
+   "url": "https://kia.co.nz/about-kia/kia-news/ever-popular-kia-seltos-to-build-on-sales-success-with-refreshed-new-model/",
+   "title": "Kia NZ news, 10 Feb 2023: refreshed (MY23) Seltos LX and LX+",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-11-30"
+  },
+  "kia-nz-sportage-brochure-2016": {
+   "url": "https://kia.co.nz/assets/Uploads/Model-brochures/KIA150558-Sportage-2016-Brochure-WEB.PDF",
+   "title": "Kia NZ all-new Sportage (QL) brochure, March 2016, specification tables",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-11-30"
+  },
+  "ancap-2016-kia-sportage-ql": {
+   "url": "https://cdn.ancap.com.au/app/public/assets/8047720d882936add7a5f7bb832e315a0a8e6601/original.pdf",
+   "title": "ANCAP technical report: Kia Sportage 2016 - November 2021, all variants (doc updated 6 Feb 2019)",
+   "type": "independent_technical",
+   "publisher": "ANCAP",
+   "retrieved": "2026-11-30"
+  },
+  "kia-nz-2018-09-sportage-2019": {
+   "url": "https://kia.co.nz/assets/media-releases/Sportage-get-even-better-for-2019.pdf",
+   "title": "Kia Motors NZ media release, Sept 2018: Sportage upgrades for 2019",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-11-30"
+  },
+  "kia-nz-sportage-brochure-2020-update": {
+   "url": "https://kia.co.nz/assets/Uploads/KIA200859-Sportage-Brochure-2020-Update-FA2-Digi.pdf",
+   "title": "Kia NZ Sportage brochure '2020 Update' (created Nov 2020), specification tables",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-11-30"
+  },
+  "kia-nz-2014-05-sportage-urban": {
+   "url": "https://kia.co.nz/about-kia/kia-news/kia-introduces-new-sportage-as-4x2-sales-surge-ahead",
+   "title": "Kia Motors NZ news, 23 May 2014: 'Sportage Urban' = 4x2 (2WD) Sportage",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-11-30"
+  },
+  "kia-nz-niro-brochure-2018": {
+   "url": "https://kia.co.nz/assets/Uploads/KIA170382-Niro-Brochure-2018-WebPDF.2.pdf",
+   "title": "Kia NZ Niro brochure 2018 (1.6 EX HEV, 1.6 LTD HEV, 1.6 LTD PHEV), specification tables",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-11-30"
+  },
+  "kia-nz-2020-08-niro-update": {
+   "url": "https://kia.co.nz/about-kia/kia-news/kia-updates-and-expands-niro-range/",
+   "title": "Kia Motors NZ news, 26 Aug 2020: 2021 model-year Niro range update",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-11-30"
+  },
+  "kia-nz-niro-plus-hev-light-aug22": {
+   "url": "https://kia.co.nz/assets/Uploads/Kia220229-Niro-PLUS-EV-HEVlight-BuyersGuide-Aug22.pdf",
+   "title": "Kia NZ Niro Plus HEV Light buyers guide, Aug 2022",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-11-30"
+  },
+  "kia-nz-niro-plus-feb23": {
+   "url": "https://kia.co.nz/assets/Uploads/KIA220227-Kia-Niro-Plus-Mini-Brochure-Digital-FEB23-FA2.pdf",
+   "title": "Kia NZ Niro Plus mini brochure, Feb 2023 (HEV Light and EV)",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-11-30"
+  },
+  "kia-nz-stonic-brochure-2021": {
+   "url": "https://kia.co.nz/assets/Uploads/KIA200885-Stonic-Brochure-FA2-Web.pdf",
+   "title": "Kia NZ Stonic brochure, 'Specifications Stonic 2021' (LX, EX, Limited, GT Line, GT Line+)",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-11-30"
+  },
+  "kia-nz-stonic-brochure-my22": {
+   "url": "https://kia.co.nz/assets/Uploads/2022-Stonic-Brochure-FA.pdf",
+   "title": "Kia NZ Stonic brochure, 'Specifications apply to 2022 (MY22) Stonic models' (LX, EX, LX-T, GT Line, GT Line Plus)",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-11-30"
+  },
+  "hyundai-nz-tucson-series2-brochure": {
+   "url": "https://www.inghamdriven.nz/hyundai/wp-content/uploads/sites/16/2021/01/Tucson-Series-II-brochure.pdf",
+   "title": "Hyundai NZ Tucson Series II brochure (created Dec 2019; Entry, Elite, Limited; NZ specifications). Hyundai NZ document hosted by an authorised dealer",
+   "type": "manufacturer",
+   "publisher": "Hyundai New Zealand",
+   "retrieved": "2026-11-30"
+  },
+  "hyundai-nz-kona-brochure-aug2019": {
+   "url": "https://inghamdriven.nz/hyundai/wp-content/uploads/sites/16/2021/01/Kona-Brochure-Aug-2019.pdf",
+   "title": "Hyundai NZ Kona brochure Aug 2019 (2.0 2WD, 2.0 Elite 2WD, 2.0 Limited 2WD, 1.6T AWD, 1.6T Elite AWD). Hyundai NZ document hosted by an authorised dealer",
+   "type": "manufacturer",
+   "publisher": "Hyundai New Zealand",
+   "retrieved": "2026-11-30"
   }
  },
  "variants": [
@@ -317,6 +429,753 @@
     }
    },
    "notes": "ANCAP marks Blind Spot Monitoring '[NOT STANDARD]' (not on every variant) -> per-trim research needed. ACC not legible in the PDF text table -> UNKNOWN. Applies only to listings evidenced as NZ-new."
+  },
+  {
+   "id": "kia-seltos-sp2-nznew-all",
+   "make": "Kia",
+   "model": "Seltos",
+   "generation": "SP2 (pre-facelift, NZ 2020-2022)",
+   "market": "NZ-new",
+   "year_from": 2019,
+   "year_to": 2022,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "STANDARD",
+     "source": "kia-nz-seltos-brochure-my22",
+     "confidence": "high",
+     "evidence": "Specification table: 'Autonomous Emergency Braking (AEB) with Car & Pedestrian Detection' (LX, LX Plus, EX) / '... Cyclist & Junction/Turning Detection' (Limited, Limited Turbo AWD) - fitted to every grade; same in the 2020 brochure."
+    },
+    "touchscreen": {
+     "state": "STANDARD",
+     "source": "kia-nz-seltos-brochure-my22",
+     "confidence": "high",
+     "evidence": "'8\" Colour LCD Touchscreen' ● LX; '10.25\" Colour LCD Touchscreen with Split Screen' on LX Plus, EX, Limited, Limited Turbo AWD (2020 brochure: 8\" LX, 10.25\" LX Plus/EX/LTD)."
+    }
+   }
+  },
+  {
+   "id": "kia-seltos-sp2-nznew-lx",
+   "make": "Kia",
+   "model": "Seltos",
+   "generation": "SP2 LX",
+   "market": "NZ-new",
+   "year_from": 2019,
+   "year_to": 2022,
+   "match_regex": "^(?=.*\\blx\\b)(?!.*\\blx\\s*(\\+|plus))(?!.*\\blx[\\s-]?t\\b)",
+   "body": "SUV",
+   "equipment": {
+    "adaptive_cruise": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-seltos-brochure-my22",
+     "confidence": "high",
+     "evidence": "LX column: 'Cruise Control ●', 'Advanced Smart Cruise Control with Stop & Go -' (2020 brochure: 'Cruise Control x' on LX, smart cruise on the other grades)."
+    },
+    "blind_spot": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-seltos-brochure-my22",
+     "confidence": "high",
+     "evidence": "LX column: 'Blind Spot Detection (BSD) -', 'Blind Spot Collision Avoidance Assist (BCA) -'. 2020 brochure: BSD/BCA 'Available on LX Plus, EX and LTD.'"
+    }
+   }
+  },
+  {
+   "id": "kia-seltos-sp2-nznew-lxplus-ex-ltd",
+   "make": "Kia",
+   "model": "Seltos",
+   "generation": "SP2 LX Plus / EX / Limited",
+   "market": "NZ-new",
+   "year_from": 2019,
+   "year_to": 2022,
+   "match_regex": "\\blx\\s*(\\+|plus)|\\bex\\b|\\bltd\\b|limited",
+   "body": "SUV",
+   "equipment": {
+    "adaptive_cruise": {
+     "state": "STANDARD",
+     "source": "kia-nz-seltos-brochure-my22",
+     "confidence": "high",
+     "evidence": "'Advanced Smart Cruise Control with Stop & Go' ● on LX Plus, EX, Limited, Limited Turbo AWD (2020 brochure: 'Smart Cruise Control ... Available on LX Plus, EX and LTD.')."
+    },
+    "blind_spot": {
+     "state": "STANDARD",
+     "source": "kia-nz-seltos-brochure-my22",
+     "confidence": "high",
+     "evidence": "'Blind Spot Detection (BSD)' and 'Blind Spot Collision Avoidance Assist (BCA)' ● on LX Plus, EX, Limited, Limited Turbo AWD."
+    }
+   }
+  },
+  {
+   "id": "kia-seltos-sp2pe-nznew-lx-lxplus",
+   "make": "Kia",
+   "model": "Seltos",
+   "generation": "SP2 facelift (MY23) LX / LX+",
+   "market": "NZ-new",
+   "year_from": 2023,
+   "year_to": 2024,
+   "match_regex": "\\blx\\b",
+   "body": "SUV",
+   "equipment": {
+    "touchscreen": {
+     "state": "STANDARD",
+     "source": "kia-nz-2023-02-seltos-facelift",
+     "confidence": "high",
+     "evidence": "'The infotainment system in both LX and LX+ consists of an 8-inch colour LCD touchscreen with six speaker audio system ... plus Apple CarPlay/ Android Auto.'"
+    }
+   },
+   "notes": "Facelift release does not state ACC/BSM/AEB per grade -> UNKNOWN (not assumed from the pre-facelift brochure)."
+  },
+  {
+   "id": "kia-sportage-ql-nznew-2016-all",
+   "make": "Kia",
+   "model": "Sportage",
+   "generation": "QL (MY16)",
+   "market": "NZ-new",
+   "year_from": 2016,
+   "year_to": 2016,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {
+    "touchscreen": {
+     "state": "STANDARD",
+     "source": "kia-nz-sportage-brochure-2016",
+     "confidence": "high",
+     "evidence": "'7\" Colour LCD touch screen smart display, Radio + MP3 + Rear view camera and 6 speaker stereo system' X in all eight columns."
+    },
+    "adaptive_cruise": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-sportage-brochure-2016",
+     "confidence": "high",
+     "evidence": "Only 'Auto Cruise Control - Set and maintain a constant speed' / 'Steering wheel mounted cruise controls' are listed; no adaptive/smart cruise on any grade. ANCAP (ancap-2016-kia-sportage-ql): 'Adaptive cruise control (ACC) X' = not available on any variant (available on some variants only from May 2018 builds)."
+    }
+   }
+  },
+  {
+   "id": "kia-sportage-ql-nznew-2016-lx",
+   "make": "Kia",
+   "model": "Sportage",
+   "generation": "QL (MY16) LX",
+   "market": "NZ-new",
+   "year_from": 2016,
+   "year_to": 2016,
+   "match_regex": "^(?=.*\\blx\\b)(?!.*\\blx\\s*(\\+|plus))(?!.*\\blx[\\s-]?t\\b)",
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-sportage-brochure-2016",
+     "confidence": "high",
+     "evidence": "'Autonomous Emergency Braking (AEB)' marked X only for 2.0 LTD, 2.4 LTD, 2.4 GT Line and 2.0 GT Line Diesel; blank for 2.0 LX."
+    },
+    "blind_spot": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-sportage-brochure-2016",
+     "confidence": "high",
+     "evidence": "'Blind Spot Detection (BSD)' marked for every column except 2.0 LX Petrol."
+    }
+   }
+  },
+  {
+   "id": "kia-sportage-ql-nznew-2016-ex",
+   "make": "Kia",
+   "model": "Sportage",
+   "generation": "QL (MY16) EX",
+   "market": "NZ-new",
+   "year_from": 2016,
+   "year_to": 2016,
+   "match_regex": "\\bex\\b",
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-sportage-brochure-2016",
+     "confidence": "high",
+     "evidence": "'Autonomous Emergency Braking (AEB)' marked only for LTD and GT Line columns; blank for 2.0 EX Petrol, 2.4 EX Petrol and 2.0 EX Diesel."
+    },
+    "blind_spot": {
+     "state": "STANDARD",
+     "source": "kia-nz-sportage-brochure-2016",
+     "confidence": "high",
+     "evidence": "'Blind Spot Detection (BSD)' X for 2.0 EX, 2.4 EX and 2.0 EX Diesel."
+    }
+   }
+  },
+  {
+   "id": "kia-sportage-ql-nznew-2017-all",
+   "make": "Kia",
+   "model": "Sportage",
+   "generation": "QL (built before May 2018)",
+   "market": "NZ-new",
+   "year_from": 2017,
+   "year_to": 2017,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {
+    "adaptive_cruise": {
+     "state": "NOT_AVAILABLE",
+     "source": "ancap-2016-kia-sportage-ql",
+     "confidence": "medium",
+     "evidence": "ANCAP safety-feature table: 'Adaptive cruise control (ACC) X1' - X = 'Not available on any variant', 1 = 'Available on some variants from May 2018 built vehicle'. Consistent with Kia NZ's 2016 brochure (no smart cruise on any grade)."
+    }
+   },
+   "notes": "Applies to 2017 vehicles on the basis that they were built before May 2018."
+  },
+  {
+   "id": "kia-sportage-ql-nznew-2017-lx",
+   "make": "Kia",
+   "model": "Sportage",
+   "generation": "QL LX (built before May 2018)",
+   "market": "NZ-new",
+   "year_from": 2017,
+   "year_to": 2017,
+   "match_regex": "^(?=.*\\blx\\b)(?!.*\\blx\\s*(\\+|plus))(?!.*\\blx[\\s-]?t\\b)",
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "NOT_AVAILABLE",
+     "source": "ancap-2016-kia-sportage-ql",
+     "confidence": "medium",
+     "evidence": "ANCAP: 'AEB (Autonomous emergency braking) - City V2' - V = 'Not available on base variant but standard or optional on higher variants', 2 = 'Available as standard from May 2018 built vehicle'. LX is the NZ base grade (Kia NZ 2016 brochure: no AEB on 2.0 LX)."
+    }
+   }
+  },
+  {
+   "id": "kia-sportage-ql-nznew-2019",
+   "make": "Kia",
+   "model": "Sportage",
+   "generation": "QL facelift (2019 models)",
+   "market": "NZ-new",
+   "year_from": 2019,
+   "year_to": 2019,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "STANDARD",
+     "source": "kia-nz-2018-09-sportage-2019",
+     "confidence": "high",
+     "evidence": "'For improved safety, all 2019 models have Autonomous Emergency Braking (AEB) as standard'."
+    },
+    "touchscreen": {
+     "state": "STANDARD",
+     "source": "kia-nz-2018-09-sportage-2019",
+     "confidence": "high",
+     "evidence": "'A new frameless 8\" touchscreen for the audio system has been added to the dashboard in the GT Line, with a 7\" inch version in the LX and EX models.'"
+    }
+   }
+  },
+  {
+   "id": "kia-sportage-ql-nznew-2020-all",
+   "make": "Kia",
+   "model": "Sportage",
+   "generation": "QL '2020 Update'",
+   "market": "NZ-new",
+   "year_from": 2020,
+   "year_to": 2021,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "STANDARD",
+     "source": "kia-nz-sportage-brochure-2020-update",
+     "confidence": "high",
+     "evidence": "'Autonomous Emergency Braking (AEB)' • in all ten columns."
+    },
+    "touchscreen": {
+     "state": "STANDARD",
+     "source": "kia-nz-sportage-brochure-2020-update",
+     "confidence": "high",
+     "evidence": "'7\" Colour LCD touchscreen' on LX, LX Plus, EX (2.0, 2.4, diesel); '8\" Colour LCD touchscreen' on GT Line."
+    }
+   }
+  },
+  {
+   "id": "kia-sportage-ql-nznew-2020-lx",
+   "make": "Kia",
+   "model": "Sportage",
+   "generation": "QL '2020 Update' LX",
+   "market": "NZ-new",
+   "year_from": 2020,
+   "year_to": 2021,
+   "match_regex": "^(?=.*\\blx\\b)(?!.*\\blx\\s*(\\+|plus))(?!.*\\blx[\\s-]?t\\b)",
+   "body": "SUV",
+   "equipment": {
+    "adaptive_cruise": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-sportage-brochure-2020-update",
+     "confidence": "high",
+     "evidence": "'Smart Cruise Control (SCC) ... Available on 2WD EX, GT Line and AWD LX Plus, EX and GT Line.' LX (petrol 2WD and diesel AWD) has 'Cruise control'."
+    },
+    "blind_spot": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-sportage-brochure-2020-update",
+     "confidence": "high",
+     "evidence": "'Blind Spot Detection (BSD)' '-' for 2.0 LX petrol and 2.0 LX diesel; 'Available in LX Plus, EX and GT Line.'"
+    }
+   }
+  },
+  {
+   "id": "kia-sportage-ql-nznew-2020-lxplus-2wd",
+   "make": "Kia",
+   "model": "Sportage",
+   "generation": "QL '2020 Update' LX Plus 2WD (Urban)",
+   "market": "NZ-new",
+   "year_from": 2020,
+   "year_to": 2021,
+   "match_regex": "^(?=.*\\blx\\s*(\\+|plus))(?=.*(2wd|urban|fwd))",
+   "body": "SUV",
+   "equipment": {
+    "adaptive_cruise": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-sportage-brochure-2020-update",
+     "confidence": "high",
+     "evidence": "'Smart Cruise Control (SCC) ... Available on 2WD EX, GT Line and AWD LX Plus, EX and GT Line.' - not on 2WD LX Plus (table: 2.0 LX Plus petrol 2WD 'Cruise control'). 'Urban' = Kia NZ's 4x2 Sportage (kia-nz-2014-05-sportage-urban)."
+    },
+    "blind_spot": {
+     "state": "STANDARD",
+     "source": "kia-nz-sportage-brochure-2020-update",
+     "confidence": "high",
+     "evidence": "'Blind Spot Detection (BSD)' • for 2.0 LX Plus."
+    }
+   }
+  },
+  {
+   "id": "kia-sportage-ql-nznew-2020-awd-lxplus-ex-gt",
+   "make": "Kia",
+   "model": "Sportage",
+   "generation": "QL '2020 Update' EX / GT Line / AWD LX Plus",
+   "market": "NZ-new",
+   "year_from": 2020,
+   "year_to": 2021,
+   "match_regex": "\\bex\\b|gt[\\s-]?line|^(?=.*\\blx\\s*(\\+|plus))(?=.*(awd|4wd))",
+   "body": "SUV",
+   "equipment": {
+    "adaptive_cruise": {
+     "state": "STANDARD",
+     "source": "kia-nz-sportage-brochure-2020-update",
+     "confidence": "high",
+     "evidence": "'Smart Cruise Control (SCC) ... Available on 2WD EX, GT Line and AWD LX Plus, EX and GT Line.'"
+    },
+    "blind_spot": {
+     "state": "STANDARD",
+     "source": "kia-nz-sportage-brochure-2020-update",
+     "confidence": "high",
+     "evidence": "'Blind Spot Detection (BSD)' • for LX Plus, EX and GT Line."
+    }
+   }
+  },
+  {
+   "id": "kia-niro-de-nznew-2018-all",
+   "make": "Kia",
+   "model": "Niro",
+   "generation": "DE (NZ launch 2018, before the MY21 update)",
+   "market": "NZ-new",
+   "year_from": 2018,
+   "year_to": 2019,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "STANDARD",
+     "source": "kia-nz-niro-brochure-2018",
+     "confidence": "high",
+     "evidence": "'Autonomous Emergency Braking (AEB)' X for 1.6L EX HEV, 1.6L LTD HEV and 1.6L LTD PHEV."
+    },
+    "adaptive_cruise": {
+     "state": "STANDARD",
+     "source": "kia-nz-niro-brochure-2018",
+     "confidence": "medium",
+     "evidence": "'Smart Cruise Control (SCC)' X for all three models; 'Steering wheel mounted controls: Audio, Bluetooth, smart cruise control and speed limiter'. Note: Kia NZ's Aug 2020 release (kia-nz-2020-08-niro-update) says MY21 HEVs 'adopt a Smart Cruise Control with Stop & Go' - Stop & Go was the addition."
+    },
+    "touchscreen": {
+     "state": "STANDARD",
+     "source": "kia-nz-niro-brochure-2018",
+     "confidence": "high",
+     "evidence": "'7\" colour LCD touchscreen' X for EX HEV and LTD HEV; '5\" colour LCD touchscreen' for LTD PHEV."
+    }
+   }
+  },
+  {
+   "id": "kia-niro-de-nznew-2018-ltd",
+   "make": "Kia",
+   "model": "Niro",
+   "generation": "DE LTD",
+   "market": "NZ-new",
+   "year_from": 2018,
+   "year_to": 2019,
+   "match_regex": "\\bltd\\b|limited",
+   "body": "SUV",
+   "equipment": {
+    "blind_spot": {
+     "state": "STANDARD",
+     "source": "kia-nz-niro-brochure-2018",
+     "confidence": "high",
+     "evidence": "'Blind Spot Detection (BSD)' X for 1.6L LTD HEV and 1.6L LTD PHEV."
+    }
+   }
+  },
+  {
+   "id": "kia-niro-de-nznew-2018-ex",
+   "make": "Kia",
+   "model": "Niro",
+   "generation": "DE EX",
+   "market": "NZ-new",
+   "year_from": 2018,
+   "year_to": 2019,
+   "match_regex": "\\bex\\b",
+   "body": "SUV",
+   "equipment": {
+    "blind_spot": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-niro-brochure-2018",
+     "confidence": "high",
+     "evidence": "'Blind Spot Detection (BSD)' '-' for 1.6L EX HEV."
+    }
+   }
+  },
+  {
+   "id": "kia-niro-plus-hev-light-nznew",
+   "make": "Kia",
+   "model": "Niro",
+   "generation": "Niro Plus HEV Light",
+   "market": "NZ-new",
+   "year_from": 2022,
+   "year_to": 2023,
+   "match_regex": "^(?=.*plus)(?=.*light)",
+   "body": "SUV",
+   "equipment": {
+    "touchscreen": {
+     "state": "STANDARD",
+     "source": "kia-nz-niro-plus-hev-light-aug22",
+     "confidence": "high",
+     "evidence": "'8.0\" Colour Touchscreen Infotainment ●' (also in the Feb 2023 Niro Plus brochure)."
+    },
+    "aeb": {
+     "state": "STANDARD",
+     "source": "kia-nz-niro-plus-hev-light-aug22",
+     "confidence": "high",
+     "evidence": "'Forward Collision Avoidance Assist; Car/Pedestrian/Cyclist ●'."
+    },
+    "adaptive_cruise": {
+     "state": "STANDARD",
+     "source": "kia-nz-niro-plus-hev-light-aug22",
+     "confidence": "high",
+     "evidence": "'Smart Cruise Control (SCC) with Stop & Go ●'."
+    }
+   },
+   "notes": "Only when the listing says 'Plus': a 2022-2023 'HEV Light' may also be the all-new (SG2) Niro, whose 2022-2023 NZ equipment table was not found."
+  },
+  {
+   "id": "kia-stonic-nznew-2021-all",
+   "make": "Kia",
+   "model": "Stonic",
+   "generation": "YB (2021 specification)",
+   "market": "NZ-new",
+   "year_from": 2021,
+   "year_to": 2021,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "STANDARD",
+     "source": "kia-nz-stonic-brochure-2021",
+     "confidence": "high",
+     "evidence": "'Forward Collision Avoidance Assist (FCA) - Car / Pedestrian / Cyclist' ● in all five columns (LX, EX, Limited, GT Line, GT Line+)."
+    },
+    "touchscreen": {
+     "state": "STANDARD",
+     "source": "kia-nz-stonic-brochure-2021",
+     "confidence": "high",
+     "evidence": "'A large 8.0-inch touchscreen display comes as standard on all Stonic models.'"
+    }
+   }
+  },
+  {
+   "id": "kia-stonic-nznew-2021-lx",
+   "make": "Kia",
+   "model": "Stonic",
+   "generation": "2021 LX",
+   "market": "NZ-new",
+   "year_from": 2021,
+   "year_to": 2021,
+   "match_regex": "^(?=.*\\blx\\b)(?!.*\\blx\\s*(\\+|plus))(?!.*\\blx[\\s-]?t\\b)",
+   "body": "SUV",
+   "equipment": {
+    "adaptive_cruise": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-stonic-brochure-2021",
+     "confidence": "high",
+     "evidence": "'Cruise Control ● - - - -', 'Smart Cruise Control - ● ● ● ●' (LX has standard cruise only)."
+    },
+    "blind_spot": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-stonic-brochure-2021",
+     "confidence": "high",
+     "evidence": "'Blind Spot Collision Avoidance Assist (BCA) - Rear - ● ● - ●' (not on LX)."
+    }
+   }
+  },
+  {
+   "id": "kia-stonic-nznew-2021-gtline",
+   "make": "Kia",
+   "model": "Stonic",
+   "generation": "2021 GT Line",
+   "market": "NZ-new",
+   "year_from": 2021,
+   "year_to": 2021,
+   "match_regex": "gt[\\s-]?line(?!\\s*(\\+|plus))",
+   "body": "SUV",
+   "equipment": {
+    "adaptive_cruise": {
+     "state": "STANDARD",
+     "source": "kia-nz-stonic-brochure-2021",
+     "confidence": "high",
+     "evidence": "'Smart Cruise Control - ● ● ● ●' (EX, Limited, GT Line, GT Line+)."
+    },
+    "blind_spot": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-stonic-brochure-2021",
+     "confidence": "high",
+     "evidence": "'Blind Spot Collision Avoidance Assist (BCA) - Rear - ● ● - ●' (column order LX, EX, Limited, GTLine, GTLine+: not on GT Line)."
+    }
+   }
+  },
+  {
+   "id": "kia-stonic-nznew-2021-ex-ltd-gtlineplus",
+   "make": "Kia",
+   "model": "Stonic",
+   "generation": "2021 EX / Limited / GT Line+",
+   "market": "NZ-new",
+   "year_from": 2021,
+   "year_to": 2021,
+   "match_regex": "\\bex\\b|\\bltd\\b|limited|gt[\\s-]?line\\s*(\\+|plus)",
+   "body": "SUV",
+   "equipment": {
+    "adaptive_cruise": {
+     "state": "STANDARD",
+     "source": "kia-nz-stonic-brochure-2021",
+     "confidence": "high",
+     "evidence": "'Smart Cruise Control - ● ● ● ●' (EX, Limited, GT Line, GT Line+)."
+    },
+    "blind_spot": {
+     "state": "STANDARD",
+     "source": "kia-nz-stonic-brochure-2021",
+     "confidence": "high",
+     "evidence": "'Blind Spot Collision Avoidance Assist (BCA) - Rear - ● ● - ●' (EX, Limited, GT Line+)."
+    }
+   }
+  },
+  {
+   "id": "kia-stonic-nznew-2022-all",
+   "make": "Kia",
+   "model": "Stonic",
+   "generation": "YB (MY22)",
+   "market": "NZ-new",
+   "year_from": 2022,
+   "year_to": 2022,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "STANDARD",
+     "source": "kia-nz-stonic-brochure-my22",
+     "confidence": "high",
+     "evidence": "'Forward Collision Avoidance Assist (FCA) - Car, Pedestrian, Cyclist' ● for LX, EX, LX-T, GT Line, GT Line Plus."
+    },
+    "touchscreen": {
+     "state": "STANDARD",
+     "source": "kia-nz-stonic-brochure-my22",
+     "confidence": "high",
+     "evidence": "'A large 8.0 inch touchscreen display comes as standard on all Stonic' models."
+    }
+   }
+  },
+  {
+   "id": "kia-stonic-nznew-2022-lx-lxt",
+   "make": "Kia",
+   "model": "Stonic",
+   "generation": "MY22 LX / LX-T",
+   "market": "NZ-new",
+   "year_from": 2022,
+   "year_to": 2022,
+   "match_regex": "^(?=.*\\blx\\b)(?!.*\\blx\\s*(\\+|plus))",
+   "body": "SUV",
+   "equipment": {
+    "adaptive_cruise": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-stonic-brochure-my22",
+     "confidence": "high",
+     "evidence": "'Cruise Control ● - ● - -', 'Smart Cruise Control - ● - ● ●' (columns LX, EX, LX-T, GT Line, GT Line Plus)."
+    },
+    "blind_spot": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-stonic-brochure-my22",
+     "confidence": "high",
+     "evidence": "'Blind Spot Collision Avoidance Assist (BCA) - Rear - ● - - ●' (only EX and GT Line Plus)."
+    }
+   }
+  },
+  {
+   "id": "kia-stonic-nznew-2022-gtline",
+   "make": "Kia",
+   "model": "Stonic",
+   "generation": "MY22 GT Line",
+   "market": "NZ-new",
+   "year_from": 2022,
+   "year_to": 2022,
+   "match_regex": "gt[\\s-]?line(?!\\s*(\\+|plus))",
+   "body": "SUV",
+   "equipment": {
+    "adaptive_cruise": {
+     "state": "STANDARD",
+     "source": "kia-nz-stonic-brochure-my22",
+     "confidence": "high",
+     "evidence": "'Smart Cruise Control - ● - ● ●'."
+    },
+    "blind_spot": {
+     "state": "NOT_AVAILABLE",
+     "source": "kia-nz-stonic-brochure-my22",
+     "confidence": "high",
+     "evidence": "'Blind Spot Collision Avoidance Assist (BCA) - Rear - ● - - ●' (not on GT Line)."
+    }
+   }
+  },
+  {
+   "id": "kia-stonic-nznew-2022-ex-gtlineplus",
+   "make": "Kia",
+   "model": "Stonic",
+   "generation": "MY22 EX / GT Line Plus",
+   "market": "NZ-new",
+   "year_from": 2022,
+   "year_to": 2022,
+   "match_regex": "\\bex\\b|gt[\\s-]?line\\s*(\\+|plus)",
+   "body": "SUV",
+   "equipment": {
+    "adaptive_cruise": {
+     "state": "STANDARD",
+     "source": "kia-nz-stonic-brochure-my22",
+     "confidence": "high",
+     "evidence": "'Smart Cruise Control - ● - ● ●'."
+    },
+    "blind_spot": {
+     "state": "STANDARD",
+     "source": "kia-nz-stonic-brochure-my22",
+     "confidence": "high",
+     "evidence": "'Blind Spot Collision Avoidance Assist (BCA) - Rear - ● - - ●' (EX and GT Line Plus)."
+    }
+   }
+  },
+  {
+   "id": "hyundai-tucson-tl3-nznew-all",
+   "make": "Hyundai",
+   "model": "Tucson",
+   "generation": "TL3 Series II",
+   "market": "NZ-new",
+   "year_from": 2019,
+   "year_to": 2020,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {
+    "touchscreen": {
+     "state": "STANDARD",
+     "source": "hyundai-nz-tucson-series2-brochure",
+     "confidence": "high",
+     "evidence": "'7\" touchscreen audio system' on Entry and Elite (all engines), '8\" touchscreen audio system with Satellite Navigation' on Limited."
+    }
+   }
+  },
+  {
+   "id": "hyundai-tucson-tl3-nznew-20-2wd",
+   "make": "Hyundai",
+   "model": "Tucson",
+   "generation": "TL3 Series II 2.0 petrol 2WD (Entry/Elite)",
+   "market": "NZ-new",
+   "year_from": 2019,
+   "year_to": 2020,
+   "match_regex": "^(?!.*(crdi|diesel|1\\.6|t-?gdi|awd|4wd|limited|ltd))(?=.*(mpi|2wd|2\\.0\\s*p|2\\.0))",
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "NOT_AVAILABLE",
+     "source": "hyundai-nz-tucson-series2-brochure",
+     "confidence": "high",
+     "evidence": "'Forward Collision-Avoidance Assist (FCA) - car & pedestrian' row '- - - ● ● - ● ●' (columns 2.0 2WD Entry, Elite; 1.6T AWD Entry, Elite, Limited; diesel AWD Entry, Elite, Limited): not on 2.0 2WD."
+    },
+    "adaptive_cruise": {
+     "state": "NOT_AVAILABLE",
+     "source": "hyundai-nz-tucson-series2-brochure",
+     "confidence": "high",
+     "evidence": "'Smart Cruise Control (SCC) with stop & go' row '- - - ● ● - ● ●': not on 2.0 2WD."
+    }
+   }
+  },
+  {
+   "id": "hyundai-tucson-tl3-nznew-awd-elite-limited",
+   "make": "Hyundai",
+   "model": "Tucson",
+   "generation": "TL3 Series II 1.6T / diesel Elite or Limited",
+   "market": "NZ-new",
+   "year_from": 2019,
+   "year_to": 2020,
+   "match_regex": "^(?=.*(1\\.6|t-?gdi|crdi|diesel))(?=.*(elite|limited|ltd))",
+   "body": "SUV",
+   "equipment": {
+    "aeb": {
+     "state": "STANDARD",
+     "source": "hyundai-nz-tucson-series2-brochure",
+     "confidence": "high",
+     "evidence": "FCA row '- - - ● ● - ● ●': ● on 1.6T Elite, 1.6T Limited, diesel Elite, diesel Limited."
+    },
+    "adaptive_cruise": {
+     "state": "STANDARD",
+     "source": "hyundai-nz-tucson-series2-brochure",
+     "confidence": "high",
+     "evidence": "SCC with stop & go row '- - - ● ● - ● ●'."
+    },
+    "blind_spot": {
+     "state": "STANDARD",
+     "source": "hyundai-nz-tucson-series2-brochure",
+     "confidence": "high",
+     "evidence": "'Blind-Spot Collision Warning (BCW) - ● - ● ● - ● ●': ● on every Elite and Limited."
+    }
+   }
+  },
+  {
+   "id": "hyundai-kona-os-nznew-2019",
+   "make": "Hyundai",
+   "model": "Kona",
+   "generation": "OS (2019 specification)",
+   "market": "NZ-new",
+   "year_from": 2019,
+   "year_to": 2019,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {
+    "touchscreen": {
+     "state": "STANDARD",
+     "source": "hyundai-nz-kona-brochure-aug2019",
+     "confidence": "high",
+     "evidence": "'7\" touch screen audio system' ● on 2.0 2WD, 2.0 Elite 2WD, 1.6T AWD, 1.6T Elite AWD; '8\" touch screen audio system with ... satellite navigation' on 2.0 Limited 2WD."
+    },
+    "blind_spot": {
+     "state": "STANDARD",
+     "source": "hyundai-nz-kona-brochure-aug2019",
+     "confidence": "high",
+     "evidence": "'Blind Spot Collision Warning (BCW)' ● in all five columns."
+    },
+    "aeb": {
+     "state": "STANDARD",
+     "source": "hyundai-nz-kona-brochure-aug2019",
+     "confidence": "high",
+     "evidence": "'Forward Collision-Avoidance Assist (FCA)' ● in all five columns."
+    },
+    "adaptive_cruise": {
+     "state": "NOT_AVAILABLE",
+     "source": "hyundai-nz-kona-brochure-aug2019",
+     "confidence": "medium",
+     "evidence": "Entry key specifications list 'Cruise control'; the full specification table lists only 'Steering wheel mounted audio and cruise controls' and no smart/adaptive cruise on any of the five models."
+    }
+   }
   }
  ]
 }

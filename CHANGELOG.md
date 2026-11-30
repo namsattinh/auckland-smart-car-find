@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.0 — 2026-11-30 (Korean trim knowledge; built and tested in development; not yet deployed)
+- Vehicle Knowledge Database: 16 official sources (Kia NZ brochures and releases, Hyundai NZ brochures, ANCAP) and 30 NZ-new variant entries for Seltos, Sportage, Niro, Niro Plus, Stonic, Tucson Series II and Kona, by trim and model year.
+- Live re-evaluation: confirmed 1 → 2 (new: 2020 Kia Seltos LTD, NZD 23,880 drive-away); 2017 Sportage Urban LX correctly rejected (no ACC/AEB).
+- Tests for trim patterns (LX vs LX+ vs LX-T, GT Line vs GT Line+, 2WD vs AWD) and for market/year windows.
+
 ## v2.1.0 — 2026-11-30 (Korean coverage; built and tested in development; not yet deployed)
 - New permitted sources: Hyundai NZ used cars (4 Auckland Hyundai dealers) and Andrew Simms (Auckland Central Kia, multi-brand; drive-away prices, VINs).
 - Investigated and recorded as unavailable: Giltrap, Ingham Driven, Ebbett (terms forbid extraction or storage), Kia NZ and Genesis NZ (no used listing).

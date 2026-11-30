@@ -1,5 +1,13 @@
 # Test report
 
+## V2.2.0 (2026-11-30, development sandbox) — EXECUTED
+| Suite | Tests | Result |
+|---|---|---|
+| backend total (synthetic) | **187** | **187 passed**; ruff check + format clean |
+| — `test_knowledge.py` | 19 | +2: Korean trim patterns (Seltos LX vs LX+, Sportage 2WD vs AWD LX Plus, Stonic GT Line vs GT Line+, LX-T), market/year windows (unknown market and JDM never use NZ-new brochures; Niro 'HEV Light' without 'Plus' gets no inference) |
+| Live re-evaluation (same real listings as v2.1.0) | — | **2 confirmed** (2021 Kia Seltos, 2020 Kia Seltos LTD), 113 potential, 400 rejected, 12 hidden |
+
+
 ## V2.1.0 (2026-11-30, development sandbox) — EXECUTED
 | Suite | Tests | Result |
 |---|---|---|

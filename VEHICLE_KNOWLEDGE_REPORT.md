@@ -104,6 +104,42 @@ Not yet evidenced, so not used for any vehicle of any origin:
 These are tracked as research tasks. They will be filled only from sources actually read (manufacturer NZ
 spec sheets, ANCAP, NZTA/Waka Kotahi recall data), equally for Japanese and Korean models.
 
+## Korean NZ-new trims — round 2 (2026-11-30, official Kia NZ / Hyundai NZ documents and ANCAP)
+16 new sources, 30 new variant entries. Each is limited to the model years its document covers and to listings
+evidenced as NZ-new. Trim patterns are tested (`tests/test_knowledge.py`).
+
+| Model (NZ-new) | Years | Touchscreen | ACC | BSM | AEB | Source |
+|---|---|---|---|---|---|---|
+| Kia Seltos LX | 2019–2022 | STANDARD (8") | **NOT_AVAILABLE** (plain cruise) | **NOT_AVAILABLE** | STANDARD | Kia NZ brochures 2020, MY22 |
+| Kia Seltos LX Plus / EX / Limited | 2019–2022 | STANDARD (10.25") | STANDARD | STANDARD | STANDARD | same |
+| Kia Seltos LX / LX+ (facelift) | 2023–2024 | STANDARD (8") | UNKNOWN | UNKNOWN | UNKNOWN | Kia NZ release, 10 Feb 2023 |
+| Kia Sportage LX | 2016 | STANDARD | **NOT_AVAILABLE** | **NOT_AVAILABLE** | **NOT_AVAILABLE** | Kia NZ brochure Mar 2016 + ANCAP |
+| Kia Sportage EX | 2016 | STANDARD | **NOT_AVAILABLE** | STANDARD | **NOT_AVAILABLE** | same |
+| Kia Sportage (all) / LX | 2017 | — | **NOT_AVAILABLE** (all) | — | **NOT_AVAILABLE** (LX) | ANCAP: ACC on no variant and AEB not on base before May-2018 builds |
+| Kia Sportage (all) | 2019 | STANDARD | UNKNOWN | UNKNOWN | STANDARD | Kia NZ release Sept 2018 |
+| Kia Sportage LX | 2020–2021 | STANDARD | **NOT_AVAILABLE** | **NOT_AVAILABLE** | STANDARD | Kia NZ brochure "2020 Update" |
+| Kia Sportage LX Plus 2WD ("Urban" = 2WD) | 2020–2021 | STANDARD | **NOT_AVAILABLE** | STANDARD | STANDARD | same + Kia NZ 2014 release |
+| Kia Sportage EX / GT Line / AWD LX Plus | 2020–2021 | STANDARD | STANDARD | STANDARD | STANDARD | same |
+| Kia Niro HEV/PHEV (DE) EX / LTD | 2018–2019 | STANDARD | STANDARD | EX **NOT_AVAILABLE**, LTD STANDARD | STANDARD | Kia NZ brochure 2018 |
+| Kia Niro **Plus** HEV Light | 2022–2023 | STANDARD | STANDARD | UNKNOWN | STANDARD | Kia NZ buyers guide Aug 2022, Feb 2023 |
+| Kia Stonic LX / GT Line / EX, Limited, GT Line+ | 2021 | STANDARD | LX **N/A**, others STANDARD | LX and GT Line **N/A**, others STANDARD | STANDARD | Kia NZ brochure 2021 |
+| Kia Stonic LX, LX-T / GT Line / EX, GT Line Plus | 2022 | STANDARD | LX, LX-T **N/A**, others STANDARD | only EX and GT Line Plus | STANDARD | Kia NZ brochure MY22 |
+| Hyundai Tucson Series II 2.0 2WD | 2019–2020 | STANDARD | **NOT_AVAILABLE** | UNKNOWN (Elite yes, Entry no) | **NOT_AVAILABLE** | Hyundai NZ brochure (Dec 2019) |
+| Hyundai Tucson Series II 1.6T / diesel Elite or Limited | 2019–2020 | STANDARD | STANDARD | STANDARD | STANDARD | same |
+| Hyundai Kona OS (all) | 2019 | STANDARD | **NOT_AVAILABLE** (plain cruise; medium confidence) | STANDARD | STANDARD | Hyundai NZ brochure Aug 2019 |
+
+Effect on the live data (same real listings, re-evaluated):
+- **New confirmed match:** 2020 Kia Seltos LTD, NZ-new, 93,602 km, petrol, **NZD 23,880 drive-away**, Andrew Simms Manukau. All four features are standard on the NZ LTD (Kia NZ brochures); the ad itself lists lane keep assist, leather, heated and ventilated seats, CarPlay. Confirmed matches: 1 → **2** (both Korean).
+- **Correctly rejected:** 2017 Kia Sportage Urban LX (NZ-new): no adaptive cruise on any Sportage built before May 2018 and no AEB on the base grade (ANCAP; Kia NZ 2016 brochure).
+- 2024 Seltos LX: touchscreen now evidenced; ACC/BSM/AEB stay open (facelift documents found do not state them).
+
+Why most Hyundai NZ and many Andrew Simms Korean listings are unaffected: their market is **unknown** (the pages do not say NZ-new),
+and NZ-new brochure facts are never applied to cars of unknown market. If the listing or the owner confirms NZ-new, the facts apply automatically.
+
+Still open (no official NZ document found, so nothing is assumed): Santa Fe DM (2016–2018), Sorento UM 2017 (SX), SsangYong/KGM Korando 2024,
+Kona facelift 2021+, Tucson 2021 (TL3 vs NX4 overlap), Stonic 2023–2024, Seltos facelift ACC/BSM/AEB by grade, all-new Niro (SG2) 2022–2023 by grade,
+recalls (NZTA lookups are per vehicle), reliability, NZ running costs, comfort and cargo space.
+
 ## Research backlog (automatic)
 Each unresolved mandatory item of a potential match creates or refreshes a `research_tasks` row.
 - Priority favours vehicles one step from confirmation, then the number of listings affected.
