@@ -1,5 +1,6 @@
 name: Release
 # Versioned release: backend tarball + release-signed APK, published as GitHub release vX.Y.Z.
+# Run: Actions -> Release -> Run workflow (or: gh workflow run release.yml -R namsattinh/auckland-smart-car-find -f version=vX.Y.Z)
 on:
   workflow_dispatch:
     inputs:
