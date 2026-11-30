@@ -67,9 +67,14 @@ switch_to() { # <version>
   [ -n "$prev" ] && echo "$prev" > "$OPT/previous"
   # migrations run on start (additive); stop worker first so no job runs mid-switch
   systemctl restart acf-worker.service acf-api.service 2>/dev/null || true
-  sleep 4
-  if ! acf_health >/dev/null; then
-    log "health check failed for $ver"
+  # the new code must actually be serving: health must report exactly this version (retry up to ~30 s)
+  local ok=0
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 3
+    if acf_health 2>/dev/null | grep -q "\"version\":\"${ver#v}\""; then ok=1; break; fi
+  done
+  if [ "$ok" != 1 ]; then
+    log "health check failed for $ver (not serving the expected version)"
     if [ -n "$prev" ] && [ "$prev" != "$ver" ]; then
       ln -sfn "$OPT/releases/$prev" "$OPT/current.new" && mv -T "$OPT/current.new" "$OPT/current"
       systemctl restart acf-worker.service acf-api.service || true

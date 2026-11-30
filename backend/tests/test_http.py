@@ -60,7 +60,16 @@ def test_robots_disallow_enforced_and_5xx_robots_blocks_all():
         return httpx.Response(200, text="ok")
 
     c = PoliteClient(HOSTS, user_agent="t", transport=httpx.MockTransport(h), min_interval_s=0)
-    with pytest.raises(RobotsDisallowed):
+    with pytest.raises(RobotsDisallowed, match="HTTP 503"):
+        c.get("https://www.example.co.nz/car/1")
+
+
+def test_unreachable_robots_blocks_with_clear_reason():
+    def h(req):
+        raise httpx.ConnectError("down", request=req)
+
+    c = PoliteClient(HOSTS, user_agent="t", transport=httpx.MockTransport(h), min_interval_s=0)
+    with pytest.raises(RobotsDisallowed, match="unreachable"):
         c.get("https://www.example.co.nz/car/1")
 
 

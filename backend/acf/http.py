@@ -63,7 +63,8 @@ def check_url(url: str, allowed_hosts: frozenset[str]) -> str:
 class Robots:
     """Minimal robots.txt evaluator for one user-agent group ('*' or a matching token)."""
 
-    def __init__(self, text: str, agent: str = "*"):
+    def __init__(self, text: str, agent: str = "*", note: str | None = None):
+        self.note = note  # why the rules were synthesised (e.g. robots.txt unreachable)
         self.rules: list[tuple[bool, str]] = []
         self.crawl_delay: float | None = None
         groups: list[tuple[list[str], list[tuple[str, str]]]] = []
@@ -164,16 +165,17 @@ class PoliteClient:
     def _robots_for(self, host: str) -> Robots:
         if host not in self._robots:
             self._throttle(host)
+            note = None
             try:
                 r = self.client.get(f"https://{host}/robots.txt")
                 self.requests_made += 1
                 text = r.text if r.status_code == 200 else ""
                 if r.status_code >= 500:
                     # RFC 9309: server error -> assume complete disallow
-                    text = "User-agent: *\nDisallow: /"
-            except httpx.HTTPError:
-                text = "User-agent: *\nDisallow: /"
-            self._robots[host] = Robots(text, self.ua)
+                    text, note = "User-agent: *\nDisallow: /", f"robots.txt returned HTTP {r.status_code}"
+            except httpx.HTTPError as e:
+                text, note = "User-agent: *\nDisallow: /", f"robots.txt unreachable ({type(e).__name__})"
+            self._robots[host] = Robots(text, self.ua, note)
         return self._robots[host]
 
     def get(self, url: str, max_redirects: int = 5) -> FetchResult:
@@ -183,8 +185,10 @@ class PoliteClient:
             host = check_url(current, self.allowed)
             parts = urlsplit(current)
             pq = parts.path + (("?" + parts.query) if parts.query else "")
-            if self.respect_robots and not self._robots_for(host).allowed(pq or "/"):
-                raise RobotsDisallowed(f"robots.txt disallows {pq}")
+            rb = self._robots_for(host) if self.respect_robots else None
+            if rb is not None and not rb.allowed(pq or "/"):
+                why = f"{rb.note}; treated as disallow-all" if rb.note else f"robots.txt disallows {pq}"
+                raise RobotsDisallowed(why)
             self._throttle(host)
             try:
                 with self.client.stream("GET", current) as r:

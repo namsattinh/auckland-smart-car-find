@@ -1,4 +1,98 @@
 {
-  "_doc": "Standard-equipment knowledge base. Each entry MUST cite a source that was actually read. market: 'JDM' (Japanese import) or 'NZ-new'. Only confidence 'high' can confirm a mandatory feature. Feature values: true = standard, false = not standard (dealer option or unavailable); omit when unknown. See docs/MATCHING.md.",
-  "entries": []
+ "_doc": "Standard-equipment knowledge base. Each entry MUST cite a source that was actually read. market: 'JDM' (Japanese import) or 'NZ-new'. Only confidence 'high' can confirm a mandatory feature. Feature values: true = standard, false = not standard (dealer option or unavailable); omit when unknown. See docs/MATCHING.md. Deliberately NOT recorded: touchscreen for C-HR (no factory audio standard in Japan per release) and CX-5 KF (7-inch centre display standard, but touch operation is not stated in the Japanese release).",
+ "entries": [
+  {
+   "make": "Toyota",
+   "model": "C-HR",
+   "year_from": 2016,
+   "year_to": 2019,
+   "market": "JDM",
+   "grade_regex": null,
+   "features": {
+    "adaptive_cruise": true,
+    "aeb": true
+   },
+   "source": "Toyota C-HR Japan launch release (14 Dec 2016): 'Toyota Safety Sense P ... offered as a standard in all grades'. Toyota Safety Sense P: collision-avoidance PCS with automatic braking (approx. 10 km/h to top speed) and radar cruise control (Toyota release 26 Nov 2014, https://global.toyota/en/detail/4228209)",
+   "source_url": "https://global.toyota/en/detail/14483905",
+   "retrieved": "2026-11-30",
+   "confidence": "high"
+  },
+  {
+   "make": "Toyota",
+   "model": "C-HR",
+   "year_from": 2016,
+   "year_to": 2019,
+   "market": "JDM",
+   "grade_regex": "(^|\\s)G(-T)?(\\s|$)",
+   "features": {
+    "blind_spot": true
+   },
+   "source": "Toyota C-HR Japan launch release (14 Dec 2016), Main Standard Equipment 'G', 'G-T': Blind Spot Monitor",
+   "source_url": "https://global.toyota/en/detail/14483905",
+   "retrieved": "2026-11-30",
+   "confidence": "high"
+  },
+  {
+   "make": "Mazda",
+   "model": "CX-5",
+   "year_from": 2017,
+   "year_to": 2017,
+   "market": "JDM",
+   "grade_regex": "new\\s*shape",
+   "features": {
+    "aeb": true
+   },
+   "source": "Mazda new CX-5 (KF) Japan release 15 Dec 2016, equipment table: Advanced Smart City Brake Support standard on all grades (20S/25S/XD incl. PROACTIVE and L Package)",
+   "source_url": "https://newsroom.mazda.com/ja/publicity/release/2016/201612/161215a.pdf",
+   "retrieved": "2026-11-30",
+   "confidence": "high"
+  },
+  {
+   "make": "Mazda",
+   "model": "CX-5",
+   "year_from": 2018,
+   "year_to": 2020,
+   "market": "JDM",
+   "grade_regex": null,
+   "features": {
+    "aeb": true
+   },
+   "source": "Mazda new CX-5 (KF) Japan release 15 Dec 2016, equipment table: Advanced Smart City Brake Support standard on all grades (20S/25S/XD incl. PROACTIVE and L Package)",
+   "source_url": "https://newsroom.mazda.com/ja/publicity/release/2016/201612/161215a.pdf",
+   "retrieved": "2026-11-30",
+   "confidence": "high"
+  },
+  {
+   "make": "Mazda",
+   "model": "CX-5",
+   "year_from": 2017,
+   "year_to": 2017,
+   "market": "JDM",
+   "grade_regex": "(?=.*(proactive|l[\\s-]?package))(?=.*new\\s*shape)",
+   "features": {
+    "adaptive_cruise": true,
+    "blind_spot": true
+   },
+   "source": "Mazda new CX-5 (KF) Japan release 15 Dec 2016, equipment table: MRCC (all-speed following) and Blind Spot Monitoring (BSM) standard on 20S/25S/XD PROACTIVE and L Package; not on base 20S/25S/XD",
+   "source_url": "https://newsroom.mazda.com/ja/publicity/release/2016/201612/161215a.pdf",
+   "retrieved": "2026-11-30",
+   "confidence": "high"
+  },
+  {
+   "make": "Mazda",
+   "model": "CX-5",
+   "year_from": 2018,
+   "year_to": 2020,
+   "market": "JDM",
+   "grade_regex": "proactive|l[\\s-]?package",
+   "features": {
+    "adaptive_cruise": true,
+    "blind_spot": true
+   },
+   "source": "Mazda new CX-5 (KF, sold from Feb 2017; previous KE ended 2016) Japan release 15 Dec 2016, equipment table: MRCC, BSM and Advanced SCBS standard on PROACTIVE and L Package grades",
+   "source_url": "https://newsroom.mazda.com/ja/publicity/release/2016/201612/161215a.pdf",
+   "retrieved": "2026-11-30",
+   "confidence": "high"
+  }
+ ]
 }
