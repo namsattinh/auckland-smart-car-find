@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.1.0 — 2026-11-30 (Korean coverage; built and tested in development; not yet deployed)
+- New permitted sources: Hyundai NZ used cars (4 Auckland Hyundai dealers) and Andrew Simms (Auckland Central Kia, multi-brand; drive-away prices, VINs).
+- Investigated and recorded as unavailable: Giltrap, Ingham Driven, Ebbett (terms forbid extraction or storage), Kia NZ and Genesis NZ (no used listing).
+- Knowledge: Hyundai Tucson NX4 NZ-new (ANCAP: AEB, LKA, LDW standard on all variants); Korean equipment terms (Forward Collision-Avoidance Assist, Blind-Spot Collision Warning, Smart Cruise Control, Highway Driving Assist).
+- No brand or origin bias: reliability uses only cited variant evidence (neutral otherwise); SUV detection is brand-neutral and never rejects an unknown "Station Wagon".
+- Market detection from explicit listing text (NZ New / Japanese import).
+- Fixes: Hyundai NZ sale price (old and new prices were concatenated).
+- Live run: 1 confirmed (2021 Kia Seltos), 115 potential, 399 rejected (VEHICLE_KNOWLEDGE_REPORT.md).
+- Reproducible development environment: `scripts/setup_dev_env.sh`, persistent permissions, CLAUDE.md directive.
+
 ## v2.0.0 — 2026-11-30 (Master Prompt Update V2.0; built and tested in development; not yet deployed)
 - Vehicle Knowledge Database (migration 0002, additive):
   - variants, standard/optional equipment and cited sources (Toyota C-HR and RAV4, Mazda CX-5 KF, Nissan X-Trail, Honda Vezel identification);

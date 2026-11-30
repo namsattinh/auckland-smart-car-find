@@ -1,15 +1,15 @@
 # Project handover — Auckland Smart Car Finder
 
-_Last updated: 2026-12-01 03:30 NZDT (v2.0.0). Owner times Pacific/Auckland; technical times UTC._
+_Last updated: 2026-12-01 05:30 NZDT (v2.1.0). Owner times Pacific/Auckland; technical times UTC._
 
-## Status (v2.0.0, Master Prompt Update V2.0)
+## Status (v2.1.0, Master Prompt Update V2.0 + Korean coverage)
 | Area | State |
 |---|---|
 | Repository | github.com/namsattinh/auckland-smart-car-find (`main`) |
-| Backend | V2 complete in development: Vehicle Knowledge Database, three-level classification, research backlog, manual imports; 167 tests pass |
-| Android | Confirmed / Potential sections with uncertainty note; 12 tests pass; APK v2.0.0 built locally (**debug-signed**) |
-| Live data | Fresh 2 Cheap Cars run: 91 active, 53 Auckland → **0 confirmed · 37 potential · 54 rejected**; 6 potential matches need only touchscreen proof |
-| Knowledge | 9 variants, 6 official sources; touchscreen unresolved for all JDM variants (VEHICLE_KNOWLEDGE_REPORT.md) |
+| Backend | V2 complete in development: Vehicle Knowledge Database, three-level classification, research backlog, manual imports, Korean coverage; 185 tests pass |
+| Android | Confirmed / Potential sections with uncertainty note; 12 tests pass; APK v2.1.0 built locally (**debug-signed**) |
+| Live data | 3 sources (Andrew Simms 320, Hyundai NZ 117, 2 Cheap Cars 91) → **1 confirmed (2021 Kia Seltos, NZD 25,800 drive-away) · 115 potential · 399 rejected**; 14 potential cars are one item away |
+| Knowledge | 10 variants, 9 sources (incl. ANCAP Tucson NX4); no brand/origin bias; touchscreen still the main gap (VEHICLE_KNOWLEDGE_REPORT.md) |
 | Trade Me | No authorised integration (API approval required and normally refused for personal use; scraping prohibited). Request drafted, not sent. Manual import works. TRADEME_INTEGRATION_REPORT.md |
 | CI | **v2.0.0 all green** (run 46436285793): backend, flutter, gitleaks, shell, vm-e2e |
 | Production | **Not deployed**; needs the owner's Cloud Shell run |
@@ -21,7 +21,9 @@ _Last updated: 2026-12-01 03:30 NZDT (v2.0.0). Owner times Pacific/Auckland; tec
 - [x] Phase 2 fresh 2 Cheap Cars run, reprocess, before/after
 - [x] Phase 3 classification, equipment, ranking, validation, regression
 - [x] Phase 4 Trade Me: all legitimate methods investigated; request drafted; manual import implemented
-- [x] Phase 5 provider expansion (investigated in V1; no new permitted source found)
+- [x] Phase 5 provider expansion: Hyundai NZ (4 Auckland dealers) and Andrew Simms (Auckland Central Kia) added; Giltrap, Ingham, Ebbett, Kia NZ, Genesis NZ recorded as unavailable
+- [x] Korean addition: equal treatment (tests), Korean terms, Tucson NX4 knowledge, evidence-based comparison
+- [ ] Korean per-trim research (Santa Fe, Sorento, Sportage, Niro, Kona, Seltos, Genesis), recalls, reliability, NZ costs, comfort — open research tasks
 - [x] Phase 6 automated enrichment: backlog, reuse, re-classification (research itself is manual/dev-session)
 - [x] Phase 7 Android sections + email sections
 - [x] Phase 8 scheduler, email, refresh with V2 lists (tests)
@@ -93,13 +95,13 @@ See DEPLOYMENT.md. Measured memory: worker 41 MB, API 62 MB, against the 1 GB VM
 See TEST_REPORT.md.
 
 ## Known limitations
-1. **Coverage.** Only one legitimate live source (2 Cheap Cars, JDM imports). Trade Me, AutoTrader, Turners, Driven and Toyota/Lexus NZ forbid automated use or require approval.
+1. **Coverage.** Three legitimate live sources (2 Cheap Cars, Hyundai NZ Auckland dealers, Andrew Simms). Trade Me, AutoTrader, Turners, Driven, Giltrap, Ingham, Ebbett and Toyota/Lexus NZ forbid automated use or require approval.
 2. **Few or no confirmed matches.**
    - Dealer feature lists rarely state BSM or a touchscreen, so the strict rules give "unverified".
    - The equipment knowledge base is empty on purpose. Entries need cited JDM grade specifications, and research is pending.
    - Even with the KB, touchscreen for JDM imports usually stays unknown, because head units are dealer- or aftermarket-fitted.
 3. **HTTPS route.** It depends on one block in NASDAQ's Caddyfile. A NASDAQ host re-setup would remove it; NASDAQ is unaffected and the route can be re-applied.
-4. **Build sandbox.** Maven Central blocks the build sandbox's IP. The local APK build used Google's Maven Central mirror through a local Gradle init script that is not in the repo; CI uses Maven Central directly.
+4. **Build sandbox.** Maven Central blocks the build sandbox's IP. `scripts/setup_dev_env.sh` then installs a user-level Gradle init script (Google's Maven Central mirror); CI uses Maven Central directly.
 5. **No real-device test yet** (install, start, upgrade, link opening).
 
 ## Known bugs
@@ -108,7 +110,9 @@ None open. Fixed during development:
 - fuel parsed only from the engine field;
 - FastAPI dependencies broken by `from __future__ import annotations`;
 - `sudo` dropping `SSH_ORIGINAL_COMMAND` in the forced command;
-- KB "not standard" wrongly treated as absent for retrofittable features.
+- KB "not standard" wrongly treated as absent for retrofittable features;
+- Hyundai NZ sale price concatenated with the old price;
+- real SUVs listed as "Station Wagon" (Haval, Range Rover, Defender, Model Y, BYD) rejected as not SUVs.
 
 ## Remaining tasks (in order)
 1. ~~Owner creates the GitHub repo → push → CI green~~ done (run 46390933634).
@@ -118,7 +122,7 @@ None open. Fixed during development:
    - a real email;
    - the app on the phone;
    - NASDAQ health before/after.
-4. Extend the sourced equipment KB (done: C-HR, CX-5 KF). Next: RAV4, X-Trail, Outlander, Vezel, CX-3. Touchscreen evidence for JDM imports remains the main gap.
+4. Extend the sourced equipment KB (done: C-HR, CX-5 KF, RAV4, X-Trail, Tucson NX4). Next, equally: Seltos, Sportage, Niro, Kona, Santa Fe, Sorento, Outlander, Eclipse Cross, Vezel, CX-3. Touchscreen evidence remains the main gap.
 5. If the owner obtains permission from another source (dealer group, Turners e-mail alerts), add a provider.
 
 ## Recovery

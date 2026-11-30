@@ -3,6 +3,16 @@
 _Investigated 2026-11-30 (NZDT). Live results are from real runs from the development sandbox; the production VM run is
 pending deployment (see PROJECT_HANDOVER.md). The application never claims complete Auckland market coverage._
 
+## Live results (run 4, 2026-11-30 15:05–15:28 UTC, development sandbox)
+| Source | Active listings checked | Confirmed | Potential | Rejected | Hidden (unknown basics) |
+|---|---|---|---|---|---|
+| Andrew Simms | 320 | 1 | 65 | 248 | 6 |
+| Hyundai NZ (4 Auckland dealers) | 117 | 0 | 14 | 103 | 0 |
+| 2 Cheap Cars (run 3) | 91 (53 Auckland) | 0 | 37 | 48 | 6 |
+
+Rejections are confirmed failures only: over budget, before 2016, outside Auckland, or not an SUV (utes, hatchbacks,
+people movers, sedans). One duplicate (same VIN at two sources) was merged.
+
 ## Summary
 
 | Source | Integration | Status | Authorization / cost | Basis (evidence) |

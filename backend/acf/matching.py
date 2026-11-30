@@ -154,7 +154,6 @@ SUV_MODELS = {
     "jolion",
     "h6",
 }
-NON_SUV_BODY = re.compile(r"\b(hatch(back)?|sedan|coupe|van|ute|wagon|convertible|cab)\b", re.I)
 
 # Reliability / ownership-cost component: EVIDENCE-BASED per variant (Vehicle Knowledge Database,
 # variant_characteristics category "reliability", key "assessment"), never by brand or country of origin.
@@ -267,18 +266,60 @@ def total_price(price: int | None, orc: int | None, orc_included: bool | None, e
     return None
 
 
+# Bodies that are definitely not SUVs/crossovers. "Station wagon" is NOT here: NZ dealers routinely list SUVs as
+# "Station Wagon", so that label alone is ambiguous.
+NON_SUV_ONLY_BODY = re.compile(
+    r"\b(hatch(back)?|sedan|saloon|coupe|van|ute|utility|pick-?up|convertible|cab|people\s+mover|mpv)\b", re.I
+)
+MORE_SUV_MODELS = {
+    "range rover sport",
+    "range rover",
+    "defender",
+    "discovery",
+    "h2",
+    "h9",
+    "model y",
+    "model x",
+    "sealion 6",
+    "sealion 7",
+    "atto 3",
+    "ev6",
+    "ev5",
+    "ev9",
+    "ev3",
+    "ioniq 5",
+    "levante",
+    "x6",
+    "x7",
+    "dbx",
+    "captiva",
+    "tank 300",
+    "jolion",
+    "h6",
+    "outlander phev",
+    "eclipse cross phev",
+    "rav4 hybrid",
+    "harrier hybrid",
+    "kluger",
+    "c40",
+    "ex30",
+    "q4",
+    "enyaq",
+}
+
+
 def is_suv(body: str | None, model: str | None) -> bool | None:
+    """True = SUV/crossover, False = definitely another body type, None = cannot tell (shown nowhere, never rejected)."""
     b = (body or "").lower()
     if "suv" in b or "crossover" in b or "4x4" in b:
         return True
-    m = (model or "").lower().strip()
-    if m in SUV_MODELS:
-        return True
-    if b and NON_SUV_BODY.search(b):
+    m = re.sub(r"\s+", " ", (model or "").lower().strip())
+    models = SUV_MODELS | MORE_SUV_MODELS
+    if m in models or any(f" {k} " in f" {m} " for k in models if len(k) >= 2):
+        return True  # also matches "HAVAL Jolion" -> "jolion", "RAV4 Hybrid" -> "rav4"
+    if b and NON_SUV_ONLY_BODY.search(b):
         return False
-    if b:
-        return False
-    return None
+    return None  # e.g. "Station Wagon" with a model we do not know: unknown, not rejected
 
 
 def evaluate(mi: MatchInput) -> MatchResult:

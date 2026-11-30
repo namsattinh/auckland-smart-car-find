@@ -1,5 +1,16 @@
 # Test report
 
+## V2.1.0 (2026-11-30, development sandbox) — EXECUTED
+| Suite | Tests | Result |
+|---|---|---|
+| backend total (synthetic) | **185** | **185 passed**; ruff check + format clean |
+| — `test_hyundainz.py` (new) | 6 | pass: Auckland dealer filter, sale price (struck-out price ignored), 301 → expired, URL/page mismatch → verification failed |
+| — `test_andrewsimms.py` (new) | 5 | pass: JSON-LD parsing, "Drive Away" = ORC included, canonical check, 301 to /stock → expired |
+| — `test_matching.py` | 23 | pass incl. no brand/country bias without evidence, reliability only from cited variant evidence, Korean SUV models, brand-neutral SUV detection (unknown "Station Wagon" ≠ rejected), short model codes (Haval H6), saloon |
+| Live (real Andrew Simms + Hyundai NZ, run 4, 2026-11-30 15:05–15:28 UTC) | — | 437 listings checked, 0 provider failures; with 2 Cheap Cars: **1 confirmed, 115 potential, 399 rejected**, 12 hidden (unknown basics). Every rejection reviewed by body/model: utes, hatchbacks, people movers, sedans only |
+| Flutter, CI, APK | — | see below and PROJECT_HANDOVER.md (CI run on the v2.1.0 commit) |
+
+
 ## V2.0.0 (2026-11-30, development sandbox) — EXECUTED
 | Suite | Tests | Result |
 |---|---|---|

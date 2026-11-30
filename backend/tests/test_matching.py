@@ -170,3 +170,20 @@ def test_reliability_uses_cited_variant_evidence_only():
 def test_korean_suv_models_recognised():
     for m in ("Santa Fe", "Sorento", "Tucson", "Sportage", "Kona", "Niro", "GV70", "Palisade"):
         assert matching.is_suv("5 Doors, Hatchback" if m in ("Kona", "Niro") else None, m) in (True,), m
+
+
+def test_suv_detection_is_brand_neutral_and_never_rejects_unknown_wagons():
+    assert matching.is_suv("Station Wagon, 5 doors", "HAVAL Jolion") is True
+    assert matching.is_suv("Station Wagon", "Range Rover Sport") is True
+    assert matching.is_suv("Station Wagon", "Model Y") is True
+    assert matching.is_suv("Station Wagon", "Someunknownmodel") is None  # unknown, not rejected
+    assert matching.is_suv("Utility", "Ranger") is False
+    assert matching.is_suv("People Mover", "Carnival") is False
+    assert matching.is_suv("Sedan", "Corolla") is False
+
+
+def test_short_model_codes_and_saloon():
+    from acf.matching import is_suv
+
+    assert is_suv("Station Wagon, 5 seats", "HAVAL H6") is True
+    assert is_suv("Saloon, 4 doors, 5 seats", "Sonata") is False
