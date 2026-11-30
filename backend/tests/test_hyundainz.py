@@ -104,3 +104,8 @@ def test_discovery_auckland_dealers_suv_with_pagination():
     refs = p.discover(make_client(p, S))
     assert sorted(r.source_listing_id for r in refs) == ["1", "2", "3"]
     assert set(AUCKLAND_DEALERS) == {"114", "92", "117", "118"}
+
+
+def test_discount_price_uses_current_amount_not_concatenation():
+    r = fetch({"9": page(price='<span class="_discountPrice">$21590</span> $19911')}, "9")
+    assert r.listing.price_nzd == 19911

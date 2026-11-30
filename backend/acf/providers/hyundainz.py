@@ -155,6 +155,12 @@ class HyundaiNZ(Provider):
                 sp.extract()
                 params[key] = li.get_text(" ", strip=True)
         price_tag = soup.select_one("div._price")
+        price = None
+        if price_tag is not None:
+            for old_price in price_tag.select("._discountPrice, del, s, strike"):
+                old_price.extract()  # previous (struck-out) price; the remaining amount is the current price
+            amounts = [int(a.replace(",", "")) for a in re.findall(r"\$\s?([\d,]+)", price_tag.get_text(" "))]
+            price = min(amounts) if amounts else None
         title_tag = soup.title.get_text(" ", strip=True) if soup.title else ""
         dm = re.search(r"\bat\s+(.+?)\s*\|", title_tag)
         dealer = re.sub(r"\s+", " ", dm.group(1)).strip() if dm else None
@@ -173,7 +179,7 @@ class HyundaiNZ(Provider):
             body=params.get("body style"),
             transmission=params.get("transmission"),
             colour=params.get("color") or params.get("colour"),
-            price_nzd=_int(price_tag.get_text() if price_tag else None),
+            price_nzd=price,
             orc_nzd=None,
             orc_included=None,  # not stated on the site
             location=f"{dealer}, Auckland" if auckland else dealer,

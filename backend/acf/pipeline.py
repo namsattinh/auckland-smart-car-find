@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sqlite3
 from collections.abc import Callable
 from dataclasses import asdict
@@ -59,6 +60,23 @@ def make_client(p: Provider, s: Settings) -> PoliteClient:
 
 
 # ---------------------------------------------------------------------------------------------------
+_NZ_NEW = re.compile(r"\bNZ[\s-]*new\b|\bnew\s+zealand\s+new\b", re.I)
+_JDM = re.compile(r"\b(japan(ese)?|jap)\s+(import|imported|spec)|\bimported\s+from\s+japan\b|\bex[\s-]*japan\b", re.I)
+
+
+def detect_market(provider_market: str | None, title: str, description: str) -> str | None:
+    """Provider market if fixed (e.g. 2 Cheap Cars = JDM); otherwise only explicit listing wording sets it."""
+    if provider_market and provider_market != "unknown":
+        return provider_market
+    text = f"{title}\n{description}"
+    nz, jp = bool(_NZ_NEW.search(text)), bool(_JDM.search(text))
+    if nz and not jp:
+        return "NZ-new"
+    if jp and not nz:
+        return "JDM"
+    return "unknown"
+
+
 def apply_result(conn: sqlite3.Connection, p: Provider, ref: ListingRef, res: PageResult, now: datetime) -> str | None:
     """Persist one fetch outcome. Returns the previous status (to count removals)."""
     now_s = db.iso(now)
@@ -98,7 +116,7 @@ def apply_result(conn: sqlite3.Connection, p: Provider, ref: ListingRef, res: Pa
             vin=lst.vin,
             registration=lst.registration,
             stock_number=lst.stock_number,
-            market=getattr(p, "market", None),
+            market=detect_market(getattr(p, "market", None), lst.title, lst.description),
             features_json=json.dumps(lst.features),
             description=lst.description,
         )

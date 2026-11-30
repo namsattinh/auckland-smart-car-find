@@ -105,3 +105,13 @@ def test_revalidate_before_send_removes_sold(conn, settings, site, provider, clo
     out = pipeline.revalidate_confirmed(conn, settings, [provider], clock, include_synthetic=True)
     assert out == {"checked": 1, "no_longer_active": 1}
     assert cars(conn, settings, clock) == []
+
+
+def test_market_detection_from_explicit_listing_text():
+    from acf.pipeline import detect_market
+
+    assert detect_market("JDM", "", "NZ New") == "JDM"  # fixed provider market wins
+    assert detect_market("unknown", "2019 Hyundai Tucson", "One owner, NZ New, full history") == "NZ-new"
+    assert detect_market("unknown", "", "Japanese import, low km") == "JDM"
+    assert detect_market("unknown", "", "NZ new? no - Japanese import") == "unknown"  # conflicting -> unknown
+    assert detect_market("unknown", "", "") == "unknown"
