@@ -98,7 +98,7 @@ None open. Fixed during development:
 Bump `backend/acf/__init__.py` and `android/app/pubspec.yaml`, add a CHANGELOG entry, merge with green CI, then run Actions → Release → Deploy backend. Install the new APK over the old one.
 
 ## Owner actions (batched)
-1. **Create an empty GitHub repository** `namsattinh/auckland-smart-car-finder` (private or public). The session cannot create repositories. Claude then attaches it and pushes.
+1. **Create an empty GitHub repository** `namsattinh/auckland-smart-car-find` (private or public). The session cannot create repositories. Claude then attaches it and pushes.
 2. In OCI Cloud Shell, run the signing setup and the Cloud Shell setup (DEPLOYMENT.md). They need: typed approvals, a Gmail **App Password** for the sender account (hidden input), and `ROUTE ACF` to approve the HTTPS route.
 3. Install the APK on the phone and enter the enrollment code.
 4. Optional legal decision: whether Turners e-mail alerts may be processed. Their Website Terms 4.2 restrict storing content.

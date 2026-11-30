@@ -44,7 +44,7 @@ Status legend: ✅ implemented and tested here · 🟡 implemented, verification
 | 32 | Failure ≠ "zero matches" | ✅ | test_worker failure notice |
 | 33 | No photos/ads/scores in email | ✅ | test_email |
 | 34 | Maintainable by another agent | ✅ | CLAUDE.md, PROJECT_HANDOVER.md, docs |
-| 35 | Own Git repository | ⛔ | Local independent repo exists; the GitHub repo must be created by the owner (session cannot create repos) |
+| 35 | Own Git repository | ✅ | github.com/namsattinh/auckland-smart-car-find (created by owner 2026-11-30) |
 | 36 | Own database | ✅ | `/var/lib/auckland-smart-car-finder/acf.db` |
 | 37 | Own backend service | ✅/🟡 | `acf-api`, `acf-worker` units; deploy pending |
 | 38 | Own scheduler | ✅ | `acf-worker` |

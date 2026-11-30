@@ -13,7 +13,7 @@
 #   7. read-only inspection after; NASDAQ health compared
 set -euo pipefail
 
-REPO=${ACF_REPO:-namsattinh/auckland-smart-car-finder}
+REPO=${ACF_REPO:-namsattinh/auckland-smart-car-find}
 ST=$HOME/.auckland-smart-car-finder
 NS=$HOME/.nasdaq-scanner-v2
 mkdir -p "$ST" && chmod 700 "$ST"

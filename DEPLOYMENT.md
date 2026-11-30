@@ -17,9 +17,9 @@ No new VM, no paid services. Everything for this app lives in its own namespace:
 Measured memory (synthetic, 400 listings × 2 runs, `scripts/membench.py`): worker peak **41 MB**, API peak **62 MB**.
 
 ## First-time setup (owner, OCI Cloud Shell — browser only)
-Prerequisite: the GitHub repository `namsattinh/auckland-smart-car-finder` exists and contains this code.
+Prerequisite: the GitHub repository `namsattinh/auckland-smart-car-find` exists and contains this code.
 ```bash
-gh repo clone namsattinh/auckland-smart-car-finder ~/.auckland-smart-car-finder/src 2>/dev/null || git -C ~/.auckland-smart-car-finder/src pull -q; bash ~/.auckland-smart-car-finder/src/deployment/oci/acf_cloudshell_setup.sh
+gh repo clone namsattinh/auckland-smart-car-find ~/.auckland-smart-car-finder/src 2>/dev/null || git -C ~/.auckland-smart-car-finder/src pull -q; bash ~/.auckland-smart-car-finder/src/deployment/oci/acf_cloudshell_setup.sh
 ```
 The script (`deployment/oci/acf_cloudshell_setup.sh`) goes through seven steps:
 1. **Read-only inspection** of the VM and NASDAQ health (`deployment/vm/acf_inspect.sh`).

@@ -4,7 +4,7 @@
 # repository secrets for the Release workflow, and keeps a private recovery copy in Cloud Shell.
 # NEVER delete the key: every future APK update must be signed with it.
 set -euo pipefail
-REPO=${ACF_REPO:-namsattinh/auckland-smart-car-finder}
+REPO=${ACF_REPO:-namsattinh/auckland-smart-car-find}
 D=$HOME/.auckland-smart-car-finder/android-signing
 KS=$D/acf-release.jks
 ALIAS=acf-release
