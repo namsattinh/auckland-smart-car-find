@@ -35,6 +35,8 @@ class Settings:
     preferred_max_km: int = field(default_factory=lambda: _int("ACF_PREFERRED_MAX_KM", 100_000))
     # Mandatory regulated fees a dealer adds on top of price + ORC (e.g. Tyrewise stewardship fee).
     extra_fee_allowance_nzd: int = field(default_factory=lambda: _int("ACF_EXTRA_FEE_ALLOWANCE_NZD", 40))
+    # Owner rule (2026-12-01): show only the N potential matches closest to the criteria (app + email)
+    potential_shown: int = field(default_factory=lambda: max(0, min(20, _int("ACF_POTENTIAL_SHOWN", 2))))
 
     # Verification
     verify_max_age_hours: float = field(default_factory=lambda: _float("ACF_VERIFY_MAX_AGE_HOURS", 26.0))
@@ -63,6 +65,8 @@ class Settings:
     smtp_password: str | None = field(default_factory=lambda: _env("ACF_SMTP_PASSWORD"), repr=False)
     smtp_from: str | None = field(default_factory=lambda: _env("ACF_SMTP_FROM"))
     email_max_attempts: int = field(default_factory=lambda: _int("ACF_EMAIL_MAX_ATTEMPTS", 3))
+    # Owner rule (2026-12-01): no email at all unless at least one confirmed match exists
+    email_only_when_confirmed: bool = field(default_factory=lambda: _bool("ACF_EMAIL_ONLY_CONFIRMED", True))
 
     # API
     refresh_rate_limit_per_hour: int = field(default_factory=lambda: _int("ACF_REFRESH_PER_HOUR", 6))

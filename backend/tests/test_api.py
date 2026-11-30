@@ -38,6 +38,7 @@ PRIVATE = [
     ("get", "/api/v1/cars/1"),
     ("get", "/api/v1/research/backlog"),
     ("get", "/api/v1/knowledge/summary"),
+    ("get", "/api/v1/about"),
     ("get", "/api/v1/imports"),
     ("post", "/api/v1/imports"),
     ("delete", "/api/v1/imports/1"),
@@ -230,3 +231,32 @@ def test_manual_import_permitted_provider_url_is_verified(client, token):
     r = client.post("/api/v1/imports", json={"url": f"{SYN_BASE}/car/10001/2019-toyota-rav4-hybrid-x-rv-suv"}, headers=H(token))
     j = r.json()
     assert j["status"] == "verified_via_provider" and j["classification"] == "confirmed"
+
+
+def test_only_the_closest_potential_matches_are_shown(settings, client, token):
+    from acf.synthetic import SyntheticSite
+    from tests.conftest import good_car
+
+    cars = [
+        good_car(str(i), model="Vezel", make="Honda", km=40000 + i * 7000, features=["Cruise Control"], description="")
+        for i in range(1, 5)
+    ]  # distinct odometers -> distinct vehicles (not merged by dedup)
+    c = db.connect(settings.db_path)
+    pipeline.run_collection(c, settings, [FixtureProvider(SyntheticSite(cars))], kind="manual")
+    c.close()
+    j = client.get("/api/v1/cars", headers=H(token)).json()
+    assert j["count"] == 0
+    assert j["potential_total"] == 4 and j["potential_count"] == 2 and len(j["potential"]) == 2
+
+
+def test_about_lists_criteria_and_sources(settings, client, token):
+    j = client.get("/api/v1/about", headers=H(token)).json()
+    cr = j["criteria"]
+    assert cr["region"] == "Auckland" and cr["min_year"] == settings.min_year
+    assert cr["max_drive_away_price_nzd"] == 30000 and cr["potential_shown"] == 2 and cr["email_only_when_confirmed"] is True
+    assert cr["mandatory_features"] == ["touchscreen", "adaptive_cruise", "blind_spot", "aeb"]
+    assert j["complete_market_coverage"] is False
+    assert all(
+        set(s) == {"id", "name", "base_url", "availability", "coverage_note", "last_success_at", "last_listing_count"}
+        for s in j["sources"]
+    )

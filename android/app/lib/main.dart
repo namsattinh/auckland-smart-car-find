@@ -24,7 +24,9 @@ class SmartCarFinderApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: seed), useMaterial3: true),
       darkTheme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark), useMaterial3: true),
+        colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark),
+        useMaterial3: true,
+      ),
       builder: (context, child) => MediaQuery(
         // 24-hour time everywhere (time picker included)
         data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),

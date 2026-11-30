@@ -40,18 +40,18 @@ class Car {
   final List<String> uncertainties;
 
   factory Car.fromJson(Map<String, dynamic> j) => Car(
-        id: j['id'] as int,
-        name: (j['name'] ?? '') as String,
-        year: j['year'] as int?,
-        odometerKm: j['odometer_km'] as int?,
-        fuel: j['fuel'] as String?,
-        priceNzd: j['price_nzd'] as int?,
-        url: j['url'] as String,
-        verifiedAt: j['verified_at'] as String?,
-        priceIncludesOrc: (j['price_includes_orc'] ?? true) as bool,
-        classification: (j['classification'] ?? 'confirmed') as String,
-        uncertainties: ((j['uncertainties'] ?? []) as List).cast<String>(),
-      );
+    id: j['id'] as int,
+    name: (j['name'] ?? '') as String,
+    year: j['year'] as int?,
+    odometerKm: j['odometer_km'] as int?,
+    fuel: j['fuel'] as String?,
+    priceNzd: j['price_nzd'] as int?,
+    url: j['url'] as String,
+    verifiedAt: j['verified_at'] as String?,
+    priceIncludesOrc: (j['price_includes_orc'] ?? true) as bool,
+    classification: (j['classification'] ?? 'confirmed') as String,
+    uncertainties: ((j['uncertainties'] ?? []) as List).cast<String>(),
+  );
 }
 
 class RefreshJob {
@@ -66,10 +66,20 @@ class RefreshJob {
 }
 
 class CarsResponse {
-  CarsResponse(this.cars, this.lastSuccessLocal, this.nextUpdateLocal, this.lastRunStatus, this.lastRunError,
-      this.refresh, this.autoEnabled, [this.potential = const []]);
+  CarsResponse(
+    this.cars,
+    this.lastSuccessLocal,
+    this.nextUpdateLocal,
+    this.lastRunStatus,
+    this.lastRunError,
+    this.refresh,
+    this.autoEnabled, [
+    this.potential = const [],
+    this.potentialTotal = 0,
+  ]);
   final List<Car> cars; // confirmed matches
-  final List<Car> potential; // potential matches (not fully verified)
+  final List<Car> potential; // the closest potential matches (not fully verified)
+  final int potentialTotal; // all potential matches on the server (only the closest are sent)
   final String? lastSuccessLocal;
   final String? nextUpdateLocal;
   final String? lastRunStatus;
@@ -88,6 +98,7 @@ class CarsResponse {
       j['refresh'] == null ? null : RefreshJob.fromJson(j['refresh'] as Map<String, dynamic>),
       (sched['enabled'] ?? false) as bool,
       ((j['potential'] ?? []) as List).map((e) => Car.fromJson(e as Map<String, dynamic>)).toList(),
+      (j['potential_total'] ?? (j['potential'] ?? []).length) as int,
     );
   }
 }
@@ -109,20 +120,71 @@ class AppSettings {
   bool emailSenderConfigured;
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
-        maxPriceNzd: j['max_price_nzd'] as int,
-        deliveryTime: j['delivery_time'] as String,
-        autoEnabled: j['auto_enabled'] as bool,
-        recipients: ((j['recipients'] ?? []) as List).cast<String>(),
-        nextUpdateLocal: ((j['schedule'] ?? {}) as Map)['next_delivery_local'] as String?,
-        emailSenderConfigured: (j['email_sender_configured'] ?? true) as bool,
-      );
+    maxPriceNzd: j['max_price_nzd'] as int,
+    deliveryTime: j['delivery_time'] as String,
+    autoEnabled: j['auto_enabled'] as bool,
+    recipients: ((j['recipients'] ?? []) as List).cast<String>(),
+    nextUpdateLocal: ((j['schedule'] ?? {}) as Map)['next_delivery_local'] as String?,
+    emailSenderConfigured: (j['email_sender_configured'] ?? true) as bool,
+  );
 
   Map<String, dynamic> toJson() => {
-        'max_price_nzd': maxPriceNzd,
-        'delivery_time': deliveryTime,
-        'auto_enabled': autoEnabled,
-        'recipients': recipients,
-      };
+    'max_price_nzd': maxPriceNzd,
+    'delivery_time': deliveryTime,
+    'auto_enabled': autoEnabled,
+    'recipients': recipients,
+  };
+}
+
+/// Facts for the About tab (/about): current criteria and data sources with live status.
+class AboutSource {
+  AboutSource(this.id, this.name, this.baseUrl, this.availability, this.lastSuccessAt, this.lastListingCount);
+  final String id;
+  final String name;
+  final String baseUrl;
+  final String availability; // working | unavailable | requires_authorization | requires_payment
+  final String? lastSuccessAt;
+  final int? lastListingCount;
+  bool get working => availability == 'working';
+  factory AboutSource.fromJson(Map<String, dynamic> j) => AboutSource(
+    (j['id'] ?? '') as String,
+    (j['name'] ?? '') as String,
+    (j['base_url'] ?? '') as String,
+    (j['availability'] ?? '') as String,
+    j['last_success_at'] as String?,
+    j['last_listing_count'] as int?,
+  );
+}
+
+class AboutInfo {
+  AboutInfo(
+    this.minYear,
+    this.maxPriceNzd,
+    this.verifiedWithinHours,
+    this.potentialShown,
+    this.emailOnlyWhenConfirmed,
+    this.deliveryTime,
+    this.sources,
+  );
+  final int minYear;
+  final int? maxPriceNzd;
+  final double verifiedWithinHours;
+  final int potentialShown;
+  final bool emailOnlyWhenConfirmed;
+  final String? deliveryTime;
+  final List<AboutSource> sources;
+  factory AboutInfo.fromJson(Map<String, dynamic> j) {
+    final c = (j['criteria'] ?? {}) as Map<String, dynamic>;
+    return AboutInfo(
+      (c['min_year'] ?? 2016) as int,
+      c['max_drive_away_price_nzd'] as int?,
+      ((c['verified_within_hours'] ?? 26) as num).toDouble(),
+      (c['potential_shown'] ?? 2) as int,
+      (c['email_only_when_confirmed'] ?? true) as bool,
+      c['delivery_time_local'] as String?,
+      ((j['sources'] ?? []) as List).map((e) => AboutSource.fromJson(e as Map<String, dynamic>)).toList(),
+    );
+  }
 }
 
 class HistoryRun {
@@ -142,8 +204,8 @@ class HistoryRun {
 /// Thin REST client for the backend's /api/v1. HTTPS only.
 class ApiClient {
   ApiClient(String baseUrl, {this.token, http.Client? client, this.timeout = const Duration(seconds: 20)})
-      : baseUrl = normaliseBaseUrl(baseUrl),
-        _http = client ?? http.Client();
+    : baseUrl = normaliseBaseUrl(baseUrl),
+      _http = client ?? http.Client();
 
   final String baseUrl;
   String? token;
@@ -163,10 +225,10 @@ class ApiClient {
   }
 
   Map<String, String> get _headers => {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      };
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+    if (token != null) 'Authorization': 'Bearer $token',
+  };
 
   Future<dynamic> _send(String method, String path, [Object? body]) async {
     final uri = Uri.parse('$baseUrl/api/v1$path');
@@ -216,6 +278,7 @@ class ApiClient {
   Future<RefreshJob> refresh() async => RefreshJob.fromJson((await _send('POST', '/refresh')) as Map<String, dynamic>);
   Future<RefreshJob> refreshStatus(String id) async =>
       RefreshJob.fromJson((await _send('GET', '/refresh/$id')) as Map<String, dynamic>);
+  Future<AboutInfo> about() async => AboutInfo.fromJson((await _send('GET', '/about')) as Map<String, dynamic>);
   Future<List<HistoryRun>> history() async {
     final d = (await _send('GET', '/history?limit=30')) as Map<String, dynamic>;
     return ((d['runs'] ?? []) as List).map((e) => HistoryRun(e as Map<String, dynamic>)).toList();
@@ -223,7 +286,9 @@ class ApiClient {
 }
 
 // ---- validation & formatting shared by UI and tests ------------------------------------------
-final _emailRx = RegExp(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$");
+final _emailRx = RegExp(
+  r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$",
+);
 
 String? validateEmail(String v) {
   final s = v.trim();
@@ -263,8 +328,9 @@ String formatThousands(int v) {
 }
 
 String formatNzd(int? v) => v == null ? 'Price unknown' : 'NZD \$${formatThousands(v)}';
-String formatCarPrice(Car c) =>
-    c.priceIncludesOrc ? '${formatNzd(c.priceNzd)} (incl. on-road costs)' : '${formatNzd(c.priceNzd)} + on-road costs (unknown)';
+String formatCarPrice(Car c) => c.priceIncludesOrc
+    ? '${formatNzd(c.priceNzd)} (incl. on-road costs)'
+    : '${formatNzd(c.priceNzd)} + on-road costs (unknown)';
 
 String formatKm(int? v) => v == null ? 'Odometer unknown' : '${formatThousands(v)} km';
 

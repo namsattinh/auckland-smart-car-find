@@ -1,6 +1,7 @@
 """Scheduler / daily report state machine with a simulated clock (Auckland = UTC+13 in December)."""
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from acf import db, worker
@@ -117,11 +118,23 @@ def test_no_recipients_still_updates_list(conn, settings, provider, clock):
     assert conn.execute("SELECT COUNT(*) FROM collection_runs WHERE status='succeeded'").fetchone()[0] == 1
 
 
-def test_collection_failure_sends_failure_notice_not_zero_results(conn, settings, site, provider, clock):
+def test_collection_failure_sends_no_email_by_default(conn, settings, site, provider, clock):
     site.sitemap_ok = False
     rcpt(conn, "a@example.com")
     s = FakeSender()
     w = mk(conn, settings, provider, clock, s)
+    clock.t = datetime(2026, 12, 1, 19, 0, tzinfo=UTC)
+    w.tick()
+    assert s.sent == []
+    r = report(conn)
+    assert r["status"] == "skipped" and "collection failed; no email sent" in r["note"]
+
+
+def test_collection_failure_notice_when_owner_rule_disabled(conn, settings, site, provider, clock):
+    site.sitemap_ok = False
+    rcpt(conn, "a@example.com")
+    s = FakeSender()
+    w = mk(conn, replace(settings, email_only_when_confirmed=False), provider, clock, s)
     clock.t = datetime(2026, 12, 1, 19, 0, tzinfo=UTC)
     w.tick()
     body = s.sent[0].get_body(("plain",)).get_content()
@@ -129,11 +142,22 @@ def test_collection_failure_sends_failure_notice_not_zero_results(conn, settings
     assert json.loads(report(conn)["email_summary"])["kind"] == "failure"
 
 
-def test_no_matches_message(conn, settings, site, provider, clock):
+def test_no_matches_sends_no_email(conn, settings, site, provider, clock):
     site.cars["20001"].place = "Riccarton, Christchurch"  # outside Auckland -> rejected
     rcpt(conn, "a@example.com")
     s = FakeSender()
     w = mk(conn, settings, provider, clock, s)
+    clock.t = datetime(2026, 12, 1, 19, 0, tzinfo=UTC)
+    w.tick()
+    assert s.sent == []
+    assert report(conn)["status"] == "skipped" and "no confirmed matches" in report(conn)["note"]
+
+
+def test_no_matches_message_when_owner_rule_disabled(conn, settings, site, provider, clock):
+    site.cars["20001"].place = "Riccarton, Christchurch"
+    rcpt(conn, "a@example.com")
+    s = FakeSender()
+    w = mk(conn, replace(settings, email_only_when_confirmed=False), provider, clock, s)
     clock.t = datetime(2026, 12, 1, 19, 0, tzinfo=UTC)
     w.tick()
     assert s.sent[0].get_body(("plain",)).get_content().strip() == "No matching vehicles found today."
@@ -148,7 +172,8 @@ def test_listing_sold_between_collection_and_send_is_excluded(conn, settings, si
     site.cars["20001"].state = "sold"
     clock.t = datetime(2026, 12, 1, 19, 0, tzinfo=UTC)
     w.tick()
-    assert "No matching vehicles" in s.sent[0].get_body(("plain",)).get_content()
+    assert s.sent == []  # the only confirmed car sold before sending -> nothing confirmed -> no email
+    assert report(conn)["status"] == "skipped"
 
 
 def test_downtime_catch_up_and_missed(conn, settings, provider, clock):
@@ -216,12 +241,24 @@ def test_dst_start_day_schedule(conn, settings, provider):
     assert len(s.sent) == 1 and report(conn, "2026-09-27")["delivery_at_utc"] == "2026-09-26T14:30:00Z"
 
 
-def test_potential_only_email_has_sections(conn, settings, site, provider, clock):
+def test_potential_only_sends_no_email_by_default(conn, settings, site, provider, clock):
     site.cars["20001"].features = ["Cruise Control"]  # equipment not evidenced -> potential
     site.cars["20001"].description = ""
     rcpt(conn, "a@example.com")
     s = FakeSender()
     w = mk(conn, settings, provider, clock, s)
+    clock.t = datetime(2026, 12, 1, 19, 0, tzinfo=UTC)
+    w.tick()
+    assert s.sent == []
+    assert json.loads(report(conn)["email_summary"])["potential"] == 1
+
+
+def test_potential_only_email_has_sections_when_owner_rule_disabled(conn, settings, site, provider, clock):
+    site.cars["20001"].features = ["Cruise Control"]
+    site.cars["20001"].description = ""
+    rcpt(conn, "a@example.com")
+    s = FakeSender()
+    w = mk(conn, replace(settings, email_only_when_confirmed=False), provider, clock, s)
     clock.t = datetime(2026, 12, 1, 19, 0, tzinfo=UTC)
     w.tick()
     body = s.sent[0].get_body(("plain",)).get_content()

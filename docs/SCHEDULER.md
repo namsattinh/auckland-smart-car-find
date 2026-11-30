@@ -23,6 +23,9 @@ The worker (`acf-worker`, systemd `Restart=always`) wakes every 15 s and runs `W
 | Worker restart mid-send | Delivery rows still `sending` → `unknown`, **not re-sent** (avoids duplicates) |
 | Automatic switch OFF | No report created; pending/ready reports → skipped; manual refresh still works |
 | No recipients | List still updated; report `skipped` ("no email recipients configured") |
+| No confirmed match (owner rule 2026-12-01, `ACF_EMAIL_ONLY_CONFIRMED=1`) | No email; report `skipped` ("no confirmed matches; no email sent"). The app still shows the 2 closest potential matches |
+| Collection failed (same owner rule) | No email; report `skipped` ("collection failed; no email sent"); visible in the app's History tab |
+| Email content | Confirmed matches + the `ACF_POTENTIAL_SHOWN` (2) closest potential matches |
 | Collection failed (all sources) | Short failure notice, never "No matching vehicles found today" |
 | Partial source failure | List sent with a one-line partial-coverage note |
 | Manual refresh running at collection time | Scheduled collection waits (DB unique index on running jobs) |

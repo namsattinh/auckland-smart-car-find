@@ -32,11 +32,15 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
 - Email: sections CONFIRMED MATCHES / POTENTIAL MATCHES - NOT FULLY VERIFIED; exactly six fields per vehicle (name,
   odometer, fuel, year, price — "+ on-road costs (unknown)" when ORC unknown — link); no photos/ads/scores; one message
   per recipient; at most one daily email per Auckland date; "accepted" ≠ delivered.
+- **Owner rules (2026-12-01):** send **no email** unless at least one confirmed match exists (also none on collection
+  failure; `ACF_EMAIL_ONLY_CONFIRMED`); app and email show only the **2 closest potential matches** (fewest open items;
+  `ACF_POTENTIAL_SHOWN`). The app has an About tab ("Giới thiệu") written in **Vietnamese** by owner request
+  (sources, criteria, result levels, email rule) — keep it in sync with providers and matching rules.
 - Security: no secrets in git; `.env.example` only; device tokens stored hashed; HTTPS only; synthetic test data only.
 - **NASDAQ Scanner protection:** never modify its repo, files (`/opt|/var/lib|/etc/nasdaq-scanner-v2`, `nsv2*` units,
   `/etc/nsv2-caddy`), DB, ports (8731) or credentials — except the single owner-approved, auto-rolled-back Caddy route
   (`deployment/vm/acf_caddy_route.sh`). Verify NASDAQ health before/after any VM change. $0 cost; no new VM.
-- Communicate with the owner in Vietnamese; code/docs/UI/email in English. Owner times Pacific/Auckland.
+- Communicate with the owner in Vietnamese; code/docs/UI/email in English (except the Vietnamese About tab). Owner times Pacific/Auckland.
 
 ## Autonomous operation and environment management (owner directive, 2026-12-01)
 The owner is the product owner, not the technical operator. Claude is developer, sysadmin, DevOps, QA and release engineer.

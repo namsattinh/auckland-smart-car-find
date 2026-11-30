@@ -212,8 +212,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "count": len(rows),
             "cars": [pipeline.car_public(r) for r in rows],  # confirmed matches (kept as 'cars' for compatibility)
-            "potential_count": len(lists["potential"]),
-            "potential": [pipeline.car_public(r) for r in lists["potential"]],
+            "potential_count": min(len(lists["potential"]), s.potential_shown),
+            "potential_total": len(lists["potential"]),  # all potential matches; only the closest are shown
+            "potential": [pipeline.car_public(r) for r in lists["potential"][: s.potential_shown]],
             "last_successful_update_utc": last_ok[0] if last_ok else None,
             "last_successful_update_local": timeutil.fmt_local(db.parse_iso(last_ok[0])) if last_ok else None,
             "last_run_status": last[0] if last else None,
@@ -366,6 +367,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "complete_market_coverage": False,
             "note": "Coverage is limited to the working sources listed; it is not the complete Auckland market.",
             "unavailable_count": len(UNAVAILABLE),
+        }
+
+    @app.get("/api/v1/about")
+    def about(dev: Device, conn: Conn):
+        """Facts for the app's About tab: current selection criteria and data sources (live status)."""
+        row = conn.execute("SELECT max_price_nzd, delivery_time, auto_enabled FROM user_settings WHERE id=1").fetchone()
+        rows = [dict(r) for r in conn.execute("SELECT * FROM listing_sources ORDER BY availability DESC, id")]
+        if not include_syn:
+            rows = [r for r in rows if r["id"] != "fixture"]
+        keep = ("id", "name", "base_url", "availability", "coverage_note", "last_success_at", "last_listing_count")
+        return {
+            "criteria": {
+                "region": "Auckland",
+                "body": "SUV / crossover",
+                "min_year": s.min_year,
+                "max_drive_away_price_nzd": row["max_price_nzd"] if row else None,
+                "mandatory_features": ["touchscreen", "adaptive_cruise", "blind_spot", "aeb"],
+                "preferred_max_km": s.preferred_max_km,
+                "verified_within_hours": s.verify_max_age_hours,
+                "potential_shown": s.potential_shown,
+                "email_only_when_confirmed": s.email_only_when_confirmed,
+                "delivery_time_local": row["delivery_time"] if row else None,
+                "auto_enabled": bool(row["auto_enabled"]) if row else None,
+            },
+            "sources": [{k: r.get(k) for k in keep} for r in rows],
+            "complete_market_coverage": False,
         }
 
     @app.get("/api/v1/research/backlog")

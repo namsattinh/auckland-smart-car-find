@@ -1,5 +1,12 @@
 # Test report
 
+## V2.3.0 (2026-12-01, development sandbox) — EXECUTED
+| Suite | Tests | Result |
+|---|---|---|
+| backend (synthetic) | **193** | **193 passed**; ruff clean. New: no email without a confirmed match or after a failed collection (and the old behaviour when the rule is switched off), only the 2 closest potential matches in `/cars`, `/about` criteria and sources, `/about` requires auth |
+| Flutter | **14** | **14 passed**; `flutter analyze` clean. New: About tab in Vietnamese (sources, unavailable Trade Me, price, email rule), "The 2 closest of N" subtitle |
+
+
 ## V2.2.0 (2026-11-30, development sandbox) — EXECUTED
 | Suite | Tests | Result |
 |---|---|---|

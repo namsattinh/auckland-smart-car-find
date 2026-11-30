@@ -268,7 +268,16 @@ class Worker:
             max_age_minutes=self.s.pre_send_verify_max_age_minutes,
         )
         cars = [pipeline.car_public(c) for c in lists["confirmed"]]
-        potential = [pipeline.car_public(c) for c in lists["potential"]]
+        potential = [pipeline.car_public(c) for c in lists["potential"][: self.s.potential_shown]]
+        if self.s.email_only_when_confirmed and (run["status"] == "failed" or not cars):
+            why = "collection failed" if run["status"] == "failed" else "no confirmed matches"
+            self._set(
+                ds,
+                "skipped",
+                note=f"{why}; no email sent (email only when a confirmed match exists)",
+                summary=json.dumps({"vehicles": len(cars), "potential": len(potential)}),
+            )
+            return "skipped"
         if run["status"] == "failed":
             report = emailer.Report("failure", [], failure_note=run["error"])
         elif cars or potential:

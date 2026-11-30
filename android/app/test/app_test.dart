@@ -35,6 +35,7 @@ class FakeServer {
   int refreshCalls = 0;
   bool offline = false;
   List<Map<String, dynamic>> potential = [];
+  int? potentialTotal;
   List<Map<String, dynamic>> cars = [
     {
       'id': 1,
@@ -69,6 +70,7 @@ class FakeServer {
                   'count': cars.length,
                   'cars': cars,
                   'potential': potential,
+                  'potential_total': potentialTotal ?? potential.length,
                   'last_successful_update_local': '2026-12-02 07:40 NZDT',
                   'last_run_status': 'succeeded',
                   'schedule': settings['schedule'],
@@ -87,6 +89,27 @@ class FakeServer {
             return http.Response(jsonEncode({'job_id': 'j1', 'status': 'queued', 'progress': 'Queued'}), 202);
           case 'GET /refresh/j1':
             return http.Response(jsonEncode({'job_id': 'j1', 'status': jobStatus, 'progress': 'Checking listing 3/9'}), 200);
+          case 'GET /about':
+            return http.Response(
+                jsonEncode({
+                  'criteria': {
+                    'region': 'Auckland',
+                    'min_year': 2016,
+                    'max_drive_away_price_nzd': settings['max_price_nzd'],
+                    'verified_within_hours': 26.0,
+                    'potential_shown': 2,
+                    'email_only_when_confirmed': true,
+                    'delivery_time_local': settings['delivery_time'],
+                  },
+                  'sources': [
+                    {'id': 'andrewsimms', 'name': 'Andrew Simms', 'base_url': 'https://www.andrewsimms.co.nz',
+                      'availability': 'working', 'last_success_at': '2026-11-30T22:45:00Z', 'last_listing_count': 320},
+                    {'id': 'trademe', 'name': 'Trade Me Motors', 'base_url': 'https://www.trademe.co.nz',
+                      'availability': 'requires_authorization', 'last_success_at': null, 'last_listing_count': null},
+                  ],
+                  'complete_market_coverage': false,
+                }),
+                200);
           case 'GET /history':
             return http.Response(
                 jsonEncode({
@@ -209,7 +232,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('0 confirmed · 1 potential'), findsOneWidget);
     expect(find.text('No confirmed matches right now.'), findsOneWidget);
-    expect(find.text('Potential Matches'), findsOneWidget);
+    expect(find.text('Closest Potential Matches'), findsOneWidget);
     expect(find.text('Price: NZD \$21,989 + on-road costs (unknown)'), findsOneWidget);
     expect(find.textContaining('Not yet verified: Touchscreen infotainment not verified'), findsOneWidget);
     await t.ensureVisible(find.byKey(const Key('view-7')));
@@ -311,6 +334,48 @@ void main() {
     expect(body['auto_enabled'], false);
     expect(body['recipients'], ['two@example.com', 'three@example.com']);
     expect(find.textContaining('automatic updates off'), findsOneWidget);
+  });
+
+  testWidgets('potential list says it shows only the closest matches', (t) async {
+    final s = FakeServer()
+      ..cars = []
+      ..potentialTotal = 37
+      ..potential = [
+        for (final i in [7, 8])
+          {
+            'id': i,
+            'name': 'Kia Seltos LX $i',
+            'year': 2022,
+            'odometer_km': 40000,
+            'fuel': 'Petrol',
+            'price_nzd': 25000,
+            'price_includes_orc': true,
+            'url': 'https://synthetic.acf.test/car/$i/x',
+            'classification': 'potential',
+            'uncertainties': ['Blind Spot Monitoring not verified'],
+          }
+      ];
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    expect(find.textContaining('The 2 closest of 37'), findsOneWidget);
+  });
+
+  testWidgets('about tab explains sources and criteria in Vietnamese', (t) async {
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('tab-about')));
+    await t.pumpAndSettle();
+    expect(find.text('Ứng dụng này làm gì?'), findsOneWidget);
+    expect(find.text('Andrew Simms — www.andrewsimms.co.nz'), findsOneWidget);
+    expect(find.textContaining('320 xe được kiểm tra'), findsOneWidget);
+    await t.scrollUntilVisible(find.textContaining('Trade Me Motors: không có cách lấy dữ liệu hợp lệ'), 300,
+        scrollable: find.byType(Scrollable).last);
+    expect(find.textContaining('Trade Me Motors: không có cách lấy dữ liệu hợp lệ'), findsOneWidget);
+    await t.scrollUntilVisible(find.textContaining('Giá lăn bánh'), 300, scrollable: find.byType(Scrollable).last);
+    expect(find.textContaining('không quá NZD \$30,000'), findsOneWidget);
+    await t.scrollUntilVisible(find.textContaining('CHỈ KHI có ít nhất một xe'), 300, scrollable: find.byType(Scrollable).last);
+    expect(find.textContaining('lúc 08:00 (giờ Auckland)'), findsOneWidget);
   });
 
   testWidgets('history tab shows daily operation', (t) async {

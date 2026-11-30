@@ -1,8 +1,8 @@
 # Project handover — Auckland Smart Car Finder
 
-_Last updated: 2026-12-01 05:30 NZDT (v2.2.0). Owner times Pacific/Auckland; technical times UTC._
+_Last updated: 2026-12-01 05:30 NZDT (v2.3.0). Owner times Pacific/Auckland; technical times UTC._
 
-## Status (v2.2.0, Master Prompt Update V2.0 + Korean coverage)
+## Status (v2.3.0, Master Prompt Update V2.0 + Korean coverage)
 | Area | State |
 |---|---|
 | Repository | github.com/namsattinh/auckland-smart-car-find (`main`) |
@@ -12,8 +12,12 @@ _Last updated: 2026-12-01 05:30 NZDT (v2.2.0). Owner times Pacific/Auckland; tec
 | Knowledge | 40 variants, 25 sources (Kia NZ / Hyundai NZ brochures, ANCAP, Japanese manufacturers); no brand/origin bias; touchscreen still the main gap (VEHICLE_KNOWLEDGE_REPORT.md) |
 | Trade Me | No authorised integration (API approval required and normally refused for personal use; scraping prohibited). Request drafted, not sent. Manual import works. TRADEME_INTEGRATION_REPORT.md |
 | CI | **v2.0.0 all green** (run 46436285793): backend, flutter, gitleaks, shell, vm-e2e |
-| Production | **Not deployed**; needs the owner's Cloud Shell run |
+| Production | **v2.2.0 installed on the VM 2026-11-30 22:13 UTC** (owner ran the Cloud Shell setup; HTTPS route `/acf/` live; NASDAQ healthy before/after; MemAvailable 546 → 461 MB). v2.3.0 deploy needs the owner's Deploy run |
 | NASDAQ Scanner | Not touched |
+
+## Owner rules added 2026-12-01
+- No email unless ≥ 1 confirmed match; app/email show only the 2 closest potential matches.
+- About tab "Giới thiệu" in Vietnamese (sources, criteria, rules) — keep in sync when providers or rules change.
 
 ## Progress checklist (V2 phases)
 - [x] Phase 0 audit and baseline (V1 preserved; additive migration)

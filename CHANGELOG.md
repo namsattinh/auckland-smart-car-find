@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.3.0 — 2026-12-01 (owner change requests; tested in development; deploy pending owner approval)
+- No email unless at least one confirmed match exists (none on collection failure either); `ACF_EMAIL_ONLY_CONFIRMED`.
+- App and email show only the 2 closest potential matches (fewest open items); `ACF_POTENTIAL_SHOWN`; `/cars` adds `potential_total`.
+- New app tab "Giới thiệu" (About, Vietnamese): what the app does, live data sources, unavailable sources, selection criteria, result levels, email rule. New endpoint `GET /api/v1/about`.
+- Cloud Shell setup: FIPS-compatible deploy key (ECDSA P-256); Release workflow re-registered.
+
 ## v2.2.0 — 2026-11-30 (Korean trim knowledge; built and tested in development; not yet deployed)
 - Vehicle Knowledge Database: 16 official sources (Kia NZ brochures and releases, Hyundai NZ brochures, ANCAP) and 30 NZ-new variant entries for Seltos, Sportage, Niro, Niro Plus, Stonic, Tucson Series II and Kona, by trim and model year.
 - Live re-evaluation: confirmed 1 → 2 (new: 2020 Kia Seltos LTD, NZD 23,880 drive-away); 2017 Sportage Urban LX correctly rejected (no ACC/AEB).

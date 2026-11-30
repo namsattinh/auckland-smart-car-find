@@ -115,3 +115,11 @@ Legend: ✅ implemented and tested · 🟡 implemented, verification pending (de
 | 62 | Another agent can continue | ✅ | CLAUDE.md, handover, reports |
 | 63 | Acceptable Oracle resources | 🟡 | Measured 42/59 MB; VM check at deploy |
 | 64 | Actual costs reported | ✅ | NZD 0/month |
+
+
+## Owner change requests after V2.0
+
+| Date | Request (owner, Vietnamese, paraphrased) | Implementation |
+|---|---|---|
+| 2026-12-01 | "If no car is found, no email is needed; the app shows only about 2 cars closest to the criteria." | `ACF_EMAIL_ONLY_CONFIRMED=1`: no email unless ≥ 1 confirmed match (also none on collection failure). `ACF_POTENTIAL_SHOWN=2`: app and email list the 2 potential matches with the fewest open items. Tests: test_worker, test_api, Flutter |
+| 2026-12-01 | "Add a Help/About tab describing in Vietnamese what the app does, where the data comes from (which websites) and the selection criteria." | 4th tab "Giới thiệu", built from `GET /api/v1/about` (live criteria and sources with last successful read). Flutter test |
