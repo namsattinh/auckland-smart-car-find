@@ -33,6 +33,17 @@ Evidence sources, in order:
   - touchscreen: "touch screen", "touch panel".
 - **Knowledge base** (`backend/acf/data/equipment_kb.json`): standard equipment for an exact make/model/year range/grade/market (JDM vs NZ-new). Every entry must cite a source that was actually read.
 
+Current KB entries (all `market: JDM`, confidence high):
+- **Toyota C-HR 2016–2019:**
+  - Toyota Safety Sense P on all grades, which gives ACC and AEB (Toyota releases of 14 Dec 2016 and 26 Nov 2014);
+  - Blind Spot Monitor on G and G-T.
+- **Mazda CX-5 KF:** from the Mazda release of 15 Dec 2016 (equipment table):
+  - 2017 listings need "New Shape" in the title, to exclude the previous KE model;
+  - Advanced SCBS (AEB) on all grades;
+  - MRCC (ACC) and BSM on PROACTIVE and L Package.
+
+Touchscreen is deliberately not recorded for either model, because the sources do not state touch operation.
+
 Deliberate non-equivalences:
 - "Cruise Control" ≠ ACC.
 - "Parking sensors" and "reversing camera" ≠ BSM.

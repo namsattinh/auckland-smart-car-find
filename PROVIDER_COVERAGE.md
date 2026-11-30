@@ -35,6 +35,9 @@ Machine-readable copy: `GET /api/v1/providers` (from `backend/acf/providers/regi
   - invalid ID → HTTP 200 soft-404 titled "Sorry - Not Found";
   - live listing → canonical URL + matching "Stock Code".
 
+## Re-evaluation with the sourced equipment KB (same live data)
+With the official Toyota and Mazda entries, the Auckland Toyota C-HR **G** (4 listings) and Mazda CX-5 **PROACTIVE** (2 listings) now have ACC, BSM and AEB confirmed by manufacturer documents. They are still "unverified" for one reason only: **touchscreen** is not evidenced (JDM head units are usually dealer- or aftermarket-fitted). C-HR **S** grades also lack BSM, as the source says.
+
 ## Known coverage limitations
 - The only working source is one Japanese-import dealer chain, so this is not the whole Auckland market. Marketplaces (Trade Me, AutoTrader) and franchise dealers (Toyota/Lexus NZ) cannot be used legitimately without written permission.
 - Japanese-import (JDM) equipment is grade-specific and dealer lists are sparse. Confirmed matches will be rare until:
