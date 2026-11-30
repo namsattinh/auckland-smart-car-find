@@ -28,6 +28,20 @@ _Last updated: 2026-12-01 03:30 NZDT (v2.0.0). Owner times Pacific/Auckland; tec
 - [ ] Phase 9 signed APK, deployment, NASDAQ before/after (owner actions)
 - [x] Phase 10 docs, reports, ZIP v2.0.0
 
+## Environment (fully automated, owner directive 2026-12-01)
+- `bash scripts/setup_dev_env.sh` installs and repairs the whole project toolchain idempotently:
+  - Python 3.12 venv with hash-pinned deps;
+  - Flutter 3.47.9;
+  - Android SDK;
+  - a Gradle mirror, only when Maven Central is blocked.
+
+  It was verified on a fresh clone (backend and Flutter tests pass).
+- The cloud environment `auckland-smart-car-finder` (personal) has:
+  - this script as its setup script, run on fresh containers (first real run pending a new session);
+  - unrestricted network, so there are no per-domain approvals.
+- `.claude/settings.json`: allow rules for routine commands (read in single-repo sessions). The owner can also pick **Auto** mode in the app.
+- The owner is only asked for logins, secrets, payments, the phone, written third-party permission, or risky production steps.
+
 ## Layout
 ```
 backend/acf/            application package (see ARCHITECTURE.md table)

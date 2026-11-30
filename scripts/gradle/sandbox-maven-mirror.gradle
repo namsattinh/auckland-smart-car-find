@@ -1,0 +1,16 @@
+// Sandbox-only: Maven Central blocks this egress IP; rewrite every Maven Central repo to Google's official mirror.
+def mirror = "https://storage.googleapis.com/maven-central/maven2/"
+def rewrite = { RepositoryHandler rh ->
+    rh.withType(MavenArtifactRepository).configureEach { r ->
+        if (r.url.toString().contains("repo.maven.apache.org") || r.url.toString().contains("repo1.maven.org")) r.url = mirror
+    }
+}
+beforeSettings { s ->
+    rewrite(s.pluginManagement.repositories)
+    rewrite(s.dependencyResolutionManagement.repositories)
+    s.pluginManagement.repositories { maven { url mirror }; gradlePluginPortal(); google() }
+}
+allprojects { p ->
+    rewrite(p.repositories)
+    rewrite(p.buildscript.repositories)
+}

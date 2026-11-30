@@ -38,6 +38,29 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   (`deployment/vm/acf_caddy_route.sh`). Verify NASDAQ health before/after any VM change. $0 cost; no new VM.
 - Communicate with the owner in Vietnamese; code/docs/UI/email in English. Owner times Pacific/Auckland.
 
+## Autonomous operation and environment management (owner directive, 2026-12-01)
+The owner is the product owner, not the technical operator. Claude is developer, sysadmin, DevOps, QA and release engineer.
+- Inspect, install, update, repair and maintain every **project-specific** environment yourself:
+  - Python venv and dependencies, Flutter/Dart, Android SDK, Gradle/Java, git, GitHub Actions;
+  - DB migrations, build and test environments, Oracle application environment;
+  - non-secret env vars and config.
+- Never hand the owner commands you can run yourself.
+- On any environment error: find the root cause, fix it (try alternatives if the first fails), verify with tests, continue.
+- **Bootstrap:** `bash scripts/setup_dev_env.sh`. It is idempotent: ~1.5 s when ready, a few minutes on a fresh machine, and installs:
+  - uv + Python 3.12 `.venv` (hash-pinned deps);
+  - Flutter 3.47.9 (SHA-256 verified) in `/opt/flutter`;
+  - Android SDK in `/opt/android-sdk`;
+  - a Gradle Maven-Central mirror, only when Maven Central is blocked.
+- The cloud environment "auckland-smart-car-finder" runs this script at container build; its network is unrestricted (set 2026-12-01), so don't ask for per-domain approvals. Data-access legality is enforced in code: robots.txt, terms review, rate limits.
+- Persistent permissions for routine work: `.claude/settings.json` (read only when this is the only repo in a session). In the Claude app the owner can pick **Auto** mode in the mode dropdown. Never bypass platform controls.
+- Interrupt the owner only for:
+  - account login or authorisation, secret entry, payments;
+  - physical device access, third-party written permission;
+  - destructive or risky production operations, including a first production deploy and shared-infrastructure changes.
+
+  Batch such requests: say why, what was tried, and the single minimal action.
+- Everything here applies only to Auckland Smart Car Finder. Never modify, restart or disrupt NASDAQ Scanner. Check impact before touching shared system dependencies; prefer isolated environments.
+
 ## Conventions
 - Python 3.12, FastAPI, SQLite (WAL). Schema change = new `backend/acf/migrations/NNNN_*.sql` (first line
   `-- additive: true|false`). Dependencies: edit `requirements*.in`, then
@@ -45,12 +68,13 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
 - Matching thresholds are env-configurable (`ACF_*`, `backend/acf/config.py`); document every rule in docs/MATCHING.md.
 - New provider = new module in `backend/acf/providers/` implementing `Provider` (discover + fetch/classify) + tests
   with synthetic HTML in the same shape + registry entry + PROVIDER_COVERAGE.md row with the permission basis.
-- Equipment knowledge base (`backend/acf/data/equipment_kb.json`): only entries citing a source actually read.
+- Vehicle Knowledge Database (`backend/acf/data/vehicle_knowledge.json`): only entries citing a source actually read.
 - Keep `PROJECT_HANDOVER.md`, `TEST_REPORT.md`, `CHANGELOG.md` in sync with reality at the end of each session.
 
 ## Commands
 ```bash
-uv venv -p 3.12 .venv && . .venv/bin/activate && uv pip sync backend/requirements.txt backend/requirements-dev.txt
+bash scripts/setup_dev_env.sh                      # everything below assumes this has run (idempotent)
+. .venv/bin/activate
 (cd backend && python -m pytest -q && ruff check acf tests && ruff format --check acf tests)
 python scripts/membench.py --listings 400        # memory budget for the 1 GB VM
 (cd android/app && flutter analyze && flutter test)
