@@ -23,6 +23,9 @@ class Car {
     required this.priceNzd,
     required this.url,
     required this.verifiedAt,
+    this.priceIncludesOrc = true,
+    this.classification = 'confirmed',
+    this.uncertainties = const [],
   });
   final int id;
   final String name;
@@ -32,6 +35,9 @@ class Car {
   final int? priceNzd;
   final String url;
   final String? verifiedAt;
+  final bool priceIncludesOrc;
+  final String classification;
+  final List<String> uncertainties;
 
   factory Car.fromJson(Map<String, dynamic> j) => Car(
         id: j['id'] as int,
@@ -42,6 +48,9 @@ class Car {
         priceNzd: j['price_nzd'] as int?,
         url: j['url'] as String,
         verifiedAt: j['verified_at'] as String?,
+        priceIncludesOrc: (j['price_includes_orc'] ?? true) as bool,
+        classification: (j['classification'] ?? 'confirmed') as String,
+        uncertainties: ((j['uncertainties'] ?? []) as List).cast<String>(),
       );
 }
 
@@ -58,8 +67,9 @@ class RefreshJob {
 
 class CarsResponse {
   CarsResponse(this.cars, this.lastSuccessLocal, this.nextUpdateLocal, this.lastRunStatus, this.lastRunError,
-      this.refresh, this.autoEnabled);
-  final List<Car> cars;
+      this.refresh, this.autoEnabled, [this.potential = const []]);
+  final List<Car> cars; // confirmed matches
+  final List<Car> potential; // potential matches (not fully verified)
   final String? lastSuccessLocal;
   final String? nextUpdateLocal;
   final String? lastRunStatus;
@@ -77,6 +87,7 @@ class CarsResponse {
       j['last_run_error'] as String?,
       j['refresh'] == null ? null : RefreshJob.fromJson(j['refresh'] as Map<String, dynamic>),
       (sched['enabled'] ?? false) as bool,
+      ((j['potential'] ?? []) as List).map((e) => Car.fromJson(e as Map<String, dynamic>)).toList(),
     );
   }
 }
@@ -122,6 +133,7 @@ class HistoryRun {
   String get status => (json['status'] ?? '') as String;
   int get collected => (json['listings_collected'] ?? 0) as int;
   int get matches => (json['confirmed_matches'] ?? 0) as int;
+  int get potential => (json['potential_matches'] ?? 0) as int;
   int get removed => (json['removed_listings'] ?? 0) as int;
   String? get emailStatus => json['email_status'] as String?;
   String? get error => json['error'] as String?;
@@ -251,6 +263,9 @@ String formatThousands(int v) {
 }
 
 String formatNzd(int? v) => v == null ? 'Price unknown' : 'NZD \$${formatThousands(v)}';
+String formatCarPrice(Car c) =>
+    c.priceIncludesOrc ? '${formatNzd(c.priceNzd)} (incl. on-road costs)' : '${formatNzd(c.priceNzd)} + on-road costs (unknown)';
+
 String formatKm(int? v) => v == null ? 'Odometer unknown' : '${formatThousands(v)} km';
 
 bool isSafeListingUrl(String url) {

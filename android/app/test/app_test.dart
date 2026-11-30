@@ -34,6 +34,7 @@ class FakeServer {
   String jobStatus = 'queued';
   int refreshCalls = 0;
   bool offline = false;
+  List<Map<String, dynamic>> potential = [];
   List<Map<String, dynamic>> cars = [
     {
       'id': 1,
@@ -67,6 +68,7 @@ class FakeServer {
                 jsonEncode({
                   'count': cars.length,
                   'cars': cars,
+                  'potential': potential,
                   'last_successful_update_local': '2026-12-02 07:40 NZDT',
                   'last_run_status': 'succeeded',
                   'schedule': settings['schedule'],
@@ -95,6 +97,7 @@ class FakeServer {
                       'status': 'succeeded',
                       'listings_collected': 89,
                       'confirmed_matches': 1,
+                      'potential_matches': 3,
                       'removed_listings': 2,
                       'email_status': 'sent'
                     }
@@ -170,7 +173,8 @@ void main() {
     final l = FakeLauncher();
     await t.pumpWidget(appWith(s, await signedIn(), l));
     await t.pumpAndSettle();
-    expect(find.text('1 matching vehicles'), findsOneWidget);
+    expect(find.text('1 confirmed · 0 potential'), findsOneWidget);
+    expect(find.text('Confirmed Matches'), findsOneWidget);
     expect(find.text('Toyota RAV4 Hybrid X'), findsOneWidget);
     expect(find.text('Year: 2019'), findsOneWidget);
     expect(find.text('Odometer: 61,000 km'), findsOneWidget);
@@ -181,6 +185,38 @@ void main() {
     await t.tap(find.byKey(const Key('view-1')));
     await t.pumpAndSettle();
     expect(l.opened, ['https://synthetic.acf.test/car/1/x']);
+  });
+
+  testWidgets('potential matches shown separately with uncertainty and unknown on-road costs', (t) async {
+    final s = FakeServer()
+      ..cars = []
+      ..potential = [
+        {
+          'id': 7,
+          'name': 'Toyota C-HR Hybrid G',
+          'year': 2017,
+          'odometer_km': 84255,
+          'fuel': 'Hybrid',
+          'price_nzd': 21989,
+          'price_includes_orc': false,
+          'url': 'https://synthetic.acf.test/car/7/x',
+          'classification': 'potential',
+          'uncertainties': ['Touchscreen infotainment not verified'],
+        }
+      ];
+    final l = FakeLauncher();
+    await t.pumpWidget(appWith(s, await signedIn(), l));
+    await t.pumpAndSettle();
+    expect(find.text('0 confirmed · 1 potential'), findsOneWidget);
+    expect(find.text('No confirmed matches right now.'), findsOneWidget);
+    expect(find.text('Potential Matches'), findsOneWidget);
+    expect(find.text('Price: NZD \$21,989 + on-road costs (unknown)'), findsOneWidget);
+    expect(find.textContaining('Not yet verified: Touchscreen infotainment not verified'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('view-7')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('view-7')));
+    await t.pumpAndSettle();
+    expect(l.opened, ['https://synthetic.acf.test/car/7/x']);
   });
 
   testWidgets('Refresh Now polls job status and disables overlapping refresh', (t) async {
@@ -284,7 +320,7 @@ void main() {
     await t.tap(find.text('History'));
     await t.pumpAndSettle();
     expect(find.textContaining('2026-12-02 07:15 NZDT'), findsOneWidget);
-    expect(find.textContaining('Collected 89 · Matches 1 · Removed 2'), findsOneWidget);
+    expect(find.textContaining('Collected 89 · Confirmed 1 · Potential 3 · Removed 2'), findsOneWidget);
     expect(find.textContaining('Email: sent'), findsOneWidget);
   });
 

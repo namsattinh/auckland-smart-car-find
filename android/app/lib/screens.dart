@@ -241,7 +241,7 @@ class _CarsTabState extends State<CarsTab> {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${d?.cars.length ?? 0} matching vehicles',
+          Text('${d?.cars.length ?? 0} confirmed · ${d?.potential.length ?? 0} potential',
               key: const Key('count'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
           Text('Last successful update: ${d?.lastSuccessLocal ?? 'never'}'),
@@ -264,13 +264,23 @@ class _CarsTabState extends State<CarsTab> {
       body = const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()));
     } else if (d == null) {
       body = _errorBox(context, _error ?? 'Unable to load vehicles.', _load);
-    } else if (d.cars.isEmpty) {
+    } else if (d.cars.isEmpty && d.potential.isEmpty) {
       body = const Padding(
           padding: EdgeInsets.all(24),
-          child: Text('No confirmed matching vehicles right now. Only listings verified as active and meeting every '
-              'mandatory requirement are shown.', textAlign: TextAlign.center));
+          child: Text('No matching vehicles right now. Only listings verified as currently advertised are shown.',
+              textAlign: TextAlign.center));
     } else {
-      body = Column(children: [for (final c in d.cars) _carCard(c)]);
+      body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _sectionTitle('Confirmed Matches', 'All mandatory requirements verified', key: const Key('confirmed-title')),
+        if (d.cars.isEmpty)
+          const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text('No confirmed matches right now.')),
+        for (final c in d.cars) _carCard(c),
+        if (d.potential.isNotEmpty) ...[
+          _sectionTitle('Potential Matches', 'Not fully verified — check the items marked below with the seller',
+              key: const Key('potential-title')),
+          for (final c in d.potential) _carCard(c),
+        ],
+      ]);
     }
     return RefreshIndicator(
       onRefresh: _load,
@@ -286,6 +296,15 @@ class _CarsTabState extends State<CarsTab> {
     );
   }
 
+  Widget _sectionTitle(String title, String subtitle, {Key? key}) => Padding(
+        key: key,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+        ]),
+      );
+
   Widget _carCard(Car c) => Card(
         key: Key('car-${c.id}'),
         margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -297,7 +316,18 @@ class _CarsTabState extends State<CarsTab> {
             Text('Year: ${c.year ?? 'unknown'}'),
             Text('Odometer: ${formatKm(c.odometerKm)}'),
             Text('Fuel: ${c.fuel ?? 'unknown'}'),
-            Text('Price: ${formatNzd(c.priceNzd)} (incl. on-road costs)'),
+            Text('Price: ${formatCarPrice(c)}'),
+            if (c.uncertainties.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(key: Key('uncertain-${c.id}'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.help_outline, size: 16, color: Theme.of(context).colorScheme.tertiary),
+                  const SizedBox(width: 4),
+                  Expanded(
+                      child: Text('Not yet verified: ${c.uncertainties.join(', ')}',
+                          style: Theme.of(context).textTheme.bodySmall)),
+                ]),
+              ),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
@@ -542,7 +572,7 @@ class _HistoryTabState extends State<HistoryTab> {
                 return ListTile(
                   title: Text('${r.startedLocal}  ·  ${r.kind == 'manual' ? 'Manual' : 'Daily'}  ·  ${r.status}'),
                   subtitle: Text([
-                    'Collected ${r.collected} · Matches ${r.matches} · Removed ${r.removed}',
+                    'Collected ${r.collected} · Confirmed ${r.matches} · Potential ${r.potential} · Removed ${r.removed}',
                     'Email: ${r.emailStatus ?? '-'}',
                     if (r.error != null) 'Error: ${r.error}',
                   ].join('\n')),
