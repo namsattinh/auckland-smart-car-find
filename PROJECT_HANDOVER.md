@@ -12,7 +12,7 @@ _Last updated: 2026-12-01 05:30 NZDT (v2.3.0). Owner times Pacific/Auckland; tec
 | Knowledge | 40 variants, 25 sources (Kia NZ / Hyundai NZ brochures, ANCAP, Japanese manufacturers); no brand/origin bias; touchscreen still the main gap (VEHICLE_KNOWLEDGE_REPORT.md) |
 | Trade Me | No authorised integration (API approval required and normally refused for personal use; scraping prohibited). Request drafted, not sent. Manual import works. TRADEME_INTEGRATION_REPORT.md |
 | CI | **v2.0.0 all green** (run 46436285793): backend, flutter, gitleaks, shell, vm-e2e |
-| Production | **v2.2.0 installed on the VM 2026-11-30 22:13 UTC** (owner ran the Cloud Shell setup; HTTPS route `/acf/` live; NASDAQ healthy before/after; MemAvailable 546 → 461 MB). v2.3.0 deploy needs the owner's Deploy run |
+| Production | **v2.3.0 live** on the VM (deployed 2026-11-30 23:23 UTC via the Deploy workflow; HTTPS `/acf/` route; NASDAQ healthy). First VM collection 22:18–22:46 UTC succeeded. Signed APK v2.3.0 published (GitHub release). Fixed on the way: FIPS Cloud Shell refuses ED25519 (now ECDSA); authorized_keys quoting bug (repair: `deployment/vm/acf_deploy_key.sh`); manual workflows needed a re-registering push |
 | NASDAQ Scanner | Not touched |
 
 ## Owner rules added 2026-12-01
