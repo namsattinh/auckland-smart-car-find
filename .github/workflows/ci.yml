@@ -109,10 +109,17 @@ jobs:
           ssh-keygen -q -t ecdsa -b 256 -N "" -f "$RUNNER_TEMP/deploy_key"  # same type as production (FIPS Cloud Shell)
           sudo bash deployment/vm/acf_setup_host.sh "dist/acf-$ver.tar.gz" "$sha" "$RUNNER_TEMP/deploy_key.pub"
           sudo bash deployment/vm/acf_inspect.sh
-      - name: Deploy a second release over the forced command, then roll back
+      - name: Real sshd with the installed authorized_keys (as in production)
         run: |
-          # exactly what sshd runs for the acfdeploy key (forced command, as user acfdeploy)
-          DEPLOY() { sudo -u acfdeploy sudo -n /usr/local/sbin/acf-deploy --ssh "$1"; }
+          sudo apt-get install -y -q openssh-server >/dev/null
+          sudo mkdir -p /run/sshd && sudo ssh-keygen -A >/dev/null
+          sudo /usr/sbin/sshd -p 2222 -o ListenAddress=127.0.0.1 -o PasswordAuthentication=no -o UsePAM=no
+          sleep 1
+      - name: Deploy a second release over SSH (forced command), then roll back
+        run: |
+          # real SSH login with the CI deploy key -> sshd forced command -> sudo acf-deploy (exactly as from GitHub)
+          DEPLOY() { ssh -p 2222 -i "$RUNNER_TEMP/deploy_key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR acfdeploy@127.0.0.1 "$1"; }
           cur=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' backend/acf/__init__.py)
           next="${cur%.*}.$(( ${cur##*.} + 1 ))"
           sed -i "s/^__version__ = .*/__version__ = \"$next\"/" backend/acf/__init__.py

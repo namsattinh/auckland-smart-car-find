@@ -88,11 +88,7 @@ echo "acfdeploy ALL=(root) NOPASSWD: /usr/local/sbin/acf-deploy --ssh *" > /etc/
 chmod 0440 /etc/sudoers.d/acf-deploy
 visudo -cf /etc/sudoers.d/acf-deploy >/dev/null || { rm -f /etc/sudoers.d/acf-deploy; die "sudoers validation failed"; }
 if [ -n "$PUBKEY" ]; then
-  install -d -m 0700 -o acfdeploy -g acfdeploy /home/acfdeploy/.ssh
-  # shellcheck disable=SC2016
-  printf 'restrict,command="sudo -n /usr/local/sbin/acf-deploy --ssh \"$SSH_ORIGINAL_COMMAND\"" %s\n' "$(cat "$PUBKEY")" \
-    > /home/acfdeploy/.ssh/authorized_keys
-  chmod 0600 /home/acfdeploy/.ssh/authorized_keys && chown acfdeploy:acfdeploy /home/acfdeploy/.ssh/authorized_keys
+  bash "$here/acf_deploy_key.sh" "$PUBKEY"
 fi
 
 # ---- systemd units -----------------------------------------------------------------------------
