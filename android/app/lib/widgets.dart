@@ -1,0 +1,210 @@
+import 'package:flutter/material.dart';
+
+import 'api.dart';
+
+/// One line of text scrolling right-to-left across the top of the app (author line, owner request 2026-12-01).
+/// [animate] is false in widget tests (a repeating animation never settles).
+class Marquee extends StatefulWidget {
+  const Marquee({super.key, required this.text, this.animate = true, this.pixelsPerSecond = 40});
+  final String text;
+  final bool animate;
+  final double pixelsPerSecond;
+
+  @override
+  State<Marquee> createState() => _MarqueeState();
+}
+
+class _MarqueeState extends State<Marquee> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this);
+  double _span = 0;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _ensureRunning(double span) {
+    if (!widget.animate || span <= 0) return;
+    if (span != _span || !_c.isAnimating) {
+      _span = span;
+      _c.duration = Duration(milliseconds: (span / widget.pixelsPerSecond * 1000).round());
+      _c.repeat();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: Theme.of(context).colorScheme.onSecondaryContainer);
+    return Container(
+      key: const Key('marquee'),
+      height: 24,
+      color: Theme.of(context).colorScheme.secondaryContainer,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          if (!widget.animate) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(widget.text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            );
+          }
+          final tp = TextPainter(
+            text: TextSpan(text: widget.text, style: style),
+            textDirection: TextDirection.ltr,
+            maxLines: 1,
+          )..layout();
+          final span = box.maxWidth + tp.width;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _ensureRunning(span);
+          });
+          return ClipRect(
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (_, child) =>
+                  Transform.translate(offset: Offset(box.maxWidth - _c.value * span, 0), child: child),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: OverflowBox(
+                  alignment: Alignment.centerLeft,
+                  maxWidth: double.infinity,
+                  child: Text(widget.text, style: style, maxLines: 1, softWrap: false),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A drop-down style field that opens a check-box list (the owner's "drop-down checkbox lists").
+class MultiSelectField extends StatelessWidget {
+  const MultiSelectField({
+    super.key,
+    required this.label,
+    required this.choices,
+    required this.selected,
+    required this.onChanged,
+    this.anyWhenEmpty = false,
+  });
+  final String label;
+  final List<Choice> choices;
+  final List<String> selected;
+  final ValueChanged<List<String>> onChanged;
+  final bool anyWhenEmpty; // empty selection means "Any" (My Car Search); otherwise at least one is required
+
+  String get summary {
+    if (selected.isEmpty) return anyWhenEmpty ? 'Any' : 'None selected';
+    final labels = [
+      for (final c in choices)
+        if (selected.contains(c.id)) c.label,
+    ];
+    return labels.join(', ');
+  }
+
+  Future<void> _open(BuildContext context) async {
+    final work = [...selected];
+    final out = await showDialog<List<String>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text(label),
+          contentPadding: const EdgeInsets.only(top: 8),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final c in choices)
+                  CheckboxListTile(
+                    key: Key('opt-${c.id}'),
+                    dense: true,
+                    value: work.contains(c.id),
+                    title: Text(c.label),
+                    onChanged: (v) => set(() => v == true ? work.add(c.id) : work.remove(c.id)),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => set(work.clear), child: Text(anyWhenEmpty ? 'Any' : 'Clear')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(
+              key: const Key('multi-ok'),
+              onPressed: () => Navigator.pop(ctx, [
+                for (final c in choices)
+                  if (work.contains(c.id)) c.id,
+              ]),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (out != null) onChanged(out);
+  }
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: () => _open(context),
+    child: InputDecorator(
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+        isDense: true,
+        suffixIcon: const Icon(Icons.arrow_drop_down),
+      ),
+      child: Text(summary, maxLines: 2, overflow: TextOverflow.ellipsis),
+    ),
+  );
+}
+
+/// Live progress of a Refresh Now / Update job: status, elapsed, ETA ("estimating" until measured), per source.
+class JobProgressPanel extends StatelessWidget {
+  const JobProgressPanel({super.key, required this.job});
+  final RefreshJob job;
+
+  static String etaText(JobDetail? d) {
+    if (d == null || d.etaS == null) return 'Estimating…';
+    final s = d.etaS!.round();
+    return s <= 0 ? 'Almost done' : 'About ${formatDuration(Duration(seconds: s))} left';
+  }
+
+  static String _srcStatus(SourceProgress p) => switch (p.status) {
+    'waiting' => 'waiting',
+    'running' => 'checking ${p.done}/${p.total ?? '?'}',
+    'done' => 'done (${p.done})',
+    'failed' => 'failed${p.error != null ? ': ${p.error}' : ''}',
+    'skipped' => 'nothing to check',
+    _ => p.status,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final d = job.detail;
+    final small = Theme.of(context).textTheme.bodySmall;
+    final elapsed = job.duration;
+    return Column(
+      key: const Key('job-progress'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LinearProgressIndicator(value: d?.percent == null ? null : (d!.percent! / 100).clamp(0.0, 1.0)),
+        const SizedBox(height: 4),
+        Text(
+          job.status == 'queued'
+              ? 'Waiting to start…'
+              : 'Checking ${d?.done ?? 0}/${d?.total ?? '?'} listings · elapsed ${elapsed == null ? '-' : formatDuration(elapsed)}',
+          key: const Key('job-line'),
+        ),
+        Text(etaText(d), key: const Key('job-eta'), style: small),
+        if (d != null)
+          for (final p in d.sources) Text('• ${p.name}: ${_srcStatus(p)}', key: Key('job-src-${p.id}'), style: small),
+      ],
+    );
+  }
+}

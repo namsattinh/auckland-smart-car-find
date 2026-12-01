@@ -23,21 +23,35 @@ class Car {
     required this.priceNzd,
     required this.url,
     required this.verifiedAt,
-    this.priceIncludesOrc = true,
+    this.priceIncludesOrc = false,
+    this.orcNzd,
+    this.orcKnown = false,
     this.classification = 'confirmed',
     this.uncertainties = const [],
+    this.score,
+    this.completeness,
+    this.powertrain,
+    this.source,
+    this.matchedSearches = const [],
   });
   final int id;
   final String name;
   final int? year;
   final int? odometerKm;
   final String? fuel;
-  final int? priceNzd;
+  final int? priceNzd; // advertised price (on-road costs never added or subtracted)
   final String url;
   final String? verifiedAt;
   final bool priceIncludesOrc;
+  final int? orcNzd;
+  final bool orcKnown;
   final String classification;
   final List<String> uncertainties;
+  final double? score; // 0..100 fit score (rubric); null when not scored
+  final double? completeness; // 0..100: share of the score rubric backed by evidence
+  final String? powertrain;
+  final String? source;
+  final List<String> matchedSearches;
 
   factory Car.fromJson(Map<String, dynamic> j) => Car(
     id: j['id'] as int,
@@ -48,21 +62,98 @@ class Car {
     priceNzd: j['price_nzd'] as int?,
     url: j['url'] as String,
     verifiedAt: j['verified_at'] as String?,
-    priceIncludesOrc: (j['price_includes_orc'] ?? true) as bool,
+    priceIncludesOrc: (j['price_includes_orc'] ?? false) as bool,
+    orcNzd: j['orc_nzd'] as int?,
+    orcKnown: (j['orc_known'] ?? j['price_includes_orc'] ?? false) as bool,
     classification: (j['classification'] ?? 'confirmed') as String,
     uncertainties: ((j['uncertainties'] ?? []) as List).cast<String>(),
+    score: (j['score'] as num?)?.toDouble(),
+    completeness: (j['evidence_completeness'] as num?)?.toDouble(),
+    powertrain: j['powertrain'] as String?,
+    source: j['source'] as String?,
+    matchedSearches: ((j['matched_searches'] ?? []) as List).cast<String>(),
   );
+
+  /// Everything the card shows; used to skip rebuilding cards that did not change.
+  String get signature =>
+      '$id|$name|$year|$odometerKm|$fuel|$priceNzd|$priceIncludesOrc|$orcNzd|$classification|'
+      '${uncertainties.join(',')}|$score|$completeness|${matchedSearches.join(',')}';
+}
+
+class SourceProgress {
+  SourceProgress(this.id, this.name, this.status, this.done, this.total, this.error);
+  final String id;
+  final String name;
+  final String status; // waiting | running | done | failed | skipped
+  final int done;
+  final int? total;
+  final String? error;
+}
+
+/// Live detail of a running job (acf/jobs.py): elapsed, ETA (null while estimating), per-source progress.
+class JobDetail {
+  JobDetail(this.phase, this.elapsedS, this.etaS, this.done, this.total, this.percent, this.sources);
+  final String phase;
+  final double elapsedS;
+  final double? etaS;
+  final int done;
+  final int? total;
+  final double? percent;
+  final List<SourceProgress> sources;
+  static JobDetail? fromJson(Map<String, dynamic>? j) {
+    if (j == null) return null;
+    final src = (j['sources'] ?? <String, dynamic>{}) as Map<String, dynamic>;
+    return JobDetail(
+      (j['phase'] ?? '') as String,
+      ((j['elapsed_s'] ?? 0) as num).toDouble(),
+      (j['eta_s'] as num?)?.toDouble(),
+      (j['done'] ?? 0) as int,
+      j['total'] as int?,
+      (j['percent'] as num?)?.toDouble(),
+      [
+        for (final e in src.entries)
+          SourceProgress(
+            e.key,
+            ((e.value as Map)['name'] ?? e.key) as String,
+            ((e.value as Map)['status'] ?? '') as String,
+            ((e.value as Map)['done'] ?? 0) as int,
+            (e.value as Map)['total'] as int?,
+            (e.value as Map)['error'] as String?,
+          ),
+      ],
+    );
+  }
 }
 
 class RefreshJob {
-  RefreshJob(this.jobId, this.status, this.progress, this.error);
+  RefreshJob(this.jobId, this.status, this.progress, this.error, [this.detail, this.startedAt, this.finishedAt]);
   final String jobId;
   final String status;
   final String? progress;
   final String? error;
+  final JobDetail? detail;
+  final String? startedAt;
+  final String? finishedAt;
   bool get finished => status != 'queued' && status != 'running';
-  factory RefreshJob.fromJson(Map<String, dynamic> j) =>
-      RefreshJob(j['job_id'] as String, j['status'] as String, j['progress'] as String?, j['error'] as String?);
+
+  /// Total run time of a finished job (from the server's timestamps), else the live elapsed time.
+  Duration? get duration {
+    final a = startedAt == null ? null : DateTime.tryParse(startedAt!);
+    final b = finishedAt == null ? null : DateTime.tryParse(finishedAt!);
+    if (a != null && b != null) return b.difference(a);
+    final d = detail;
+    return d == null ? null : Duration(milliseconds: (d.elapsedS * 1000).round());
+  }
+
+  factory RefreshJob.fromJson(Map<String, dynamic> j) => RefreshJob(
+    j['job_id'] as String,
+    j['status'] as String,
+    j['progress'] as String?,
+    j['error'] as String?,
+    JobDetail.fromJson(j['detail'] as Map<String, dynamic>?),
+    j['started_at'] as String?,
+    j['finished_at'] as String?,
+  );
 }
 
 class CarsResponse {
@@ -77,11 +168,15 @@ class CarsResponse {
     this.potential = const [],
     this.potentialTotal = 0,
     this.lastFullSearchLocal,
-  ]);
-  final List<Car> cars; // confirmed matches
+    this.mySearch = const [],
+    int? confirmedTotal,
+  ]) : confirmedTotal = confirmedTotal ?? cars.length;
+  final List<Car> cars; // confirmed matches (the best ones; at most 5 by default)
+  final int confirmedTotal;
   final List<Car> potential; // the closest potential matches (not fully verified)
-  final int potentialTotal; // all potential matches on the server (only the closest are sent)
-  final String? lastFullSearchLocal; // last full search of every listing (daily); quick checks don't change it
+  final int potentialTotal;
+  final List<Car> mySearch; // My Car Search Matches (separate list, no limit)
+  final String? lastFullSearchLocal;
   final String? lastSuccessLocal;
   final String? nextUpdateLocal;
   final String? lastRunStatus;
@@ -89,19 +184,24 @@ class CarsResponse {
   final RefreshJob? refresh;
   final bool autoEnabled;
 
+  static List<Car> _cars(dynamic l) => ((l ?? []) as List).map((e) => Car.fromJson(e as Map<String, dynamic>)).toList();
+
   factory CarsResponse.fromJson(Map<String, dynamic> j) {
-    final sched = (j['schedule'] ?? {}) as Map<String, dynamic>;
+    final sched = (j['schedule'] ?? <String, dynamic>{}) as Map<String, dynamic>;
+    final cars = _cars(j['cars']);
     return CarsResponse(
-      ((j['cars'] ?? []) as List).map((e) => Car.fromJson(e as Map<String, dynamic>)).toList(),
+      cars,
       j['last_successful_update_local'] as String?,
       sched['next_delivery_local'] as String?,
       j['last_run_status'] as String?,
       j['last_run_error'] as String?,
       j['refresh'] == null ? null : RefreshJob.fromJson(j['refresh'] as Map<String, dynamic>),
       (sched['enabled'] ?? false) as bool,
-      ((j['potential'] ?? []) as List).map((e) => Car.fromJson(e as Map<String, dynamic>)).toList(),
+      _cars(j['potential']),
       (j['potential_total'] ?? (j['potential'] ?? []).length) as int,
       j['last_full_search_local'] as String?,
+      _cars(j['my_search']),
+      (j['confirmed_total'] ?? cars.length) as int,
     );
   }
 }
@@ -139,15 +239,223 @@ class AppSettings {
   };
 }
 
-/// Facts for the About tab (/about): current criteria and data sources with live status.
+// ---- owner filter (Cars tab) ----------------------------------------------------------------------
+class Choice {
+  const Choice(this.id, this.label);
+  final String id;
+  final String label;
+  static List<Choice> list(dynamic l) =>
+      ((l ?? []) as List).map((e) => Choice((e as Map)['id'].toString(), (e['label'] ?? e['id']).toString())).toList();
+}
+
+class OwnerFilters {
+  OwnerFilters({
+    required this.bodies,
+    required this.seats,
+    required this.yearFrom,
+    required this.yearTo,
+    required this.fuels,
+    required this.options,
+    required this.kmFrom,
+    required this.kmTo,
+  });
+  List<String> bodies;
+  List<String> seats;
+  int? yearFrom;
+  int? yearTo;
+  List<String> fuels;
+  List<String> options;
+  int? kmFrom; // km (the app shows thousands)
+  int? kmTo;
+
+  factory OwnerFilters.fromJson(Map<String, dynamic> j) => OwnerFilters(
+    bodies: ((j['bodies'] ?? []) as List).cast<String>().toList(),
+    seats: ((j['seats'] ?? []) as List).cast<String>().toList(),
+    yearFrom: j['year_from'] as int?,
+    yearTo: j['year_to'] as int?,
+    fuels: ((j['fuels'] ?? []) as List).cast<String>().toList(),
+    options: ((j['options'] ?? []) as List).cast<String>().toList(),
+    kmFrom: j['km_from'] as int?,
+    kmTo: j['km_to'] as int?,
+  );
+  Map<String, dynamic> toJson() => {
+    'bodies': bodies,
+    'seats': seats,
+    'year_from': yearFrom,
+    'year_to': yearTo,
+    'fuels': fuels,
+    'options': options,
+    'km_from': kmFrom,
+    'km_to': kmTo,
+  };
+  OwnerFilters copy() => OwnerFilters.fromJson(jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>);
+  bool sameAs(OwnerFilters o) => jsonEncode(toJson()) == jsonEncode(o.toJson());
+}
+
+class FilterInfo {
+  FilterInfo(
+    this.filters,
+    this.defaults,
+    this.bodies,
+    this.seats,
+    this.fuels,
+    this.options,
+    this.fixedRules, [
+    this.job,
+    this.reevaluatedInS,
+  ]);
+  final OwnerFilters filters;
+  final OwnerFilters defaults;
+  final List<Choice> bodies, seats, fuels, options;
+  final Map<String, dynamic> fixedRules;
+  final RefreshJob? job; // the re-check queued by Update
+  final double? reevaluatedInS;
+  factory FilterInfo.fromJson(Map<String, dynamic> j) {
+    final c = (j['choices'] ?? <String, dynamic>{}) as Map<String, dynamic>;
+    return FilterInfo(
+      OwnerFilters.fromJson(j['filters'] as Map<String, dynamic>),
+      OwnerFilters.fromJson(j['defaults'] as Map<String, dynamic>),
+      Choice.list(c['bodies']),
+      Choice.list(c['seats']),
+      Choice.list(c['fuels']),
+      Choice.list(c['options']),
+      (j['fixed_rules'] ?? <String, dynamic>{}) as Map<String, dynamic>,
+      j['job'] == null ? null : RefreshJob.fromJson(j['job'] as Map<String, dynamic>),
+      (j['reevaluated_in_s'] as num?)?.toDouble(),
+    );
+  }
+}
+
+/// Client-side check of the filter (the server validates again).
+String? validateFilters(OwnerFilters f, {required int thisYear}) {
+  if (f.bodies.isEmpty) return 'Choose at least one body style';
+  if (f.seats.isEmpty) return 'Choose at least one seat count';
+  if (f.fuels.isEmpty) return 'Choose at least one fuel type';
+  if (f.yearFrom != null && f.yearTo != null && f.yearFrom! > f.yearTo!) return 'Year: "From" is after "To"';
+  if (f.yearTo != null && f.yearTo! > thisYear + 1) return 'Year: "To" is in the future';
+  if (f.kmFrom != null && f.kmFrom! < 0) return 'Kms: must not be negative';
+  if (f.kmFrom != null && f.kmTo != null && f.kmFrom! > f.kmTo!) return 'Kms: "From" is above "To"';
+  if (f.kmTo != null && f.kmTo! > 1000000) return 'Kms: at most 1000 thousand km';
+  return null;
+}
+
+// ---- My Car Search --------------------------------------------------------------------------------
+class SavedSearch {
+  SavedSearch({
+    this.id,
+    required this.name,
+    this.enabled = true,
+    this.condition = 'any',
+    this.make,
+    this.model,
+    this.yearMin,
+    this.yearMax,
+    this.priceMin,
+    this.priceMax,
+    this.kmMin,
+    this.kmMax,
+    this.body = const [],
+    this.fuel = const [],
+  });
+  int? id;
+  String name;
+  bool enabled;
+  String condition; // any | used | new
+  String? make;
+  String? model;
+  int? yearMin, yearMax, priceMin, priceMax, kmMin, kmMax;
+  List<String> body;
+  List<String> fuel;
+
+  factory SavedSearch.fromJson(Map<String, dynamic> j) => SavedSearch(
+    id: j['id'] as int?,
+    name: (j['name'] ?? '') as String,
+    enabled: (j['enabled'] ?? true) as bool,
+    condition: (j['condition'] ?? 'any') as String,
+    make: j['make'] as String?,
+    model: j['model'] as String?,
+    yearMin: j['year_min'] as int?,
+    yearMax: j['year_max'] as int?,
+    priceMin: j['price_min'] as int?,
+    priceMax: j['price_max'] as int?,
+    kmMin: j['km_min'] as int?,
+    kmMax: j['km_max'] as int?,
+    body: ((j['body'] ?? []) as List).cast<String>().toList(),
+    fuel: ((j['fuel'] ?? []) as List).cast<String>().toList(),
+  );
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'enabled': enabled,
+    'condition': condition,
+    'make': make,
+    'model': model,
+    'year_min': yearMin,
+    'year_max': yearMax,
+    'price_min': priceMin,
+    'price_max': priceMax,
+    'km_min': kmMin,
+    'km_max': kmMax,
+    'body': body,
+    'fuel': fuel,
+  };
+  SavedSearch copy() => SavedSearch.fromJson({...toJson(), 'id': id});
+}
+
+class Catalog {
+  Catalog(this.makes, this.bodies, this.fuels);
+  final Map<String, List<String>> makes; // make -> models
+  final List<Choice> bodies;
+  final List<Choice> fuels;
+  factory Catalog.fromJson(Map<String, dynamic> j) => Catalog(
+    {
+      for (final m in (j['makes'] ?? []) as List)
+        ((m as Map)['make'] as String): ((m['models'] ?? []) as List).cast<String>().toList(),
+    },
+    Choice.list(j['bodies']),
+    Choice.list(j['fuels']),
+  );
+}
+
+String? validateSearch(SavedSearch s, {required int thisYear}) {
+  final n = s.name.trim();
+  if (n.isEmpty) return 'Enter a name for this search';
+  if (n.length > 60) return 'Name: at most 60 characters';
+  if (s.model != null && s.make == null) return 'Choose a make before a model';
+  for (final (lo, hi, label, min, max) in [
+    (s.yearMin, s.yearMax, 'Year', 1980, thisYear + 1),
+    (s.priceMin, s.priceMax, 'Price', 0, 2000000),
+    (s.kmMin, s.kmMax, 'Odometer', 0, 2000000),
+  ]) {
+    for (final v in [lo, hi]) {
+      if (v != null && (v < min || v > max)) return '$label: must be between $min and $max';
+    }
+    if (lo != null && hi != null && lo > hi) return '$label: minimum is above maximum';
+  }
+  return null;
+}
+
+// ---- Guide tab (/about) ---------------------------------------------------------------------------
 class AboutSource {
-  AboutSource(this.id, this.name, this.baseUrl, this.availability, this.lastSuccessAt, this.lastListingCount);
+  AboutSource(
+    this.id,
+    this.name,
+    this.baseUrl,
+    this.availability,
+    this.lastSuccessAt,
+    this.lastListingCount, [
+    this.reason,
+    this.coverageNote,
+    this.lastError,
+  ]);
   final String id;
   final String name;
   final String baseUrl;
   final String availability; // working | unavailable | requires_authorization | requires_payment
   final String? lastSuccessAt;
   final int? lastListingCount;
+  final String? reason; // the real reason a source is not used (server registry)
+  final String? coverageNote;
+  final String? lastError;
   bool get working => availability == 'working';
   factory AboutSource.fromJson(Map<String, dynamic> j) => AboutSource(
     (j['id'] ?? '') as String,
@@ -156,36 +464,42 @@ class AboutSource {
     (j['availability'] ?? '') as String,
     j['last_success_at'] as String?,
     j['last_listing_count'] as int?,
+    j['reason'] as String?,
+    j['coverage_note'] as String?,
+    j['last_error'] as String?,
   );
 }
 
 class AboutInfo {
-  AboutInfo(
-    this.minYear,
-    this.maxPriceNzd,
-    this.verifiedWithinHours,
-    this.potentialShown,
-    this.emailOnlyWhenConfirmed,
-    this.deliveryTime,
-    this.sources,
-  );
-  final int minYear;
-  final int? maxPriceNzd;
-  final double verifiedWithinHours;
-  final int potentialShown;
-  final bool emailOnlyWhenConfirmed;
-  final String? deliveryTime;
+  AboutInfo(this.criteria, this.sources, this.trademeStatus, this.lastRefresh, this.lastSearch, this.mySearchCount);
+  final Map<String, dynamic> criteria;
   final List<AboutSource> sources;
+  final String trademeStatus; // active | awaiting_owner_setup
+  final Map<String, dynamic>? lastRefresh;
+  final Map<String, dynamic>? lastSearch;
+  final int mySearchCount;
+
+  OwnerFilters? get filters =>
+      criteria['filters'] == null ? null : OwnerFilters.fromJson(criteria['filters'] as Map<String, dynamic>);
+  int? get maxPriceNzd => criteria['max_price_nzd'] as int?;
+  double get verifiedWithinHours => ((criteria['verified_within_hours'] ?? 26) as num).toDouble();
+  int get presendMinutes => (criteria['presend_verify_minutes'] ?? 60) as int;
+  int get confirmedShown => (criteria['confirmed_shown'] ?? 5) as int;
+  int get potentialShown => (criteria['potential_shown'] ?? 10) as int;
+  String get deliveryTime => (criteria['delivery_time_local'] ?? '08:00') as String;
+  Map<String, dynamic> get reference => (criteria['reference_vehicle'] ?? <String, dynamic>{}) as Map<String, dynamic>;
+  Map<String, dynamic> get weights => (criteria['score_weights'] ?? <String, dynamic>{}) as Map<String, dynamic>;
+
   factory AboutInfo.fromJson(Map<String, dynamic> j) {
-    final c = (j['criteria'] ?? {}) as Map<String, dynamic>;
+    final tm = (j['trademe'] ?? <String, dynamic>{}) as Map<String, dynamic>;
+    final tim = (j['timings'] ?? <String, dynamic>{}) as Map<String, dynamic>;
     return AboutInfo(
-      (c['min_year'] ?? 2016) as int,
-      c['max_drive_away_price_nzd'] as int?,
-      ((c['verified_within_hours'] ?? 26) as num).toDouble(),
-      (c['potential_shown'] ?? 2) as int,
-      (c['email_only_when_confirmed'] ?? true) as bool,
-      c['delivery_time_local'] as String?,
+      (j['criteria'] ?? <String, dynamic>{}) as Map<String, dynamic>,
       ((j['sources'] ?? []) as List).map((e) => AboutSource.fromJson(e as Map<String, dynamic>)).toList(),
+      (tm['status'] ?? 'awaiting_owner_setup') as String,
+      tim['last_refresh'] as Map<String, dynamic>?,
+      tim['last_search'] as Map<String, dynamic>?,
+      (j['my_search_count'] ?? 0) as int,
     );
   }
 }
@@ -200,8 +514,18 @@ class HistoryRun {
   int get matches => (json['confirmed_matches'] ?? 0) as int;
   int get potential => (json['potential_matches'] ?? 0) as int;
   int get removed => (json['removed_listings'] ?? 0) as int;
+  int? get checked => json['checked'] as int?;
+  int? get changed => json['changed'] as int?;
+  double? get durationS => (json['duration_s'] as num?)?.toDouble();
   String? get emailStatus => json['email_status'] as String?;
   String? get error => json['error'] as String?;
+  String get kindLabel => switch (kind) {
+    'refresh' => 'Refresh Now',
+    'quick' => 'Quick check',
+    'manual' => 'Manual full search',
+    'scheduled' => 'Daily search',
+    _ => kind,
+  };
 }
 
 /// Thin REST client for the backend's /api/v1. HTTPS only.
@@ -247,7 +571,8 @@ class ApiClient {
     }
     dynamic data;
     try {
-      data = r.body.isEmpty ? null : jsonDecode(r.body);
+      final text = utf8.decode(r.bodyBytes, allowMalformed: true); // the server sends UTF-8 JSON without a charset
+      data = text.isEmpty ? null : jsonDecode(text);
     } catch (_) {
       data = null;
     }
@@ -282,6 +607,24 @@ class ApiClient {
   Future<RefreshJob> refreshStatus(String id) async =>
       RefreshJob.fromJson((await _send('GET', '/refresh/$id')) as Map<String, dynamic>);
   Future<AboutInfo> about() async => AboutInfo.fromJson((await _send('GET', '/about')) as Map<String, dynamic>);
+  Future<FilterInfo> filters() async => FilterInfo.fromJson((await _send('GET', '/filters')) as Map<String, dynamic>);
+  Future<FilterInfo> saveFilters(OwnerFilters f) async =>
+      FilterInfo.fromJson((await _send('PUT', '/filters', {'filters': f.toJson()})) as Map<String, dynamic>);
+  Future<Catalog> catalog() async => Catalog.fromJson((await _send('GET', '/catalog')) as Map<String, dynamic>);
+  Future<List<SavedSearch>> searches() async {
+    final d = (await _send('GET', '/searches')) as Map<String, dynamic>;
+    return ((d['searches'] ?? []) as List).map((e) => SavedSearch.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<SavedSearch> saveSearch(SavedSearch s) async {
+    final d = s.id == null
+        ? await _send('POST', '/searches', s.toJson())
+        : await _send('PUT', '/searches/${s.id}', s.toJson());
+    final m = d as Map<String, dynamic>;
+    return SavedSearch.fromJson((m['search'] ?? m) as Map<String, dynamic>);
+  }
+
+  Future<void> deleteSearch(int id) async => _send('DELETE', '/searches/$id');
   Future<List<HistoryRun>> history() async {
     final d = (await _send('GET', '/history?limit=30')) as Map<String, dynamic>;
     return ((d['runs'] ?? []) as List).map((e) => HistoryRun(e as Map<String, dynamic>)).toList();
@@ -331,9 +674,21 @@ String formatThousands(int v) {
 }
 
 String formatNzd(int? v) => v == null ? 'Price unknown' : 'NZD \$${formatThousands(v)}';
-String formatCarPrice(Car c) => c.priceIncludesOrc
-    ? '${formatNzd(c.priceNzd)} (incl. on-road costs)'
-    : '${formatNzd(c.priceNzd)} + on-road costs (unknown)';
+
+/// Advertised price; on-road costs are shown as stated by the seller, never added or subtracted.
+String formatCarPrice(Car c) {
+  final p = formatNzd(c.priceNzd);
+  if (c.priceNzd == null) return p;
+  if (c.priceIncludesOrc) return '$p (advertised; incl. on-road costs)';
+  if (c.orcNzd != null) return '$p (advertised; on-road costs NZD \$${formatThousands(c.orcNzd!)} extra)';
+  return '$p (advertised; on-road costs not stated)';
+}
+
+String formatDuration(Duration d) {
+  final s = d.inSeconds;
+  if (s < 60) return '$s s';
+  return '${s ~/ 60} min ${(s % 60).toString().padLeft(2, '0')} s';
+}
 
 String formatKm(int? v) => v == null ? 'Odometer unknown' : '${formatThousands(v)} km';
 

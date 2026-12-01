@@ -11,10 +11,11 @@ void main() {
 typedef ApiFactory = ApiClient Function(String baseUrl, String? token);
 
 class SmartCarFinderApp extends StatelessWidget {
-  const SmartCarFinderApp({super.key, this.store, this.apiFactory, this.launcher});
+  const SmartCarFinderApp({super.key, this.store, this.apiFactory, this.launcher, this.animateMarquee = true});
   final TokenStore? store;
   final ApiFactory? apiFactory;
   final LinkLauncher? launcher;
+  final bool animateMarquee;
 
   @override
   Widget build(BuildContext context) {
@@ -36,16 +37,24 @@ class SmartCarFinderApp extends StatelessWidget {
         store: store ?? const SecureTokenStore(),
         apiFactory: apiFactory ?? (b, t) => ApiClient(b, token: t),
         launcher: launcher ?? const UrlLauncherLinkLauncher(),
+        animateMarquee: animateMarquee,
       ),
     );
   }
 }
 
 class AuthGate extends StatefulWidget {
-  const AuthGate({super.key, required this.store, required this.apiFactory, required this.launcher});
+  const AuthGate({
+    super.key,
+    required this.store,
+    required this.apiFactory,
+    required this.launcher,
+    this.animateMarquee = true,
+  });
   final TokenStore store;
   final ApiFactory apiFactory;
   final LinkLauncher launcher;
+  final bool animateMarquee;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -90,6 +99,11 @@ class _AuthGateState extends State<AuthGate> {
     if (_api == null) {
       return EnrollScreen(apiFactory: widget.apiFactory, onEnrolled: _signedIn);
     }
-    return HomeShell(api: _api!, launcher: widget.launcher, onUnauthorized: _signOut);
+    return HomeShell(
+      api: _api!,
+      launcher: widget.launcher,
+      onUnauthorized: _signOut,
+      animateMarquee: widget.animateMarquee,
+    );
   }
 }

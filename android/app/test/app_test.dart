@@ -5,6 +5,7 @@ import 'package:auckland_smart_car_finder/api.dart';
 import 'package:auckland_smart_car_finder/main.dart';
 import 'package:auckland_smart_car_finder/screens.dart';
 import 'package:auckland_smart_car_finder/storage.dart';
+import 'package:auckland_smart_car_finder/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -35,7 +36,76 @@ class FakeServer {
   int refreshCalls = 0;
   bool offline = false;
   List<Map<String, dynamic>> potential = [];
+  List<Map<String, dynamic>> mySearch = [];
   int? potentialTotal;
+  bool refreshOnCars = false;
+  Map<String, dynamic> filters = {
+    'bodies': ['suv_evoque'],
+    'seats': ['5', '7'],
+    'year_from': 2016,
+    'year_to': null,
+    'fuels': ['HEV', 'PHEV'],
+    'options': ['touchscreen', 'adaptive_cruise', 'blind_spot', 'aeb'],
+    'km_from': 0,
+    'km_to': 100000,
+  };
+  List<Map<String, dynamic>> searches = [];
+  int nextSearchId = 1;
+  Map<String, dynamic> filtersOut() => {
+    'filters': filters,
+    'defaults': {
+      'bodies': ['suv_evoque'],
+      'seats': ['5', '7'],
+      'year_from': 2016,
+      'year_to': null,
+      'fuels': ['HEV', 'PHEV'],
+      'options': ['touchscreen', 'adaptive_cruise', 'blind_spot', 'aeb'],
+      'km_from': 0,
+      'km_to': 100000,
+    },
+    'choices': {
+      'bodies': [
+        {'id': 'suv_evoque', 'label': 'SUV >= Evoque'},
+        {'id': 'suv', 'label': 'RV/SUV (any size)'},
+        {'id': 'station_wagon', 'label': 'Station wagon'},
+      ],
+      'seats': [
+        for (final x in ['2', '4', '5', '6', '7', '8+']) {'id': x, 'label': x},
+      ],
+      'fuels': [
+        {'id': 'HEV', 'label': 'Hybrid (HEV, full hybrid)'},
+        {'id': 'PHEV', 'label': 'Plug-in hybrid (PHEV)'},
+        {'id': 'PETROL', 'label': 'Petrol'},
+      ],
+      'options': [
+        {'id': 'touchscreen', 'label': 'Touchscreen'},
+        {'id': 'adaptive_cruise', 'label': 'Adaptive Cruise Control (ACC)'},
+        {'id': 'blind_spot', 'label': 'Blind Spot Monitoring (BSM)'},
+        {'id': 'aeb', 'label': 'Autonomous Emergency Braking (AEB)'},
+        {'id': 'hud', 'label': 'Head-up display (HUD)'},
+      ],
+    },
+    'fixed_rules': {'region': 'Auckland', 'max_price_nzd': settings['max_price_nzd']},
+  };
+  Map<String, dynamic> job() => {
+    'job_id': 'j1',
+    'status': jobStatus,
+    'progress': 'Checking',
+    'started_at': '2026-12-01T19:00:00Z',
+    'finished_at': jobStatus == 'queued' || jobStatus == 'running' ? null : '2026-12-01T19:02:05Z',
+    'detail': {
+      'phase': 'checking',
+      'elapsed_s': 42.0,
+      'eta_s': null,
+      'done': 3,
+      'total': 9,
+      'percent': 33.3,
+      'sources': {
+        'andrewsimms': {'name': 'Andrew Simms', 'status': 'running', 'done': 3, 'total': 9},
+        'hyundainz': {'name': 'Hyundai NZ', 'status': 'waiting', 'done': 0, 'total': null},
+      },
+    },
+  };
   List<Map<String, dynamic>> cars = [
     {
       'id': 1,
@@ -44,100 +114,199 @@ class FakeServer {
       'odometer_km': 61000,
       'fuel': 'Hybrid',
       'price_nzd': 28745,
+      'price_includes_orc': true,
+      'score': 71.5,
+      'evidence_completeness': 85.0,
       'url': 'https://synthetic.acf.test/car/1/x',
-      'verified_at': '2026-12-01T18:00:00Z'
-    }
+      'verified_at': '2026-12-01T18:00:00Z',
+    },
   ];
   final requests = <http.Request>[];
 
   MockClient client() => MockClient((req) async {
-        requests.add(req);
-        if (offline) throw http.ClientException('offline');
-        final path = req.url.path.replaceFirst('/acf/api/v1', '');
-        if (path == '/auth/enroll') {
-          final b = jsonDecode(req.body) as Map;
-          return b['code'] == 'ABCDE-FGHJK'
-              ? http.Response(jsonEncode({'token': 'tok123'}), 200)
-              : http.Response(jsonEncode({'detail': 'invalid or expired enrollment code'}), 400);
-        }
-        if (req.headers['Authorization'] != 'Bearer tok123') {
-          return http.Response(jsonEncode({'detail': 'authentication required'}), 401);
-        }
-        switch ('${req.method} $path') {
-          case 'GET /cars':
-            return http.Response(
-                jsonEncode({
-                  'count': cars.length,
-                  'cars': cars,
-                  'potential': potential,
-                  'potential_total': potentialTotal ?? potential.length,
-                  'last_successful_update_local': '2026-12-02 07:40 NZDT',
-                  'last_full_search_local': '2026-12-02 07:35 NZDT',
-                  'last_run_status': 'succeeded',
-                  'schedule': settings['schedule'],
-                  'refresh': null
-                }),
-                200);
-          case 'GET /settings':
-            return http.Response(jsonEncode(settings), 200);
-          case 'PUT /settings':
-            final b = jsonDecode(req.body) as Map<String, dynamic>;
-            settings = {...settings, ...b};
-            settings['schedule'] = {'enabled': b['auto_enabled'], 'next_delivery_local': '2026-12-03 ${b['delivery_time']} NZDT'};
-            return http.Response(jsonEncode(settings), 200);
-          case 'POST /refresh':
-            refreshCalls++;
-            return http.Response(jsonEncode({'job_id': 'j1', 'status': 'queued', 'progress': 'Queued'}), 202);
-          case 'GET /refresh/j1':
-            return http.Response(jsonEncode({'job_id': 'j1', 'status': jobStatus, 'progress': 'Checking listing 3/9'}), 200);
-          case 'GET /about':
-            return http.Response(
-                jsonEncode({
-                  'criteria': {
-                    'region': 'Auckland',
-                    'min_year': 2016,
-                    'max_drive_away_price_nzd': settings['max_price_nzd'],
-                    'verified_within_hours': 26.0,
-                    'potential_shown': 2,
-                    'email_only_when_confirmed': true,
-                    'delivery_time_local': settings['delivery_time'],
-                  },
-                  'sources': [
-                    {'id': 'andrewsimms', 'name': 'Andrew Simms', 'base_url': 'https://www.andrewsimms.co.nz',
-                      'availability': 'working', 'last_success_at': '2026-11-30T22:45:00Z', 'last_listing_count': 320},
-                    {'id': 'trademe', 'name': 'Trade Me Motors', 'base_url': 'https://www.trademe.co.nz',
-                      'availability': 'requires_authorization', 'last_success_at': null, 'last_listing_count': null},
-                  ],
-                  'complete_market_coverage': false,
-                }),
-                200);
-          case 'GET /history':
-            return http.Response(
-                jsonEncode({
-                  'runs': [
-                    {
-                      'started_local': '2026-12-02 07:15 NZDT',
-                      'kind': 'scheduled',
-                      'status': 'succeeded',
-                      'listings_collected': 89,
-                      'confirmed_matches': 1,
-                      'potential_matches': 3,
-                      'removed_listings': 2,
-                      'email_status': 'sent'
-                    }
-                  ]
-                }),
-                200);
-        }
-        return http.Response('{}', 404);
-      });
+    requests.add(req);
+    if (offline) throw http.ClientException('offline');
+    final path = req.url.path.replaceFirst('/acf/api/v1', '');
+    if (path == '/auth/enroll') {
+      final b = jsonDecode(req.body) as Map;
+      return b['code'] == 'ABCDE-FGHJK'
+          ? http.Response(jsonEncode({'token': 'tok123'}), 200)
+          : http.Response(jsonEncode({'detail': 'invalid or expired enrollment code'}), 400);
+    }
+    if (req.headers['Authorization'] != 'Bearer tok123') {
+      return http.Response(jsonEncode({'detail': 'authentication required'}), 401);
+    }
+    final sm = RegExp(r'^/searches/(\d+)$').firstMatch(path);
+    if (sm != null) {
+      final id = int.parse(sm.group(1)!);
+      if (req.method == 'DELETE') {
+        searches.removeWhere((x) => x['id'] == id);
+        return http.Response(jsonEncode({'deleted': id}), 200);
+      }
+      final b = Map<String, dynamic>.from(jsonDecode(req.body) as Map)..['id'] = id;
+      searches = [for (final x in searches) x['id'] == id ? b : x];
+      return http.Response(jsonEncode({'search': b, 'job': job()}), 200);
+    }
+    switch ('${req.method} $path') {
+      case 'GET /cars':
+        return http.Response(
+          jsonEncode({
+            'count': cars.length,
+            'cars': cars,
+            'confirmed_total': cars.length,
+            'my_search': mySearch,
+            'potential': potential,
+            'potential_total': potentialTotal ?? potential.length,
+            'last_successful_update_local': '2026-12-02 07:40 NZDT',
+            'last_full_search_local': '2026-12-02 07:35 NZDT',
+            'last_run_status': 'succeeded',
+            'schedule': settings['schedule'],
+            'refresh': refreshOnCars ? job() : null,
+          }),
+          200,
+        );
+      case 'GET /settings':
+        return http.Response(jsonEncode(settings), 200);
+      case 'PUT /settings':
+        final b = jsonDecode(req.body) as Map<String, dynamic>;
+        settings = {...settings, ...b};
+        settings['schedule'] = {
+          'enabled': b['auto_enabled'],
+          'next_delivery_local': '2026-12-03 ${b['delivery_time']} NZDT',
+        };
+        return http.Response(jsonEncode(settings), 200);
+      case 'POST /refresh':
+        refreshCalls++;
+        return http.Response(jsonEncode({'job_id': 'j1', 'status': 'queued', 'progress': 'Queued'}), 202);
+      case 'GET /refresh/j1':
+        return http.Response(jsonEncode(job()), 200);
+      case 'GET /filters':
+        return http.Response(jsonEncode(filtersOut()), 200);
+      case 'PUT /filters':
+        filters = Map<String, dynamic>.from((jsonDecode(req.body) as Map)['filters'] as Map);
+        jobStatus = 'running';
+        return http.Response(jsonEncode({...filtersOut(), 'reevaluated_in_s': 0.4, 'job': job()}), 200);
+      case 'GET /catalog':
+        return http.Response(
+          jsonEncode({
+            'makes': [
+              {
+                'make': 'Toyota',
+                'models': ['Harrier', 'RAV4'],
+              },
+              {
+                'make': 'Mazda',
+                'models': ['CX-5'],
+              },
+            ],
+            'bodies': [
+              {'id': 'suv', 'label': 'RV/SUV (any size)'},
+              {'id': 'hatchback', 'label': 'Hatchback'},
+            ],
+            'fuels': [
+              {'id': 'HYBRID', 'label': 'Hybrid (any type)'},
+              {'id': 'PETROL', 'label': 'Petrol'},
+            ],
+            'conditions': ['any', 'used', 'new'],
+          }),
+          200,
+        );
+      case 'GET /searches':
+        return http.Response(jsonEncode({'searches': searches, 'max': 20}), 200);
+      case 'POST /searches':
+        final b = Map<String, dynamic>.from(jsonDecode(req.body) as Map)..['id'] = nextSearchId++;
+        searches.add(b);
+        return http.Response(jsonEncode({'search': b, 'job': job()}), 201);
+      case 'GET /about':
+        return http.Response(
+          jsonEncode({
+            'criteria': {
+              'region': 'Auckland',
+              'filters': filters,
+              'max_price_nzd': settings['max_price_nzd'],
+              'verified_within_hours': 26.0,
+              'presend_verify_minutes': 60,
+              'confirmed_shown': 5,
+              'potential_shown': 10,
+              'delivery_time_local': settings['delivery_time'],
+              'reference_vehicle': {'name': 'Range Rover Evoque 2013 TD4', 'length_mm': 4355, 'wheelbase_mm': 2660},
+              'score_weights': {'reliability': 25, 'running_cost': 20},
+            },
+            'sources': [
+              {
+                'id': 'andrewsimms',
+                'name': 'Andrew Simms',
+                'base_url': 'https://www.andrewsimms.co.nz',
+                'availability': 'working',
+                'last_success_at': '2026-11-30T22:45:00Z',
+                'last_listing_count': 320,
+              },
+              {
+                'id': 'kianz',
+                'name': 'Kia NZ',
+                'base_url': 'https://www.kia.com/nz',
+                'availability': 'unavailable',
+                'reason': 'No national used-car listing exists',
+              },
+            ],
+            'trademe': {'status': 'awaiting_owner_setup'},
+            'timings': {
+              'last_refresh': {'kind': 'refresh', 'duration_s': 125.0},
+              'last_search': null,
+            },
+            'my_search_count': searches.length,
+            'complete_market_coverage': false,
+          }),
+          200,
+        );
+      case 'GET /history':
+        return http.Response(
+          jsonEncode({
+            'runs': [
+              {
+                'started_local': '2026-12-02 07:15 NZDT',
+                'kind': 'scheduled',
+                'status': 'succeeded',
+                'listings_collected': 89,
+                'confirmed_matches': 1,
+                'potential_matches': 3,
+                'removed_listings': 2,
+                'email_status': 'sent',
+              },
+              {
+                'started_local': '2026-12-02 09:00 NZDT',
+                'kind': 'refresh',
+                'status': 'succeeded',
+                'listings_collected': 0,
+                'confirmed_matches': 1,
+                'potential_matches': 3,
+                'removed_listings': 0,
+                'duration_s': 125.0,
+                'checked': 40,
+                'changed': 2,
+              },
+            ],
+          }),
+          200,
+        );
+    }
+    return http.Response('{}', 404);
+  });
 }
 
 Widget appWith(FakeServer s, MemoryTokenStore store, FakeLauncher l) => SmartCarFinderApp(
-      store: store,
-      launcher: l,
-      apiFactory: (b, t) => ApiClient(b, token: t, client: s.client()),
-    );
+  store: store,
+  launcher: l,
+  animateMarquee: false,
+  apiFactory: (b, t) => ApiClient(b, token: t, client: s.client()),
+);
+
+/// A tall phone-sized test surface so the lists below the filter panel are built.
+void tall(WidgetTester t) {
+  t.view.physicalSize = const Size(1080, 3000);
+  t.view.devicePixelRatio = 1.5;
+  addTearDown(t.view.reset);
+}
 
 Future<MemoryTokenStore> signedIn() async {
   final st = MemoryTokenStore();
@@ -164,6 +333,35 @@ void main() {
       expect(validateEmail('a..b@example.com'), isNotNull);
       expect(duplicateEmail(['a@example.com', 'A@Example.com']), isNotNull);
       expect(duplicateEmail(['a@example.com', 'b@example.com']), isNull);
+    });
+    test('UTF-8 JSON without a charset is decoded correctly', () async {
+      final api = ApiClient(
+        'https://example.test/acf',
+        token: 'tok123',
+        client: MockClient((req) async {
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'choices': {
+                  'bodies': [
+                    {'id': 'suv_evoque', 'label': 'SUV ≥ Evoque'},
+                  ],
+                },
+                'filters': {
+                  'bodies': ['suv_evoque'],
+                },
+                'defaults': {
+                  'bodies': ['suv_evoque'],
+                },
+              }),
+            ),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      final f = await api.filters();
+      expect(f.bodies.single.label, 'SUV ≥ Evoque');
     });
     test('formatting and url safety', () {
       expect(formatNzd(26990), 'NZD \$26,990');
@@ -192,49 +390,90 @@ void main() {
     expect(find.text('Smart Car Finder - Cars'), findsOneWidget);
   });
 
-  testWidgets('cars tab shows the essential fields and opens the listing', (t) async {
+  testWidgets('cars tab shows the essential fields, score and evidence, and opens the listing', (t) async {
+    tall(t);
     final s = FakeServer();
     final l = FakeLauncher();
     await t.pumpWidget(appWith(s, await signedIn(), l));
     await t.pumpAndSettle();
-    expect(find.text('1 confirmed · 0 potential'), findsOneWidget);
+    expect(find.text('1 confirmed · 0 My Car Search · 0 potential'), findsOneWidget);
     expect(find.text('Confirmed Matches'), findsOneWidget);
     expect(find.text('Toyota RAV4 Hybrid X'), findsOneWidget);
     expect(find.text('Year: 2019'), findsOneWidget);
     expect(find.text('Odometer: 61,000 km'), findsOneWidget);
     expect(find.text('Fuel: Hybrid'), findsOneWidget);
-    expect(find.text('Price: NZD \$28,745 (incl. on-road costs)'), findsOneWidget);
+    expect(find.text('Price: NZD \$28,745 (advertised; incl. on-road costs)'), findsOneWidget);
+    expect(find.text('Score 72/100 · evidence 85% complete'), findsOneWidget);
     expect(find.textContaining('Last check: 2026-12-02 07:40'), findsOneWidget);
-    expect(find.textContaining('Next scheduled update: 2026-12-02 08:00'), findsOneWidget);
+    expect(find.textContaining('Next scheduled search: 2026-12-02 08:00'), findsOneWidget);
     await t.tap(find.byKey(const Key('view-1')));
     await t.pumpAndSettle();
     expect(l.opened, ['https://synthetic.acf.test/car/1/x']);
   });
 
-  testWidgets('potential matches shown separately with uncertainty and unknown on-road costs', (t) async {
+  testWidgets('author line scrolls at the top of the app', (t) async {
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('marquee')), findsOneWidget);
+    expect(find.textContaining('Johnny_Vu'), findsOneWidget);
+  });
+
+  testWidgets('the author line animates without layout errors', (t) async {
+    await t.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: Marquee(text: 'Developed by Johnny_Vu · test line')),
+      ),
+    );
+    final x0 = t.getTopLeft(find.textContaining('Johnny_Vu')).dx;
+    await t.pump(const Duration(seconds: 2));
+    await t.pump(const Duration(seconds: 2));
+    expect(t.getTopLeft(find.textContaining('Johnny_Vu')).dx, lessThan(x0)); // moved right-to-left
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox()); // stop the repeating animation
+  });
+
+  testWidgets('three lists: confirmed, My Car Search (all), closest potential with open items', (t) async {
+    tall(t);
     final s = FakeServer()
       ..cars = []
+      ..mySearch = [
+        {
+          'id': 9,
+          'name': 'Mazda CX-5 GSX',
+          'year': 2018,
+          'odometer_km': 70000,
+          'fuel': 'Petrol',
+          'price_nzd': 22000,
+          'orc_nzd': 995,
+          'orc_known': true,
+          'url': 'https://synthetic.acf.test/car/9/x',
+          'matched_searches': ['Mazda family'],
+        },
+      ]
       ..potential = [
         {
           'id': 7,
-          'name': 'Toyota C-HR Hybrid G',
+          'name': 'Toyota Harrier Hybrid',
           'year': 2017,
           'odometer_km': 84255,
           'fuel': 'Hybrid',
           'price_nzd': 21989,
-          'price_includes_orc': false,
           'url': 'https://synthetic.acf.test/car/7/x',
           'classification': 'potential',
           'uncertainties': ['Touchscreen infotainment not verified'],
-        }
+        },
       ];
     final l = FakeLauncher();
     await t.pumpWidget(appWith(s, await signedIn(), l));
     await t.pumpAndSettle();
-    expect(find.text('0 confirmed · 1 potential'), findsOneWidget);
+    expect(find.text('0 confirmed · 1 My Car Search · 1 potential'), findsOneWidget);
     expect(find.text('No confirmed matches right now.'), findsOneWidget);
+    expect(find.text('My Car Search Matches'), findsOneWidget);
+    expect(find.text('Matches: Mazda family'), findsOneWidget);
+    expect(find.text('Price: NZD \$22,000 (advertised; on-road costs NZD \$995 extra)'), findsOneWidget);
     expect(find.text('Closest Potential Matches'), findsOneWidget);
-    expect(find.text('Price: NZD \$21,989 + on-road costs (unknown)'), findsOneWidget);
+    expect(find.text('Price: NZD \$21,989 (advertised; on-road costs not stated)'), findsOneWidget);
     expect(find.textContaining('Not yet verified: Touchscreen infotainment not verified'), findsOneWidget);
     await t.ensureVisible(find.byKey(const Key('view-7')));
     await t.pumpAndSettle();
@@ -243,26 +482,170 @@ void main() {
     expect(l.opened, ['https://synthetic.acf.test/car/7/x']);
   });
 
-  testWidgets('Refresh Now polls job status and disables overlapping refresh', (t) async {
+  testWidgets('Refresh Now shows live progress, ETA and per-source status, then the total time', (t) async {
     final s = FakeServer();
-    await t.pumpWidget(SmartCarFinderApp(
-      store: await signedIn(),
-      launcher: FakeLauncher(),
-      apiFactory: (b, tk) => ApiClient(b, token: tk, client: s.client()),
-    ));
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('refresh')));
     await t.pump();
     expect(s.refreshCalls, 1);
+    s.jobStatus = 'running';
     await t.pump(const Duration(seconds: 3));
     await t.pump();
-    expect(find.textContaining('Refreshing: Checking listing 3/9'), findsOneWidget);
+    expect(find.text('Checking 3/9 listings · elapsed 42 s'), findsOneWidget);
+    expect(find.text('Estimating…'), findsOneWidget);
+    expect(find.text('• Andrew Simms: checking 3/9'), findsOneWidget);
+    expect(find.text('• Hyundai NZ: waiting'), findsOneWidget);
     final btn = t.widget<ButtonStyleButton>(find.byKey(const Key('refresh')));
     expect(btn.onPressed, isNull); // no overlapping refresh
     s.jobStatus = 'succeeded';
     await t.pump(const Duration(seconds: 3));
     await t.pumpAndSettle();
-    expect(find.textContaining('Status: Up to date'), findsOneWidget);
+    expect(find.textContaining('Refresh finished in 2 min 05 s'), findsOneWidget);
+    expect(find.textContaining('saved to History'), findsOneWidget);
+  });
+
+  testWidgets('a running job is shown again when the app is reopened', (t) async {
+    final s = FakeServer()
+      ..jobStatus = 'running'
+      ..refreshOnCars = true; // /cars reports the running job; the tab reconnects and polls it
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byKey(const Key('job-progress')), findsOneWidget);
+    s.jobStatus = 'succeeded';
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('job-progress')), findsNothing);
+  });
+
+  testWidgets('filters: check-box lists, Update saves on the server and starts the re-check', (t) async {
+    tall(t);
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('filters')));
+    await t.pumpAndSettle();
+    expect(find.text('SUV >= Evoque'), findsOneWidget);
+    expect(find.text('Hybrid (HEV, full hybrid), Plug-in hybrid (PHEV)'), findsOneWidget);
+    final upd = find.byKey(const Key('f-update'));
+    expect(t.widget<ButtonStyleButton>(upd).onPressed, isNull); // nothing changed yet
+    // Fuel: add Petrol through the drop-down check-box list
+    await t.tap(find.byKey(const Key('f-fuel')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('opt-PETROL')));
+    await t.tap(find.byKey(const Key('multi-ok')));
+    await t.pumpAndSettle();
+    // Kms to 80 (thousand)
+    await t.enterText(find.byKey(const Key('f-km-to')), '80');
+    await t.pumpAndSettle();
+    expect(t.widget<ButtonStyleButton>(upd).onPressed, isNotNull);
+    await t.tap(upd);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    final put = s.requests.lastWhere((r) => r.method == 'PUT' && r.url.path.endsWith('/filters'));
+    final f = (jsonDecode(put.body) as Map)['filters'] as Map;
+    expect(f['fuels'], ['HEV', 'PHEV', 'PETROL']);
+    expect(f['km_to'], 80000);
+    expect(f['km_from'], 0);
+    expect(find.byKey(const Key('job-progress')), findsOneWidget);
+    expect(find.textContaining('re-filtered in 0.4 s'), findsOneWidget);
+    s.jobStatus = 'succeeded';
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('filters: an empty required list is refused before sending', (t) async {
+    tall(t);
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('filters')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('f-seats')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('opt-5')));
+    await t.tap(find.byKey(const Key('opt-7')));
+    await t.tap(find.byKey(const Key('multi-ok')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('f-update')));
+    await t.pumpAndSettle();
+    expect(find.text('Choose at least one seat count'), findsOneWidget);
+    expect(s.requests.where((r) => r.method == 'PUT'), isEmpty);
+  });
+
+  testWidgets('My Car Search: create with make/model, toggle and delete', (t) async {
+    tall(t);
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('tab-mysearch')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('No saved searches yet'), findsOneWidget);
+    await t.tap(find.byKey(const Key('add-search')));
+    await t.pumpAndSettle();
+    // validation: a name is required
+    await t.tap(find.byKey(const Key('s-save')));
+    await t.pumpAndSettle();
+    expect(find.text('Enter a name for this search'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('s-name')), 'Toyota hybrids');
+    await t.tap(find.byKey(const Key('s-make')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Toyota').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('s-model-Toyota')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Harrier').last);
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('s-price-max')), '30000');
+    await t.tap(find.byKey(const Key('s-fuel')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('opt-HYBRID')));
+    await t.tap(find.byKey(const Key('multi-ok')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('s-save')));
+    await t.tap(find.byKey(const Key('s-save')));
+    await t.pumpAndSettle();
+    final post =
+        jsonDecode(s.requests.lastWhere((r) => r.method == 'POST' && r.url.path.endsWith('/searches')).body) as Map;
+    expect(post['name'], 'Toyota hybrids');
+    expect(post['make'], 'Toyota');
+    expect(post['model'], 'Harrier');
+    expect(post['price_max'], 30000);
+    expect(post['fuel'], ['HYBRID']);
+    expect(post['condition'], 'any');
+    expect(find.text('Toyota hybrids'), findsOneWidget);
+    await t.tap(find.byKey(const Key('search-on-1')));
+    await t.pumpAndSettle();
+    expect((jsonDecode(s.requests.lastWhere((r) => r.method == 'PUT').body) as Map)['enabled'], false);
+    await t.tap(find.byKey(const Key('search-del-1')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('confirm-delete')));
+    await t.pumpAndSettle();
+    expect(s.searches, isEmpty);
+    expect(find.textContaining('No saved searches yet'), findsOneWidget);
+  });
+
+  test('client-side validation of filters and searches', () {
+    final f = OwnerFilters(
+      bodies: ['suv'],
+      seats: ['5'],
+      yearFrom: 2020,
+      yearTo: 2016,
+      fuels: ['HEV'],
+      options: [],
+      kmFrom: 0,
+      kmTo: 100000,
+    );
+    expect(validateFilters(f, thisYear: 2026), contains('Year'));
+    f.yearTo = null;
+    expect(validateFilters(f, thisYear: 2026), isNull);
+    f.kmFrom = 200000;
+    expect(validateFilters(f, thisYear: 2026), contains('Kms'));
+    expect(validateSearch(SavedSearch(name: 'x', model: 'RAV4'), thisYear: 2026), contains('make'));
+    expect(validateSearch(SavedSearch(name: 'x', priceMin: 9, priceMax: 1), thisYear: 2026), contains('Price'));
+    expect(validateSearch(SavedSearch(name: 'ok', make: 'Toyota', yearMin: 2016), thisYear: 2026), isNull);
   });
 
   testWidgets('settings: defaults, change price/time/recipients, save', (t) async {
@@ -292,7 +675,11 @@ void main() {
     await t.tap(find.text('OK'));
     await t.pumpAndSettle();
     expect(find.text('07:30'), findsOneWidget);
-    await t.scrollUntilVisible(find.byKey(const Key('save')), 100, scrollable: find.descendant(of: find.byType(Form), matching: find.byType(Scrollable)).first);
+    await t.scrollUntilVisible(
+      find.byKey(const Key('save')),
+      100,
+      scrollable: find.descendant(of: find.byType(Form), matching: find.byType(Scrollable)).first,
+    );
     await t.tap(find.byKey(const Key('save')));
     await t.pumpAndSettle();
     final put = s.requests.lastWhere((r) => r.method == 'PUT');
@@ -300,7 +687,7 @@ void main() {
       'max_price_nzd': 35000,
       'delivery_time': '07:30',
       'auto_enabled': true,
-      'recipients': ['one@example.com', 'two@example.com']
+      'recipients': ['one@example.com', 'two@example.com'],
     });
     expect(find.textContaining('Next Scheduled Update: 2026-12-03 07:30'), findsOneWidget);
   });
@@ -317,7 +704,11 @@ void main() {
     await t.tap(find.byKey(const Key('add-email')));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('email-1')), 'TWO@example.com');
-    await t.scrollUntilVisible(find.byKey(const Key('save')), 100, scrollable: find.descendant(of: find.byType(Form), matching: find.byType(Scrollable)).first);
+    await t.scrollUntilVisible(
+      find.byKey(const Key('save')),
+      100,
+      scrollable: find.descendant(of: find.byType(Form), matching: find.byType(Scrollable)).first,
+    );
     await t.tap(find.byKey(const Key('save')));
     await t.pumpAndSettle();
     expect(find.textContaining('Duplicate email address'), findsOneWidget);
@@ -338,6 +729,7 @@ void main() {
   });
 
   testWidgets('potential list says it shows only the closest matches', (t) async {
+    tall(t);
     final s = FakeServer()
       ..cars = []
       ..potentialTotal = 37
@@ -345,39 +737,47 @@ void main() {
         for (final i in [7, 8])
           {
             'id': i,
-            'name': 'Kia Seltos LX $i',
+            'name': 'Kia Niro Hybrid $i',
             'year': 2022,
             'odometer_km': 40000,
-            'fuel': 'Petrol',
+            'fuel': 'Hybrid',
             'price_nzd': 25000,
             'price_includes_orc': true,
             'url': 'https://synthetic.acf.test/car/$i/x',
             'classification': 'potential',
             'uncertainties': ['Blind Spot Monitoring not verified'],
-          }
+          },
       ];
     await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
     await t.pumpAndSettle();
     expect(find.textContaining('The 2 closest of 37'), findsOneWidget);
   });
 
-  testWidgets('about tab explains sources and criteria in Vietnamese', (t) async {
+  testWidgets('Guide tab explains sources, filters and rules in Vietnamese from live server data', (t) async {
     final s = FakeServer();
     await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('tab-about')));
+    await t.tap(find.byKey(const Key('tab-guide')));
     await t.pumpAndSettle();
+    expect(find.text('Smart Car Finder - Guide'), findsOneWidget);
     expect(find.text('Ứng dụng này làm gì?'), findsOneWidget);
-    await t.scrollUntilVisible(find.textContaining('320 xe được kiểm tra'), 300, scrollable: find.byType(Scrollable).last);
-    expect(find.text('Andrew Simms — www.andrewsimms.co.nz'), findsOneWidget);
-    expect(find.textContaining('320 xe được kiểm tra'), findsOneWidget);
-    await t.scrollUntilVisible(find.textContaining('Trade Me Motors: không có cách lấy dữ liệu hợp lệ'), 300,
-        scrollable: find.byType(Scrollable).last);
-    expect(find.textContaining('Trade Me Motors: không có cách lấy dữ liệu hợp lệ'), findsOneWidget);
-    await t.scrollUntilVisible(find.textContaining('Giá lăn bánh'), 300, scrollable: find.byType(Scrollable).last);
-    expect(find.textContaining('không quá NZD \$30,000'), findsOneWidget);
-    await t.scrollUntilVisible(find.textContaining('CHỈ KHI có ít nhất một xe'), 300, scrollable: find.byType(Scrollable).last);
-    expect(find.textContaining('lúc 08:00 (giờ Auckland)'), findsOneWidget);
+    final sc = find.descendant(of: find.byType(GuideTab), matching: find.byType(Scrollable)).first;
+    await t.scrollUntilVisible(find.byKey(const Key('src-andrewsimms')), 120, scrollable: sc);
+    expect(find.textContaining('320 tin rao'), findsOneWidget);
+    await t.scrollUntilVisible(find.byKey(const Key('guide-trademe')), 120, scrollable: sc);
+    expect(find.textContaining('Trade Me: CHƯA kết nối'), findsOneWidget);
+    await t.scrollUntilVisible(find.byKey(const Key('src-kianz')), 120, scrollable: sc);
+    expect(find.textContaining('No national used-car listing exists'), findsOneWidget);
+    await t.scrollUntilVisible(find.textContaining('Nhiên liệu: '), 120, scrollable: sc);
+    expect(find.textContaining('Nhiên liệu: Hybrid (HEV, full hybrid), Plug-in hybrid (PHEV)'), findsOneWidget);
+    await t.scrollUntilVisible(find.byKey(const Key('guide-price')), 120, scrollable: sc);
+    expect(find.textContaining('tối đa NZD \$30,000'), findsOneWidget);
+    await t.scrollUntilVisible(find.byKey(const Key('guide-lists')), 120, scrollable: sc);
+    expect(find.textContaining('Hiện tối đa 5 xe điểm cao nhất'), findsOneWidget);
+    await t.scrollUntilVisible(find.byKey(const Key('guide-last-refresh')), 120, scrollable: sc);
+    expect(find.textContaining('Refresh Now gần nhất: 2 phút 5 giây'), findsOneWidget);
+    await t.scrollUntilVisible(find.byKey(const Key('guide-email')), 120, scrollable: sc);
+    expect(find.textContaining('lúc 08:00 (giờ Auckland'), findsOneWidget);
   });
 
   testWidgets('cars tab explains Refresh Now and shows last check and last full search', (t) async {
@@ -386,21 +786,21 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Last check: 2026-12-02 07:40 NZDT'), findsOneWidget);
     expect(find.text('Last full search: 2026-12-02 07:35 NZDT'), findsOneWidget);
-    expect(find.textContaining('re-checks the cars shown here (about a minute)'), findsOneWidget);
-    await t.tap(find.byKey(const Key('tab-about')));
-    await t.pumpAndSettle();
-    expect(find.textContaining('Nút Refresh Now chỉ kiểm tra lại các xe đang hiện'), findsOneWidget);
+    expect(find.textContaining('re-checks every listing already being tracked'), findsOneWidget);
+    expect(find.textContaining('never sends email'), findsOneWidget);
   });
 
-  testWidgets('history tab shows daily operation', (t) async {
+  testWidgets('history tab shows the kind and duration of each run', (t) async {
     final s = FakeServer();
     await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
     await t.pumpAndSettle();
     await t.tap(find.text('History'));
     await t.pumpAndSettle();
-    expect(find.textContaining('2026-12-02 07:15 NZDT'), findsOneWidget);
+    expect(find.textContaining('2026-12-02 07:15 NZDT  ·  Daily search'), findsOneWidget);
     expect(find.textContaining('Collected 89 · Confirmed 1 · Potential 3 · Removed 2'), findsOneWidget);
     expect(find.textContaining('Email: sent'), findsOneWidget);
+    expect(find.textContaining('Refresh Now'), findsWidgets);
+    expect(find.textContaining('Took 2 min 05 s · checked 40 · changed 2'), findsOneWidget);
   });
 
   testWidgets('offline shows an error and retry, never fake data', (t) async {
