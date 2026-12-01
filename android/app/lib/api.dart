@@ -608,13 +608,15 @@ class ApiClient {
     }
     if (r.statusCode >= 200 && r.statusCode < 300) return data;
     final detail = data is Map && data['detail'] != null ? _detail(data['detail']) : 'HTTP ${r.statusCode}';
-    if (r.statusCode == 401)
+    if (r.statusCode == 401) {
       throw ApiException(L.t('Your device is not signed in.', 'Thiết bị chưa đăng nhập.'), status: 401);
-    if (r.statusCode == 429)
+    }
+    if (r.statusCode == 429) {
       throw ApiException(
         L.t('Too many requests. Please try again later.', 'Quá nhiều yêu cầu. Vui lòng thử lại sau.'),
         status: 429,
       );
+    }
     throw ApiException(detail, status: r.statusCode);
   }
 
