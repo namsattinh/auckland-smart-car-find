@@ -24,18 +24,23 @@ jobs:
     if: github.event_name != 'workflow_run'
     strategy:
       matrix:
-        include:
-          - os: ubuntu-24.04
-            shell: pwsh
-          - os: windows-2022
-            shell: powershell
+        os: [ubuntu-24.04, windows-2022]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Kit tests
-        shell: ${{ matrix.shell }}
+      - name: Kit tests (PowerShell 7)
+        if: runner.os != 'Windows'
+        shell: pwsh
         run: ./tools/transfer/tests/Test-Transfer.ps1
+      - name: Kit tests (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          git config --global user.email ci@example.com
+          git config --global user.name ci
+          powershell -NoProfile -ExecutionPolicy Bypass -File ./tools/transfer/tests/Test-Transfer.ps1
+          exit $LASTEXITCODE
 
   export:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run'
