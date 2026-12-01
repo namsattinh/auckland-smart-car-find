@@ -30,3 +30,7 @@ android/app/.flutter-plugins*
 android/app/android/local.properties
 android/app/android/.gradle/
 *.whl
+# Dual AI transfer kit (local state and packages; never committed)
+.transfer/
+transfer-out/
+!transfer/inbox/*.zip

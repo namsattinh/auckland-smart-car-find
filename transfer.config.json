@@ -1,0 +1,48 @@
+{
+  "project": "Auckland Smart Car Finder",
+  "slug": "auckland-smart-car-finder",
+  "repository": "namsattinh/auckland-smart-car-find",
+  "default_branch": "main",
+  "ci_workflow": "CI",
+  "owner_language": "Vietnamese",
+  "requirements_sources": [
+    "docs/REQUIREMENTS.md"
+  ],
+  "version_files": [
+    {
+      "path": "backend/acf/__init__.py",
+      "pattern": "__version__ = \"(.+)\""
+    }
+  ],
+  "test_commands": [
+    {
+      "name": "backend (pytest)",
+      "cwd": "backend",
+      "unix": "../.venv/bin/python -m pytest -q -o addopts= -p no:warnings",
+      "windows": "..\\.venv\\Scripts\\python.exe -m pytest -q -o addopts= -p no:warnings",
+      "requires_unix": [
+        ".venv/bin/python"
+      ],
+      "requires_windows": [
+        ".venv/Scripts/python.exe"
+      ]
+    },
+    {
+      "name": "app (flutter test)",
+      "cwd": "android/app",
+      "unix": "flutter test",
+      "windows": "flutter test",
+      "requires": [
+        "flutter"
+      ]
+    }
+  ],
+  "protected_paths": [
+    ".github/workflows/",
+    "deployment/",
+    "android/app/android/"
+  ],
+  "exclude": [],
+  "keep": [],
+  "max_file_kb": 2048
+}

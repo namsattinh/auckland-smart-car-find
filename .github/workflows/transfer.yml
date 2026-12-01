@@ -1,0 +1,104 @@
+name: Transfer
+# Dual AI Project Transfer (tools/transfer). Builds PROJECT_TRANSFER.zip for ChatGPT after every CI run on
+# main, and imports CHATGPT_UPDATE.zip files uploaded to transfer/inbox/ into a validated
+# chatgpt/import-* branch. Nothing here merges into main or deploys.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ['transfer/inbox/**', 'tools/transfer/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+  checks: read
+concurrency:
+  group: transfer-${{ github.event_name }}
+  cancel-in-progress: false
+jobs:
+  kit-tests:
+    # the kit itself, on PowerShell 7 (Linux) and Windows PowerShell 5.1
+    if: github.event_name != 'workflow_run'
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            shell: pwsh
+          - os: windows-2022
+            shell: powershell
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kit tests
+        shell: ${{ matrix.shell }}
+        run: ./tools/transfer/tests/Test-Transfer.ps1
+
+  export:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 30
+      - name: Collect CI results for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          mkdir -p transfer-out
+          gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?per_page=100" \
+            --jq '{results: [.check_runs[] | select(.app.slug == "github-actions") | {name: .name, status: (.conclusion // .status), detail: ("GitHub check " + (.completed_at // "running")), seconds: 0}]}' \
+            > transfer-out/ci-results.json
+          cat transfer-out/ci-results.json
+      - name: Build PROJECT_TRANSFER.zip
+        shell: pwsh
+        run: ./tools/transfer/Export-Project.ps1 -NoDocUpdate -TestResultsJson transfer-out/ci-results.json -OutFile transfer-out/PROJECT_TRANSFER.zip -Note "CI export"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROJECT_TRANSFER
+          path: transfer-out/PROJECT_TRANSFER.zip
+          retention-days: 14
+
+  import:
+    # CHATGPT_UPDATE.zip uploaded to transfer/inbox/ through the GitHub website
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: kit-tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Import every package in transfer/inbox
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git config user.name 'transfer-bot'
+          git config user.email 'transfer-bot@users.noreply.github.com'
+          $zips = @(Get-ChildItem transfer/inbox -Filter *.zip -ErrorAction SilentlyContinue)
+          if (-not $zips.Count) { Write-Host 'inbox empty'; exit 0 }
+          $tmp = Join-Path $env:RUNNER_TEMP 'inbox'; New-Item -ItemType Directory -Force $tmp | Out-Null
+          foreach ($z in $zips) { Copy-Item $z.FullName $tmp }
+          # consume the inbox on main first (the package itself is never kept in the repository)
+          git rm -q transfer/inbox/*.zip
+          git commit -q -m "Transfer: consume ChatGPT package(s) from the inbox"
+          git push -q origin HEAD:main
+          $failed = 0
+          foreach ($z in Get-ChildItem $tmp -Filter *.zip) {
+            git switch -q main
+            # tests run in the CI workflow for the pushed branch (dispatched below)
+            ./tools/transfer/Import-Project.ps1 -Package $z.FullName -SkipTests -Push
+            if ($LASTEXITCODE -ne 0) { $failed++; continue }
+            $branch = git rev-parse --abbrev-ref HEAD
+            gh workflow run 'CI' --ref $branch
+            Write-Host "::notice title=ChatGPT import::$($z.Name) -> $branch (CI started; Claude integrates it on RESUME PROJECT)"
+          }
+          if ($failed) { Write-Host "::error title=ChatGPT import::$failed package(s) rejected; see the log"; exit 1 }

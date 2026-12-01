@@ -6,6 +6,7 @@
 #   - Android SDK command-line tools + platform-tools at $ANDROID_HOME (default /opt/android-sdk)
 #   - Gradle: Maven Central mirror init script ONLY if Maven Central is unreachable from this machine
 #   - Flutter packages (pub get)
+#   - PowerShell 7 (pinned, SHA-256 verified) at /opt/powershell for the Dual AI transfer kit (tools/transfer)
 # Usage: bash scripts/setup_dev_env.sh [--no-android]     (safe to run repeatedly; fast when already set up)
 set -euo pipefail
 
@@ -13,6 +14,8 @@ FLUTTER_VERSION=3.47.9
 FLUTTER_SHA256=25ed8c3c29d51a7353f2a944310b478af8214920639524b19c50a19e6c044c5a
 ANDROID_CLT=commandlinetools-linux-16111833_latest.zip
 UV_VERSION=0.9.13
+PWSH_VERSION=7.4.6
+PWSH_SHA256=6f6015203c47806c5cc444c19d8ed019695e610fbd948154264bf9ca8e157561
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 FLUTTER_DIR=${ACF_FLUTTER_DIR:-/opt/flutter}
 ANDROID_HOME=${ANDROID_HOME:-/opt/android-sdk}
@@ -34,6 +37,19 @@ fi
 log "syncing hash-pinned backend dependencies"
 VIRTUAL_ENV="$ROOT/.venv" uv pip sync -q "$ROOT/backend/requirements.txt" "$ROOT/backend/requirements-dev.txt"
 VIRTUAL_ENV="$ROOT/.venv" uv pip install -q shellcheck-py==0.11.0.1 2>/dev/null || true
+
+# ---- PowerShell 7 (tools/transfer: Export/Import/Save-Progress) -----------------------------------------
+# shellcheck disable=SC2016  # the PowerShell expression is meant literally
+if ! command -v pwsh >/dev/null 2>&1 || ! pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()' 2>/dev/null | grep -q "^$PWSH_VERSION$"; then
+  log "installing PowerShell $PWSH_VERSION"
+  tmp=$(mktemp -d)
+  curl -fsSL --retry 4 -o "$tmp/pwsh.tgz" \
+    "https://github.com/PowerShell/PowerShell/releases/download/v$PWSH_VERSION/powershell-$PWSH_VERSION-linux-x64.tar.gz"
+  echo "$PWSH_SHA256  $tmp/pwsh.tgz" | sha256sum -c - >/dev/null
+  mkdir -p /opt/powershell && tar -xzf "$tmp/pwsh.tgz" -C /opt/powershell && chmod +x /opt/powershell/pwsh
+  ln -sf /opt/powershell/pwsh /usr/local/bin/pwsh 2>/dev/null || true
+  rm -rf "$tmp"
+fi
 
 # ---- Flutter SDK ----------------------------------------------------------------------------
 if [ ! -x "$FLUTTER_DIR/bin/flutter" ] || ! "$FLUTTER_DIR/bin/flutter" --version 2>/dev/null | grep -q "Flutter $FLUTTER_VERSION "; then

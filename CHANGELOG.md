@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — 2026-12-02 (tooling only; no app/backend change, no deploy)
+- Dual AI Project Transfer kit `tools/transfer/` (Claude Code ⇄ ChatGPT): Export-Project.ps1 (PROJECT_TRANSFER.zip),
+  Import-Project.ps1 (validated, conflict-checked, backed-up import on a `chatgpt/import-*` branch with rollback),
+  Save-Progress.ps1 (milestone checkpoints; unfinished work on `wip/` branches), Install-Transfer.ps1 (reuse in other
+  projects), managed documents (PROJECT_REQUIREMENTS/PROJECT_STATUS/HANDOVER/TASKS/CLAUDE/CHATGPT), GitHub workflow
+  *Transfer* (export artifact after CI, import from `transfer/inbox/`), 65 kit tests on PowerShell 7 and 5.1.
+- CI also runs on `chatgpt/**` and `wip/**` branches (never deploys from them). Dev setup installs PowerShell 7.4.6.
+
 ## v3.2.0 — 2026-12-01 (owner feedback on the phone)
 - App language: Settings → Language (English / Tiếng Việt, default English, remembered on the phone). Every app text,
   filter choice, open-item note, error message and the Guide tab follow the choice; Material dialogs too

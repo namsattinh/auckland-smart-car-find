@@ -2,7 +2,8 @@ name: CI
 # Backend tests, code quality, security checks, Flutter tests, APK build and a real VM install test.
 on:
   push:
-    branches: [main]
+    # main + the Dual AI transfer branches (ChatGPT imports, unfinished-work checkpoints); only main can deploy
+    branches: [main, 'chatgpt/**', 'wip/**']
   pull_request:
   workflow_dispatch:
 permissions:
