@@ -7,6 +7,10 @@ on:
       version:
         description: "Version, e.g. v1.0.0 (must match backend/acf/__init__.py and pubspec.yaml)"
         required: true
+  workflow_call:  # used by auto-deploy.yml after CI is green
+    inputs:
+      version: { type: string, required: true }
+      sha: { type: string, required: false, default: "" }
 permissions:
   contents: write
 concurrency:
@@ -22,7 +26,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
-        with: { persist-credentials: false }
+        with: { persist-credentials: false, ref: "${{ inputs.sha || github.sha }}" }
       - name: Check versions
         env: { V: "${{ inputs.version }}" }
         run: |
@@ -65,9 +69,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ inputs.version }}
+          SHA: ${{ inputs.sha || github.sha }}
         run: |
           notes="Backend: acf-$V.tar.gz (sha256 $(cut -d' ' -f1 dist/acf-$V.tar.gz.sha256))
           APK: auckland-smart-car-finder-$V.apk (sha256 $(cut -d' ' -f1 dist/auckland-smart-car-finder-$V.apk.sha256))
           See CHANGELOG.md."
-          gh release create "$V" --title "Auckland Smart Car Finder $V" --notes "$notes" --target "$GITHUB_SHA" \
+          gh release create "$V" --title "Auckland Smart Car Finder $V" --notes "$notes" --target "$SHA" \
             dist/acf-$V.tar.gz dist/acf-$V.tar.gz.sha256 dist/auckland-smart-car-finder-$V.apk dist/auckland-smart-car-finder-$V.apk.sha256

@@ -1,0 +1,57 @@
+name: Auto release and deploy
+# Owner decision 2026-12-01: after CI is fully green on main, publish and deploy automatically when the version in
+# backend/acf/__init__.py has no GitHub release yet. Same safety as the manual path: the Release workflow builds the
+# signed APK and the backend tarball from the exact CI-tested commit; the Deploy workflow re-checks that every CI
+# check on that commit (incl. the real VM e2e) is green, deploys through the acfdeploy forced command, reports NASDAQ
+# health before/after and rolls back automatically if the new version does not serve.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: auto-deploy
+  cancel-in-progress: false
+jobs:
+  plan:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+      sha: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with: { persist-credentials: false, ref: "${{ github.event.workflow_run.head_sha }}" }
+      - id: v
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          v="v$(sed -n 's/^__version__ = "\(.*\)"/\1/p' backend/acf/__init__.py)"
+          [[ "$v" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad version $v"; exit 1; }
+          grep -q "^version: ${v#v}+" android/app/pubspec.yaml || { echo "pubspec version differs from $v"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$v" >/dev/null 2>&1; then
+            echo "release=false" >> "$GITHUB_OUTPUT"; echo "$v is already released: nothing to deploy"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"; echo "$v is new: release and deploy"
+          fi
+  release:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      sha: ${{ needs.plan.outputs.sha }}
+    secrets: inherit
+  deploy:
+    needs: [plan, release]
+    uses: ./.github/workflows/deploy.yml
+    with:
+      action: deploy
+      version: ${{ needs.plan.outputs.version }}
+      confirm: I APPROVE deploy ${{ needs.plan.outputs.version }}
+    secrets: inherit

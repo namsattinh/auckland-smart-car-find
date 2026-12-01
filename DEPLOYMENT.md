@@ -35,6 +35,14 @@ Android release signing key, once (`deployment/oci/acf_android_signing_setup.sh`
 bash ~/.auckland-smart-car-finder/src/deployment/oci/acf_android_signing_setup.sh
 ```
 
+## Automatic release and deploy (owner decision 2026-12-01)
+`.github/workflows/auto-deploy.yml` runs after every successful CI run on `main` (push). If the version in
+`backend/acf/__init__.py` (and the matching `pubspec.yaml`) has no GitHub release yet, it calls the Release workflow for
+the exact CI-tested commit (signed APK + backend tarball), then the Deploy workflow (all CI checks on the tagged commit
+must be green incl. `vm-e2e`; NASDAQ health before/after; automatic rollback if the new version does not serve).
+Bumping the version is therefore the deploy decision. Unchanged version = nothing is deployed. The manual workflows
+below remain available (e.g. for a rollback).
+
 ## Day-to-day (GitHub Actions)
 - **Release**: Actions → Release → `vX.Y.Z`. The version must match `backend/acf/__init__.py` and `android/app/pubspec.yaml`. It publishes the backend tarball, the release-signed APK and SHA-256s.
 - **Deploy**: Actions → Deploy backend → `deploy`, `vX.Y.Z`, confirm `I APPROVE deploy vX.Y.Z`. It is refused unless every check on that commit is green, including `vm-e2e`. The VM reports NASDAQ `/healthz` before and after.

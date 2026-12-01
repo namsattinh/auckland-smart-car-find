@@ -17,6 +17,11 @@ on:
       confirm:
         description: "Type: I APPROVE <action> <version>"
         required: true
+  workflow_call:  # used by auto-deploy.yml: deploy right after the release of a CI-green version
+    inputs:
+      action: { type: string, required: true }
+      version: { type: string, required: true }
+      confirm: { type: string, required: true }
 permissions:
   contents: read
   actions: read
@@ -40,7 +45,9 @@ jobs:
           [ "$C" = "I APPROVE $A $V" ] || { echo "approval phrase does not match"; exit 1; }
           [ "$A" = status ] && exit 0
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$V" --jq .sha)
-          gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs" --jq '.check_runs[] | "\(.name) \(.conclusion)"' | tee checks.txt
+          # every check on that commit must be green, except the jobs of this very workflow run (still running)
+          gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?per_page=100" \
+            --jq ".check_runs[] | select(.details_url | contains(\"/runs/$GITHUB_RUN_ID/\") | not) | \"\\(.name) \\(.conclusion)\"" | tee checks.txt
           if grep -v -E ' (success|skipped|neutral)$' checks.txt | grep -q .; then echo "CI is not green for $V"; exit 1; fi
           grep -q '^vm-e2e success$' checks.txt || { echo "vm-e2e has not passed for $V"; exit 1; }
       - name: Download release
