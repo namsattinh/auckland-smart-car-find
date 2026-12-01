@@ -142,3 +142,20 @@ def test_discovery_pages_and_year_prefilter():
     p = P({}, lp)
     refs = p.discover(make_client(p, S))
     assert sorted(r.source_listing_id for r in refs) == ["1", "3"]
+
+
+def test_unknown_fuel_field_falls_back_to_the_dealer_title():
+    """Real case (2026-12-01): Haval H6 HEV / Tank 300 pages say "fuelType": "Unknown"; the title states it."""
+    from acf.providers.andrewsimms import _fuel_from_title
+
+    pg = (
+        page()
+        .replace('"fuelType": "Hybrid"', '"fuelType": "Unknown"')
+        .replace("Kia Sportage Earth 1.6PHT/6AT", "Haval H6 Facelift Ultra HEV 1.5P 4X2 5Dr Wagon")
+    )
+    r = fetch({"4086323": pg})
+    assert r.outcome == PageOutcome.ACTIVE and r.listing.fuel == "Hybrid"
+    assert _fuel_from_title("2026 GWM Tank 300 Lux 2.4D 9A 5Dr SUV") == "Diesel"
+    assert _fuel_from_title("2024 Outlander VRX PHEV 4WD") == "PHEV"
+    assert _fuel_from_title("2023 Kona Elite 2.0P") == "Petrol"
+    assert _fuel_from_title("2022 Seltos LX") is None  # nothing stated: stays unknown (not guessed)

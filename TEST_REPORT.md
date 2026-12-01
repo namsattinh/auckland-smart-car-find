@@ -1,5 +1,14 @@
 # Test report
 
+## v3.0.0 (2026-12-01, development sandbox) — EXECUTED
+| Suite | Tests | Result |
+|---|---|---|
+| backend (synthetic) | **225** | **225 passed**; ruff check + format clean. New: HEV/PHEV powertrain rules (incl. cited GWM Haval H6 HEV), size vs Evoque, seats, km hard filter, colour rule (black/blue variants, two-tone, unknown), advertised-price rule, score rubric + completeness + tie-break, owner filter API (validate/save/re-filter/re-check), My Car Search (CRUD, validation, dedup, email section), Refresh Now = all tracked listings with per-source progress/ETA, incremental daily search, Trade Me alert parsing (IMAP read-only, sender check, tracking parameters), `/about` live data, Andrew Simms fuel fallback from the dealer title |
+| Flutter | **23** | **23 passed**; `flutter analyze` clean. New: filter check-box lists + Update (PUT body, empty-list refusal), live progress/ETA/per-source lines and total time, reconnect to a running job, three lists with score/evidence and ORC wording, My Car Search create (make → model) / toggle / delete, Guide tab from live data (Vietnamese), author marquee animation, history kind + duration, UTF-8 decoding |
+| Real data (no mocks) | Refresh Now on 86 tracked listings | **139.8 s**, peak RSS 70 MB, 76 active, 1 expired, 9 verification failures → 8 fixed by the fuel fallback (PROVIDER_COVERAGE.md) |
+| CI | vm-e2e (real sshd, deploy, pre-deploy backup + restore drill, rollback, resource report) | see GitHub checks for the release commit |
+
+
 ## V2.4.0 (2026-12-01, development sandbox) — EXECUTED
 | Suite | Tests | Result |
 |---|---|---|

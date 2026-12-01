@@ -5,19 +5,24 @@ Read first: `REQUIREMENTS.md` (owner's authoritative requirements: master prompt
 
 ## What this is
 An independent application (own repo, DB, services, scheduler, credentials, APK) that finds **real, currently active,
-verified** SUV listings in Auckland matching the owner's requirements, shows them in a Flutter Android app (tabs:
-Cars, Settings, History) and emails the list daily at a configurable Pacific/Auckland time.
+verified** used cars in Auckland matching the owner's requirements (default: hybrid SUV ≥ Evoque size), shows them in
+a Flutter Android app (tabs: Cars, My Search, Settings, History, Guide) and emails the list daily at a configurable
+Pacific/Auckland time (default 08:00).
 It shares only the Oracle VM (and, if the owner approves, the existing HTTPS endpoint) with NASDAQ Scanner.
 
 ## Non-negotiable rules
 - **Accuracy over quantity.** Never fabricate listings, specifications, test results, deployments or email delivery.
   Unknown ≠ no. Missing mandatory evidence ⇒ at most "potential", never "confirmed".
-- Mandatory: Auckland; SUV/crossover; year ≥ 2016; drive-away price (price + mandatory ORC) ≤ configured max
-  (default NZD 30,000); touchscreen, Adaptive Cruise Control, Blind Spot Monitoring, AEB each **evidenced**.
+- Authoritative requirements: `docs/REQUIREMENTS.md` (owner's complete document + the 2026-12-01 amendment).
+  Mandatory (docs/MATCHING.md): Auckland; body from the Cars-tab filter (default SUV ≥ Range Rover Evoque 2013 TD4 by
+  length AND wheelbase); seats (default 5/7); year (default ≥ 2016); odometer (default 0–100,000 km, hard filter);
+  fuel (default full hybrid HEV + PHEV); options (default touchscreen, ACC, BSM, AEB) each **evidenced**;
+  **advertised price** ≤ max (default NZD 30,000; ORC never added or subtracted, shown separately); exterior colour
+  not black/blue (any variant; unknown colour ⇒ never confirmed). Filter = `acf/filters.py`, stored server-side.
   Cruise control ≠ ACC; parking sensors ≠ BSM; collision warning ≠ AEB; navigation/CarPlay ≠ touchscreen.
 - Three levels (docs/MATCHING.md): **confirmed** (all mandatory evidenced), **potential** (basics met, verified active,
-  advertised price within budget, no confirmed failure, but equipment/ORC uncertain — shown in a separate section with
-  the open items), **rejected** (confirmed failure). Unverified availability is never shown. Missing ad text ≠ absence.
+  advertised price within budget, no confirmed failure, but some mandatory item not evidenced — shown in a separate
+  section with the open items), **rejected** (confirmed failure). Unverified availability is never shown. Missing ad text ≠ absence.
 - Two databases: listings (`vehicle_listings`…) and the **Vehicle Knowledge Database** (`acf/data/vehicle_knowledge.json`
   → `vehicle_variants`/`variant_equipment`; STANDARD/OPTIONAL/NOT_AVAILABLE/UNKNOWN; JDM ≠ NZ-new). Exact-variant
   official standard equipment may confirm a feature (INFERRED_FROM_STANDARD_SPECIFICATION); OPTIONAL needs per-car
@@ -29,21 +34,26 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   proof of sale.
 - Only legitimate data access: official APIs/feeds, or public pages where robots.txt and terms permit. Never bypass
   CAPTCHA, auth, rate limits or bot protection. Record unavailable sources in `providers/registry.py` + PROVIDER_COVERAGE.md.
-- Email: sections CONFIRMED MATCHES / POTENTIAL MATCHES - NOT FULLY VERIFIED; exactly six fields per vehicle (name,
-  odometer, fuel, year, price — "+ on-road costs (unknown)" when ORC unknown — link); no photos/ads/scores; one message
+- Email: sections Confirmed / My Car Search / Potential (not fully verified); exactly six fields per vehicle (name,
+  odometer, fuel, year, advertised price with the ORC status, link); no photos/ads/scores; no car twice; one message
   per recipient; at most one daily email per Auckland date; "accepted" ≠ delivered.
-- **Owner rules (2026-12-01):** send **no email** unless at least one confirmed match exists (also none on collection
-  failure; `ACF_EMAIL_ONLY_CONFIRMED`); app and email show only the **2 closest potential matches** (fewest open items;
-  `ACF_POTENTIAL_SHOWN`). The app has an About tab ("Giới thiệu") written in **Vietnamese** by owner request
-  (sources, criteria, result levels, email rule) — keep it in sync with providers and matching rules.
-  **Refresh Now = quick check** (owner choice A): re-checks only the cars the app shows (confirmed + closest potential,
-  ~1 min, `pipeline.quick_check`, run kind `quick`); the full search of every listing stays the daily job, and Refresh
-  Now falls back to a full search only when the last full search is older than `ACF_VERIFY_MAX_AGE_HOURS`.
+- **Owner rules (2026-12-01):** lists = Confirmed (best 5 by score, `ACF_CONFIRMED_SHOWN`), **My Car Search
+  Matches** (owner's saved searches, unlimited, `acf/mysearch.py`), Closest Potential (10, `ACF_POTENTIAL_SHOWN`).
+  Email at most once per recipient per Auckland date and **only if ≥ 1 verified Confirmed or My Car Search match**
+  (none on collection failure; `ACF_EMAIL_ONLY_CONFIRMED`); emailed links re-checked within 60 min before sending.
+  **Refresh Now** (`pipeline.recheck_tracked`, kind `refresh`) re-checks every listing tracked in the DB at job start,
+  never discovers, never emails; live per-source progress + ETA from measured pace (`acf/jobs.py`); 1–5 min target.
+  The daily search (`run_collection`) discovers incrementally with bounded parallelism. Cars-tab **Update** saves the
+  filter, re-filters stored data at once and queues a re-check (no discovery). App tabs: Cars, My Search, Settings,
+  History, **Guide** (Vietnamese, built from live `/about` data — keep it in sync), author marquee "Johnny_Vu".
+- **Trade Me:** only via the owner's own saved-search alert e-mails read over IMAP from a dedicated Gmail
+  (`providers/trademe_email.py`, `acf-admin set-trademe-mail`); never request trademe.co.nz; such listings are at
+  most potential.
 - Security: no secrets in git; `.env.example` only; device tokens stored hashed; HTTPS only; synthetic test data only.
 - **NASDAQ Scanner protection:** never modify its repo, files (`/opt|/var/lib|/etc/nasdaq-scanner-v2`, `nsv2*` units,
   `/etc/nsv2-caddy`), DB, ports (8731) or credentials — except the single owner-approved, auto-rolled-back Caddy route
   (`deployment/vm/acf_caddy_route.sh`). Verify NASDAQ health before/after any VM change. $0 cost; no new VM.
-- Communicate with the owner in Vietnamese; code/docs/UI/email in English (except the Vietnamese About tab). Owner times Pacific/Auckland.
+- Communicate with the owner in Vietnamese; code/docs/UI/email in English (except the Vietnamese Guide tab). Owner times Pacific/Auckland.
 
 ## Autonomous operation and environment management (owner directive, 2026-12-01)
 The owner is the product owner, not the technical operator. Claude is developer, sysadmin, DevOps, QA and release engineer.

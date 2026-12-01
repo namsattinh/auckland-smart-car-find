@@ -1,11 +1,18 @@
 # Daily scheduler (Pacific/Auckland)
 
 The worker (`acf-worker`, systemd `Restart=always`) wakes every 15 s and runs `Worker.tick()`:
-1. It runs one queued manual refresh, if any. Refresh Now never sends an email. Since v2.4.0 (owner choice A) Refresh Now
-   is a **quick check**: it re-fetches only the cars the app shows (all confirmed + the `ACF_POTENTIAL_SHOWN` closest
-   potential matches), and if one is gone it also checks the car that moves up (up to 5 rounds). It takes about a minute
-   and is recorded as a `collection_runs` row with `kind='quick'`. It runs the full search instead when no full search
-   finished within `ACF_VERIFY_MAX_AGE_HOURS` (26 h). Quick checks are excluded from the daily lead-time estimate.
+1. It runs one queued job (Refresh Now, or the re-check queued by the Cars-tab **Update** / a My Car Search change).
+   Refresh Now (`pipeline.recheck_tracked`, run kind `refresh`) re-fetches **every listing already tracked in the
+   database at job start** — confirmed, potential, My Car Search candidates and listings whose rejection could change
+   on a re-check (price, unknown basics) — and **never discovers** new listings or sends email. Sources run in
+   parallel (`ACF_MAX_PARALLEL_SOURCES`, 3), each host at most one request per `ACF_HTTP_MIN_INTERVAL_S` (3 s).
+   Progress (`acf/jobs.py`) is written to `scheduled_jobs.progress_json` every 2 s: per-source status/done/total,
+   elapsed, and an ETA computed only from the measured per-listing pace (`MIN_SAMPLES` = 3; "estimating" before).
+   The app polls every 3 s, reconnects to a running job after a restart, and shows the total time, which is also
+   stored in `collection_runs.duration_s` (History). Typical: 1–5 min.
+   The **daily search** (`pipeline.run_collection`, kind `scheduled`) discovers new listings on every source,
+   fetches only new or changed listings plus tracked ones (incremental), and skips listings already known to be
+   permanently irrelevant while still listed.
 2. It advances the daily report for today's Auckland date (table `daily_reports`, one row per date).
 
 ## State machine
@@ -18,7 +25,7 @@ The worker (`acf-worker`, systemd `Restart=always`) wakes every 15 s and runs `W
 | DST end (first Sunday of April, 02:00–02:59 occurs twice) | First occurrence (NZDT) |
 | Collection start | delivery − lead, where lead = 1.5 × slowest of the last 7 runs + 5 min, clamped to [20, 120] min (45 min before any run has been measured) |
 | Collection finishes late | Email sent as soon as verified results are ready (never with unverified data); the delay is recorded in `note` |
-| Pre-send | Every confirmed listing is re-fetched; only listings verified within the last 60 min are emailed |
+| Pre-send | Every listing to be emailed is re-fetched (up to 4 rounds, so a car moving up is also checked); only listings verified within the last 60 min are emailed |
 | Time changed while pending/collecting/ready | The new time is used |
 | Time changed to a time already passed today (before today's report started) | Next delivery is tomorrow, with no immediate email (tracked via kv `schedule_changed_at`) |
 | Time changed after today's email | Applies from tomorrow; no second email for the same date |
@@ -27,9 +34,9 @@ The worker (`acf-worker`, systemd `Restart=always`) wakes every 15 s and runs `W
 | Worker restart mid-send | Delivery rows still `sending` → `unknown`, **not re-sent** (avoids duplicates) |
 | Automatic switch OFF | No report created; pending/ready reports → skipped; manual refresh still works |
 | No recipients | List still updated; report `skipped` ("no email recipients configured") |
-| No confirmed match (owner rule 2026-12-01, `ACF_EMAIL_ONLY_CONFIRMED=1`) | No email; report `skipped` ("no confirmed matches; no email sent"). The app still shows the 2 closest potential matches |
+| No confirmed and no My Car Search match (`ACF_EMAIL_ONLY_CONFIRMED=1`) | No email; report `skipped` ("no confirmed or My Car Search match; no email sent"). The app still shows the closest potential matches |
 | Collection failed (same owner rule) | No email; report `skipped` ("collection failed; no email sent"); visible in the app's History tab |
-| Email content | Confirmed matches + the `ACF_POTENTIAL_SHOWN` (2) closest potential matches |
+| Email content | The best `ACF_CONFIRMED_SHOWN` (5) confirmed + all My Car Search Matches + the `ACF_POTENTIAL_SHOWN` (10) closest potential; no car twice; six fields per car |
 | Collection failed (all sources) | Short failure notice, never "No matching vehicles found today" |
 | Partial source failure | List sent with a one-line partial-coverage note |
 | Manual refresh running at collection time | Scheduled collection waits (DB unique index on running jobs) |

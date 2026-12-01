@@ -46,8 +46,8 @@ install -d -m 0750 -o root -g acf "$ETC"
 if [ ! -x "$OPT/bin/uv" ] || ! "$OPT/bin/uv" --version | grep -q "$UV_VER"; then
   arch=$(uname -m)
   tmp=$(mktemp -d)
-  curl -fsSLo "$tmp/uv.tgz" "https://github.com/astral-sh/uv/releases/download/$UV_VER/uv-$arch-unknown-linux-gnu.tar.gz"
-  curl -fsSLo "$tmp/uv.tgz.sha256" "https://github.com/astral-sh/uv/releases/download/$UV_VER/uv-$arch-unknown-linux-gnu.tar.gz.sha256"
+  curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 -o "$tmp/uv.tgz" "https://github.com/astral-sh/uv/releases/download/$UV_VER/uv-$arch-unknown-linux-gnu.tar.gz"
+  curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 -o "$tmp/uv.tgz.sha256" "https://github.com/astral-sh/uv/releases/download/$UV_VER/uv-$arch-unknown-linux-gnu.tar.gz.sha256"
   (cd "$tmp" && sed "s#\\S*uv-$arch-unknown-linux-gnu.tar.gz#uv.tgz#" uv.tgz.sha256 | sha256sum -c -) >/dev/null || die "uv checksum mismatch"
   tar -xzf "$tmp/uv.tgz" -C "$tmp"
   install -m 0755 "$tmp/uv-$arch-unknown-linux-gnu/uv" "$OPT/bin/uv"

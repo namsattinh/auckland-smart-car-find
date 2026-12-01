@@ -322,6 +322,13 @@
    "type": "manufacturer",
    "publisher": "Kia New Zealand",
    "retrieved": "2026-12-01"
+  },
+  "gwm-nz-haval-h6-powertrains": {
+   "url": "https://www.gwmanz.com/nz/models/suv/haval-h6/powertrains/?powertrain=hybrid",
+   "title": "HAVAL H6 Powertrains: Hybrid & PHEV | GWM New Zealand",
+   "type": "manufacturer",
+   "publisher": "GWM New Zealand",
+   "retrieved": "2026-12-01"
   }
  },
  "variants": [
@@ -1693,6 +1700,15 @@
    "class": "PHEV",
    "source": "mitsubishi-jp-faq-outlander-phev-gg",
    "evidence": "Outlander PHEV / Eclipse Cross PHEV are plug-in hybrids (model name)."
+  },
+  {
+   "id": "gwm-haval-h6-hev",
+   "make": "gwm|haval|great wall",
+   "model": "haval h6|h6",
+   "pattern": "\\bhev\\b|hybrid",
+   "class": "FULL_HEV",
+   "source": "gwm-nz-haval-h6-powertrains",
+   "evidence": "GWM NZ: 'With the HAVAL H6, move forward with a Self Charging Hybrid ... Now available as a Plug-in Hybrid (PHEV)' (range Lux HEV, Ultra HEV, Ultra PHEV). PHEV listings are matched first by the text-phev rule."
   }
  ]
 }

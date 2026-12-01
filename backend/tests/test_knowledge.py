@@ -275,3 +275,13 @@ def test_size_rule_uses_sourced_dimensions_against_the_evoque():
     assert knowledge.size_vs_reference(knowledge.dimensions("Ford", "Escape", 2020, "Hybrid"))[0] == "unknown"
     ref = knowledge.reference_vehicle()
     assert (ref["length_mm"], ref["wheelbase_mm"]) == (4355, 2660)
+
+
+def test_gwm_haval_h6_hev_is_a_cited_full_hybrid():
+    from acf.knowledge import classify_powertrain
+
+    for make, model in (("GWM", "HAVAL H6"), ("Haval", "H6")):
+        cls, _note, src = classify_powertrain(make, model, 2025, "2025 Haval H6 Facelift Ultra HEV 1.5P 4X2", "Hybrid")
+        assert cls == "FULL_HEV" and src == "gwm-nz-haval-h6-powertrains"
+    assert classify_powertrain("GWM", "HAVAL H6", 2025, "Ultra PHEV AWD", "PHEV")[0] == "PHEV"
+    assert classify_powertrain("GWM", "Tank 300", 2026, "Lux 2.4D", "Diesel")[0] == "NOT_HYBRID"

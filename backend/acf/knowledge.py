@@ -200,7 +200,7 @@ def classify_powertrain(
     for r in data.get("powertrain_rules", []):
         if r.get("make") and not re.fullmatch(r["make"], mk):
             continue
-        if r.get("model") and r["model"] != md:
+        if r.get("model") and not re.fullmatch(r["model"], md):
             continue
         if r.get("year_from") and (year is None or year < r["year_from"]):
             continue

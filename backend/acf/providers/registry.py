@@ -12,6 +12,25 @@ CHECKED = "2026-11-30"
 
 UNAVAILABLE: list[UnavailableSource] = [
     UnavailableSource(
+        "armstrongs",
+        "Armstrong's Motor Group (incl. Auckland City Toyota, Armstrong's Mazda/Nissan/Peugeot Auckland)",
+        "https://www.armstrongs.co.nz/our-vehicles/",
+        "unavailable",
+        "Terms of use 2.5(d)-(e): no 'systematic or automated data collection activities (including without limitation "
+        "scraping, data mining, data extraction and data harvesting) ... without our express written consent', and no "
+        "access 'using any robot, spider or other automated means' (robots.txt itself allows crawling).",
+        "armstrongs.co.nz/legals/terms-of-use/ (read 2026-12-01)",
+    ),
+    UnavailableSource(
+        "mitsubishinz",
+        "Mitsubishi Motors NZ (national)",
+        "https://www.mmnz.co.nz",
+        "unavailable",
+        "No national used-vehicle listing found (/used-vehicles/ and /diamond-approved/ return 404); used Mitsubishis "
+        "are listed by individual dealers.",
+        "mmnz.co.nz (checked 2026-12-01)",
+    ),
+    UnavailableSource(
         "trademe",
         "Trade Me Motors",
         "https://www.trademe.co.nz/a/motors",

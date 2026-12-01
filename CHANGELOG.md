@@ -1,5 +1,30 @@
 # Changelog
 
+## v3.0.0 — 2026-12-01 (owner's complete requirements + amendment; docs/REQUIREMENTS.md)
+- **Eligibility:** full hybrid (HEV) or plug-in hybrid (PHEV) by default (cited powertrain rules; mild hybrid ≠ HEV);
+  SUV at least the size of a Range Rover Evoque 2013 TD4 (length ≥ 4355 mm and wheelbase ≥ 2660 mm, cited
+  dimensions); seats 5/7 stated by the listing; odometer 0–100,000 km as a hard filter; **advertised price** ≤ max
+  (default NZD 30,000; on-road costs never added or subtracted, shown separately); exterior colour not black/blue in
+  any variant (unknown ⇒ never confirmed).
+- **Owner filter** on the Cars tab: drop-down check-box lists (Body, Seats, Year, Fuel, Options, Kms) stored on the
+  server; **Update** re-filters all stored listings at once and re-checks the newly relevant ones (no discovery).
+- **Score rubric** (reliability 25, running cost 20, stability 15, NVH 10, interior 10, space 10, technology 5,
+  km + value 5), neutral without evidence, with a separate evidence-completeness figure and a stable tie-break.
+- **Lists:** Confirmed (best 5), **My Car Search Matches** (unlimited), Closest Potential (10).
+- **My Car Search** tab: own saved searches (New & Used, Make, Model by make, Year, Price, Km, Body, Fuel), add /
+  edit / delete / enable / disable, stored on the server, run daily, included in the email.
+- **Refresh Now** re-checks every tracked listing (no discovery, no email) with parallel sources, live per-source
+  progress, elapsed time and an ETA from the measured pace; reconnects after an app restart; total time in History.
+- **Daily search** is incremental (only new/changed/tracked listings fetched) with bounded parallelism.
+- **Email:** only when ≥ 1 verified Confirmed or My Car Search match; ≤ 5 Confirmed + My Car Search + ≤ 10 Potential;
+  every emailed link re-checked within 60 min; no duplicates.
+- **Trade Me:** provider for the owner's own saved-search alert e-mails (IMAP, read-only; never requests
+  trademe.co.nz); `acf-admin set-trademe-mail`. Awaiting the owner's Gmail + saved searches.
+- **App:** Guide tab (renamed from About; Vietnamese; built from live server data), scrolling author line
+  (Johnny_Vu), lists update without full-screen flicker, score and evidence shown per car.
+- **Operations:** pre-deploy backup with a restore drill, version-matched dependency sync on rollback, read-only
+  resource report in the deploy log; uv download retried in the installer.
+
 ## v2.4.0 — 2026-12-01 (owner choice A; tested in development; deploy pending owner run)
 - Refresh Now is a quick check of the cars shown in the app (confirmed + 2 closest potential), about a minute instead of 25–30 minutes; if a shown car is gone, the next one is checked too. The full search stays the daily job and is the fallback when the last full search is older than 26 h.
 - `/cars` adds `last_full_search_local`; the app shows "Last check" and "Last full search", explains the button; History labels "Quick check" / "Manual full search" / "Daily"; About tab explains both.

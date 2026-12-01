@@ -1,32 +1,47 @@
 # Matching, equipment evidence and validation rules
 
-## Classification (V2: three levels)
+## Classification (three levels; upgrade 2026-12-01 + owner amendment)
 | Class | Rule | Shown |
 |---|---|---|
-| **confirmed** | Basics met (Auckland, 2016+, SUV/crossover); verified active within 26 h (app) or 60 min (email); drive-away price (price + mandatory ORC + fee allowance) known and within budget; touchscreen, ACC, BSM and AEB each **evidenced** with high confidence, either by the listing (CONFIRMED_PRESENT) or by exact-variant standard specification (INFERRED_FROM_STANDARD_SPECIFICATION) | app "Confirmed Matches", email "CONFIRMED MATCHES" |
-| **potential** | Basics met; verified active; **advertised** price within budget; no confirmed mandatory failure; but at least one mandatory item still uncertain after research. Uncertain items: equipment UNKNOWN, only indirect evidence, or on-road costs unknown. The uncertainties are listed per car | app "Potential Matches" (with an uncertainty note), email "POTENTIAL MATCHES - NOT FULLY VERIFIED" |
-| **rejected** | A confirmed mandatory failure: outside Auckland, older than 2016, over budget, not an SUV, mandatory equipment CONFIRMED_ABSENT, or sold/expired/withdrawn | never |
-| unverified | A basic fact (location, year, body, price) could not be read | never |
-| availability_unknown | Not verified active recently: temporarily unavailable, verification failed, or stale | never |
+| **confirmed** | Every mandatory rule below is evidenced; verified currently advertised within 26 h (app) or 60 min (email) | app/email "Confirmed Matches": the best `ACF_CONFIRMED_SHOWN` (5) by score |
+| **potential** | No evidenced failure, basic facts known, verified active, but at least one mandatory item not yet evidenced (listed per car as "Not yet verified: …") | app/email "Closest Potential Matches": the `ACF_POTENTIAL_SHOWN` (10) with the fewest open items |
+| **rejected** | An evidenced failure of a mandatory rule (incl. sold/expired/withdrawn) | never |
+| unverified | Location, year, body or price could not be read | never |
+| availability_unknown | Not verified active recently (temporarily unavailable, verification failed, stale) | never |
 
-Missing advertisement text is **never** evidence of absence. Unknown equipment alone never rejects a car.
+My Car Search Matches are a separate, unlimited list (`backend/acf/mysearch.py`, section below). Missing advertisement
+text is **never** evidence of absence; unknown equipment alone never rejects a car.
 
-## Mandatory rules (all must pass)
-1. The listing is `active` (see validation) and verified recently (`ACF_VERIFY_MAX_AGE_HOURS`, default 26).
-2. The location region is Auckland. It is read from the listing page. Unknown → unverified.
-3. The vehicle is an SUV or crossover. The dealer body field must contain SUV/crossover/4x4, or the model must be on the SUV model list (e.g. X-Trail 7-seat listed as "People Mover"). Hatch, sedan, van etc. → rejected.
-4. Year ≥ `ACF_MIN_YEAR` (default 2016).
-5. Budget, using the drive-away price:
-   - drive-away price = advertised price + mandatory on-road costs (ORC);
-   - the budget check also adds a regulated-fee allowance `ACF_EXTRA_FEE_ALLOWANCE_NZD` (default NZD 40, covering the Tyrewise tyre stewardship fee);
-   - over the configured maximum → rejected;
-   - ORC unknown → unverified;
-   - for 2 Cheap Cars the published ORC (NZD 755) is re-read on every run.
-6. Mandatory equipment, each with **high-confidence** evidence:
-   - touchscreen infotainment;
-   - Adaptive Cruise Control (ACC);
-   - Blind Spot Monitoring (BSM);
-   - Autonomous Emergency Braking (AEB).
+## Mandatory rules (`acf/matching.py::evaluate`)
+Owner-adjustable rules come from the Cars-tab filter (`acf/filters.py`, stored in `user_settings.filters_json`,
+changed with the app's **Update** button). Defaults are shown in brackets.
+1. **Availability:** `active` and verified within `ACF_VERIFY_MAX_AGE_HOURS` (26). Sold/expired/withdrawn → rejected.
+2. **Region:** Auckland (fixed). Unknown → unverified; elsewhere → rejected.
+3. **Body** [SUV ≥ Evoque]. Choices: SUV ≥ Evoque, RV/SUV (any size), station wagon, hatchback, sedan, coupe,
+   convertible, people mover, ute, van. "SUV ≥ Evoque" = SUV/crossover (or a station wagon / unknown body evidenced
+   as large enough) with **length ≥ 4355 mm AND wheelbase ≥ 2660 mm** (Range Rover Evoque 2013 TD4, Land Rover 2013
+   brochure; `reference_vehicle` in the knowledge DB). Dimensions come from cited knowledge entries (smallest
+   matching entry); none → "Size vs Evoque not verified" (potential); smaller → rejected.
+4. **Seats** [5, 7]. Only a seat count stated by the listing (body field, title or variant: "7 seats", "7 Seater")
+   counts. Unknown → "Seats not verified" (potential); another count → rejected.
+5. **Exterior colour** (fixed, `acf/colour.py`): black and blue in every variant (Jet Black, Ebony, Onyx, Navy,
+   Midnight Blue, Sapphire, Cobalt, Nero, Blu …) → rejected. Two-tone with black/blue (e.g. "Red with Black Roof")
+   → potential. Not stated / not a recognisable colour word / ambiguous alone (teal, aqua, midnight, dark) → potential.
+   The colour is read only from the listing, never from a trim or model name.
+6. **Year** [from 2016, to Any].
+7. **Odometer** [0–100,000 km] — a hard filter (owner amendment; replaces the old preference). Unknown → potential.
+8. **Price:** the **advertised price** ≤ the maximum in Settings [NZD 30,000]. On-road costs (ORC) are never added
+   or subtracted; when stated they are stored and shown separately. Unknown price → unverified.
+9. **Fuel / powertrain** [HEV + PHEV] (`knowledge.classify_powertrain`): cited powertrain rules
+   (Toyota THS II, Honda e:HEV, Nissan e-POWER, Kia/Hyundai HEV, Mitsubishi PHEV, "PHEV" in title/grade …) give
+   FULL_HEV / PHEV / MHEV; the listing's fuel field is trusted for non-hybrids unless the title/grade names a hybrid.
+   Mild hybrids (e.g. Suzuki Smart Hybrid) are not HEV. A hybrid of unverified type is accepted when every hybrid
+   type is selected, otherwise potential. Dealer boilerplate is ignored (only title + variant are read).
+10. **Options** [touchscreen, ACC, BSM, AEB]: every selected feature needs **high-confidence** evidence (listing
+    wording or exact-variant standard specification). Absent (listing says not fitted, or NOT_AVAILABLE and not
+    retrofittable) → rejected; unknown or only indirect → potential.
+11. **Trade Me e-mail alerts** (`trademe_email`) can never be re-checked by the app: such listings carry the open
+    item "availability not re-checked" and are at most potential.
 
 ## Equipment evidence (`backend/acf/equipment.py`)
 Evidence sources, in order:
@@ -89,19 +104,30 @@ Each unresolved mandatory item of a potential match becomes a `research_tasks` r
 - Tasks marked done are never reopened automatically.
 - Visible at `GET /api/v1/research/backlog`.
 
-## Internal score (0–100, never shown in email)
-Confirmed matches are sorted by score. Potential matches are sorted by number of open items first (fewest first), then by score.
+## Score (`acf/scoring.py`; 0–100, separate from eligibility)
 | Component | Weight | Rule |
 |---|---|---|
-| Reliability / ownership (evidence only) | 25 | From the variant's cited `reliability/assessment` characteristic: good 0.8, average 0.5, concerns 0.2. **Without evidence every vehicle gets 0.5, regardless of brand or country of origin** (no Japanese/Korean/European tiers). |
-| Powertrain | 15 | Hybrid/PHEV 1.0, Petrol 0.7, EV 0.6, Diesel 0.5 |
-| Year | 15 | linear from min year to current year |
-| Odometer | 15 | ≤ 100,000 km: 1.0 → 0.4 linearly; above: 0.4 → 0 by 200,000 km (allowed, ranked lower) |
-| Price | 10 | 2 × share of budget left, capped at 1 |
-| Optional features | 10 | confirmed optional features / 6, capped |
-| Comfort / size class (estimate) | 10 | e.g. RX 1.0, Harrier 0.9, CX-5/CR-V 0.8, RAV4/Outlander 0.75, C-HR/Vezel 0.5 |
+| Reliability | 25 | cited `reliability/assessment` characteristic: good 0.8, average 0.5, concerns 0.2 |
+| Running cost | 20 | cited characteristic (same scale) |
+| Driving stability | 15 | cited characteristic |
+| NVH (noise, vibration, harshness) | 10 | cited characteristic |
+| Interior | 10 | cited characteristic |
+| Space | 10 | 0.5 + ((length/4355 − 1) + (wheelbase/2660 − 1)) × 2.5, clamped to 0..1 (Evoque = 0.5) |
+| Technology | 5 | none evidenced → no value; otherwise 0.5 + 0.5 × min(1, points): LKA 0.4 (or LDW 0.2, never both), 360° camera 0.2, HUD 0.2, premium audio 0.2 |
+| Km + value | 5 | 0.7 × km part (1.0 at 0 km → 0.5 at 100,000 km → 0 at 200,000 km) + 0.3 × (1 − price / maximum) |
 
-Comfort/size class is an estimate based on the vehicle's physical size class (the same basis for every brand). Sound insulation and motion sickness are not scored until cited evidence exists. Nothing here is a guarantee. Korean, Japanese and other SUVs are treated identically; tests (`test_no_brand_or_country_bias_without_evidence`) enforce this.
+- A component without cited evidence counts as **0.5 (neutral)** for every car — no brand or country tiers
+  (`test_no_brand_or_country_bias_without_evidence`).
+- **Evidence completeness** (0–100 %) = the weight of components that have evidence; shown next to the score.
+- Ranking — confirmed: score ↓, completeness ↓, price ↑, id. Potential: open items ↑, score ↓, completeness ↓,
+  price ↑, id. The score is shown in the app; the email shows only the six fields.
+
+## My Car Search (`acf/mysearch.py`)
+Owner's saved searches (max 20; New & Used / Used / New, make, model by make, year, price, km, body, fuel; no
+location). Matches: Auckland, verified active within 26 h, accepted (known, non-black/blue) colour, and every range
+of the search (a value needed by a range must be known). Not applied: the automatic size, fuel and options rules.
+Trade Me e-mail listings and "New" condition (no current source lists new cars) never match. One entry per vehicle
+(dedup) with every saved search it matches. Unlimited list; in the email between Confirmed and Potential.
 
 ## Listing validation (provider `classify`)
 | Observation | Outcome |
@@ -123,4 +149,4 @@ Every check is stored (`listing_verifications`) with time, HTTP status, final UR
   - price within 10 %;
   - colours equal when both are known.
 - The same dealer with different stock numbers is never merged.
-- Representative listing: active first, then most recently verified, then cheapest drive-away price.
+- Representative listing: active first, then most recently verified, then cheapest advertised price.

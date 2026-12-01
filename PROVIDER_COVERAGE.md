@@ -3,6 +3,14 @@
 _Investigated 2026-11-30 (NZDT). Live results are from real runs from the development sandbox; the production VM run is
 pending deployment (see PROJECT_HANDOVER.md). The application never claims complete Auckland market coverage._
 
+## v3.0.0 real-data checks (2026-12-01, development sandbox, polite client 3 s/host)
+- **Refresh Now** (re-check of every tracked listing, no discovery): 86 listings (Andrew Simms 45, Hyundai NZ 40,
+  2 Cheap Cars 1) in **139.8 s**, sources in parallel, measured pace 3.07–3.09 s per listing, peak RSS 70 MB.
+  Before: v2.3.0 full search 25–30 min; v2.4.0 quick check ≈ 1 min but only the cars on screen.
+- Found and fixed: 8 Andrew Simms pages (GWM Haval H6 **HEV**, GWM Tank 300) publish `fuelType: "Unknown"`; the fuel
+  is now read from the dealer's own title/badge ("Ultra HEV 1.5P", "Lux 2.4D"). Haval H6 HEV is classified as a full
+  hybrid from GWM NZ's own powertrain page (cited rule `gwm-haval-h6-hev`).
+
 ## Live results (run 4, 2026-11-30 15:05–15:28 UTC, development sandbox)
 | Source | Active listings checked | Confirmed | Potential | Rejected | Hidden (unknown basics) |
 |---|---|---|---|---|---|
@@ -34,6 +42,9 @@ people movers, sedans). One duplicate (same VIN at two sources) was merged.
 | Honda NZ | — | **Unavailable** | — | HTTP 403 to automated clients (bot protection). Not bypassed. |
 | NZC (nzc.co.nz) | — | **Unavailable** | — | Upstream connection failures during investigation; terms not reviewable. |
 | Mazda NZ | — | Not applicable | — | No used-vehicle listings found on mazda.co.nz. |
+| Armstrong's Motor Group (armstrongs.co.nz; incl. Auckland City Toyota, Armstrong's Mazda/Nissan/Peugeot Auckland) | — | **Unavailable** (checked 2026-12-01) | Written consent | robots.txt allows crawling and publishes a vehicle sitemap, but the Terms of use 2.5(d)–(e) forbid "systematic or automated data collection activities (including … scraping, data mining, data extraction and data harvesting)" and access "using any robot, spider or other automated means" without express written consent. |
+| Mitsubishi Motors NZ (mmnz.co.nz) | — | Not applicable (checked 2026-12-01) | — | No national used-vehicle listing (/used-vehicles/, /diamond-approved/ → 404); used Mitsubishis are listed by dealers. |
+| Trade Me via the owner's saved-search alert e-mails | IMAP (read-only) of a dedicated Gmail | **Ready, awaiting owner setup** | Owner's own e-mails; $0 | trademe.co.nz is never requested. Listings are at most "potential" (availability cannot be re-checked). TRADEME_INTEGRATION_REPORT.md |
 
 Machine-readable copy: `GET /api/v1/providers` (from `backend/acf/providers/registry.py`).
 

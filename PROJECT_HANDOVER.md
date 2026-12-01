@@ -1,24 +1,20 @@
 # Project handover — Auckland Smart Car Finder
 
-_Last updated: 2026-12-01 05:30 NZDT (v2.3.0). Owner times Pacific/Auckland; technical times UTC._
+_Last updated: 2026-12-01 NZDT (v3.0.0). Owner times Pacific/Auckland; technical times UTC._
 
-## Status (v2.3.0, Master Prompt Update V2.0 + Korean coverage)
+## Status (v3.0.0 — owner's complete requirements, docs/REQUIREMENTS.md, + 2026-12-01 amendment)
 | Area | State |
 |---|---|
 | Repository | github.com/namsattinh/auckland-smart-car-find (`main`) |
-| Backend | V2 complete in development: Vehicle Knowledge Database, three-level classification, research backlog, manual imports, Korean coverage and trim knowledge; 187 tests pass |
-| Android | Confirmed / Potential sections with uncertainty note; 12 tests pass; APK v2.2.0 built locally (**debug-signed**) |
-| Live data | 3 sources (Andrew Simms 320, Hyundai NZ 117, 2 Cheap Cars 91) → **2 confirmed (2021 Kia Seltos NZD 25,800; 2020 Kia Seltos LTD NZD 23,880, both drive-away) · 113 potential · 400 rejected** |
-| Knowledge | 40 variants, 25 sources (Kia NZ / Hyundai NZ brochures, ANCAP, Japanese manufacturers); no brand/origin bias; touchscreen still the main gap (VEHICLE_KNOWLEDGE_REPORT.md) |
-| Trade Me | No authorised integration (API approval required and normally refused for personal use; scraping prohibited). Request drafted, not sent. Manual import works. TRADEME_INTEGRATION_REPORT.md |
-| CI | **v2.0.0 all green** (run 46436285793): backend, flutter, gitleaks, shell, vm-e2e |
-| Production | **v2.3.0 live** on the VM (deployed 2026-11-30 23:23 UTC via the Deploy workflow; HTTPS `/acf/` route; NASDAQ healthy). First VM collection 22:18–22:46 UTC succeeded. Signed APK v2.3.0 published (GitHub release). Fixed on the way: FIPS Cloud Shell refuses ED25519 (now ECDSA); authorized_keys quoting bug (repair: `deployment/vm/acf_deploy_key.sh`); manual workflows needed a re-registering push |
-| NASDAQ Scanner | Not touched |
+| Backend | v3.0.0: HEV/PHEV + size-vs-Evoque + seats + km + colour + advertised-price rules; owner filter (`acf/filters.py`, `/api/v1/filters`); score rubric with completeness; My Car Search (`acf/mysearch.py`); Refresh Now = all tracked listings with progress/ETA (`acf/jobs.py`); incremental daily search; Trade Me e-mail-alert provider; 225 tests |
+| Android | v3.0.0: tabs Cars (filters + Update, progress/ETA, three lists) · My Search · Settings · History · Guide (Vietnamese, live data); author marquee; 23 tests |
+| Live data | Under the new default rules few cars qualify (hybrid SUV ≥ Evoque ≤ NZD 30,000 is rare on the 3 working sources); see PROVIDER_COVERAGE.md. Trade Me (largest market) awaits the owner's Gmail setup |
+| Trade Me | Provider ready (owner's own saved-search alert e-mails via IMAP); **blocked on owner**: dedicated Gmail + app password + saved searches + `acf-admin set-trademe-mail` |
+| Deploy | Automatic on version bump when CI is green (owner approval 2026-12-01): release → deploy (pre-deploy backup + restore drill, health, NASDAQ before/after, auto-rollback) |
+| NASDAQ Scanner | Not touched (read-only health checks only) |
 
-## Owner rules added 2026-12-01
-- No email unless ≥ 1 confirmed match; app/email show only the 2 closest potential matches.
-- About tab "Giới thiệu" in Vietnamese (sources, criteria, rules) — keep in sync when providers or rules change.
-- Refresh Now = quick check of the shown cars (~1 min, v2.4.0); full search stays daily (fallback after 26 h).
+## Owner rules (current)
+See CLAUDE.md "Owner rules" and docs/REQUIREMENTS.md; superseded: "2 closest potential", "quick check", "About" tab name, odometer as preference, drive-away price.
 
 ## Progress checklist (V2 phases)
 - [x] Phase 0 audit and baseline (V1 preserved; additive migration)

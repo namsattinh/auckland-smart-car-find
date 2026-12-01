@@ -44,6 +44,23 @@ def _fuel(v: str | None) -> str | None:
     return None
 
 
+def _fuel_from_title(*texts: str | None) -> str | None:
+    """Fallback when the page's own fuel field says "Unknown": the dealer's title/badge states it
+    ("Ultra HEV 1.5P", "Lux 2.4D", "PHEV"). Only explicit wording; nothing is guessed from the model."""
+    t = " ".join(x for x in texts if x)
+    if re.search(r"\bPHEV\b|plug-?in", t, re.I):
+        return "PHEV"
+    if re.search(r"\b(HEV|hybrid|e-?power|e:hev)\b", t, re.I):
+        return "Hybrid"
+    if re.search(r"\b(BEV|electric)\b", t, re.I):
+        return "Electric"
+    if re.search(r"\b\d\.\dD\b|\bdiesel\b|\bturbo-?diesel\b", t, re.I):
+        return "Diesel"
+    if re.search(r"\b\d\.\dP\b|\bpetrol\b", t, re.I):
+        return "Petrol"
+    return None
+
+
 class AndrewSimms(Provider):
     id = "andrewsimms"
     name = "Andrew Simms (Auckland Central Kia, Newmarket & Botany)"
@@ -176,7 +193,8 @@ class AndrewSimms(Provider):
             variant=car.get("vehicleConfiguration") or details.get("badge"),
             year=_int(car.get("vehicleModelDate")),
             odometer_km=_int(odo.get("value") if isinstance(odo, dict) else odo),
-            fuel=_fuel((car.get("vehicleEngine") or {}).get("fuelType") or details.get("fuel type")),
+            fuel=_fuel((car.get("vehicleEngine") or {}).get("fuelType") or details.get("fuel type"))
+            or _fuel_from_title(car.get("name"), car.get("vehicleConfiguration") or details.get("badge")),
             body=details.get("body type") or car.get("bodyType"),
             transmission=car.get("vehicleTransmission"),
             colour=car.get("color"),
