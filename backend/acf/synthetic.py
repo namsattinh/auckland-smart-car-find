@@ -23,7 +23,7 @@ class SynCar:
     km: int
     fuel: str = "Hybrid"
     price: int = 25000
-    body: str = "5 Doors, RV/SUV"
+    body: str = "5 Doors, RV/SUV, 5 seats"
     place: str = "Greenlane, Auckland"
     colour: str = "WHITE"
     features: list[str] = field(default_factory=lambda: ["Cruise Control", "Parking Sensors"])

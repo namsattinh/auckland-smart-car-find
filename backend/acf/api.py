@@ -16,7 +16,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from acf import __version__, auth, db, imports, knowledge, pipeline, timeutil
+from acf import __version__, auth, db, filters, imports, knowledge, pipeline, timeutil
 from acf.config import Settings, get_settings
 from acf.providers.registry import UNAVAILABLE, build_providers
 from acf.worker import Worker, enqueue_refresh
@@ -294,6 +294,52 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if before["max_price_nzd"] != body.max_price_nzd:
             pipeline.reevaluate_all(conn, s, providers, db.utcnow(), None)  # no network; re-applies the budget
         return _settings_out(conn)
+
+    # ---- owner filter (Cars tab check-box lists + Update) ----------------------------------------
+    def _filters_out(conn) -> dict:
+        us = pipeline.user_settings(conn)
+        return {
+            "filters": filters.load(us["filters_json"], s.min_year),
+            "defaults": filters.defaults(s.min_year),
+            "choices": {
+                "bodies": [{"id": k, "label": v} for k, v in filters.BODIES.items()],
+                "seats": [{"id": k, "label": k} for k in filters.SEATS],
+                "fuels": [{"id": k, "label": v} for k, v in filters.FUELS.items()],
+                "options": [{"id": k, "label": v} for k, v in filters.OPTIONS.items()],
+            },
+            "fixed_rules": {
+                "region": "Auckland",
+                "max_price_nzd": us["max_price_nzd"],
+                "colour": "no black or blue (all variants); unknown colour is never confirmed",
+                "verified_within_hours": s.verify_max_age_hours,
+            },
+        }
+
+    @app.get("/api/v1/filters")
+    def filters_get(dev: Device, conn: Conn):
+        return _filters_out(conn)
+
+    @app.put("/api/v1/filters")
+    def filters_put(body: dict, dev: Device, conn: Conn):
+        """Update: save the selection, re-apply it to every listing now (seconds), then queue a re-check of the
+        listings that became relevant (Refresh Now job, no discovery). New cars are found by the daily search."""
+        try:
+            f = filters.validate(body.get("filters", body), this_year=db.utcnow().year)
+        except filters.FilterError as e:
+            raise HTTPException(422, f"invalid filter: {e}") from None
+        with db.tx(conn):
+            conn.execute("UPDATE user_settings SET filters_json=?, updated_at=? WHERE id=1", (json.dumps(f), db.now_iso()))
+            db.event(conn, "settings", f"filters updated by device {dev}: {json.dumps(f)}")
+        t0 = time.monotonic()
+        counts = pipeline.reevaluate_all(conn, s, providers, db.utcnow(), None)
+        jid, created = enqueue_refresh(conn)
+        r = conn.execute("SELECT * FROM scheduled_jobs WHERE id=?", (jid,)).fetchone()
+        return {
+            **_filters_out(conn),
+            "reevaluated": counts,
+            "reevaluated_in_s": round(time.monotonic() - t0, 2),
+            "job": {**_job(r), "created": created},
+        }
 
     @app.post("/api/v1/refresh", status_code=202)
     def refresh(dev: Device, conn: Conn):

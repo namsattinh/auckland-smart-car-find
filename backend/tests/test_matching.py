@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from acf import equipment, matching
+from acf import equipment, filters, matching
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
 FULL = ["Touchscreen", "Adaptive Cruise Control", "Blind Spot Monitor", "Autonomous Emergency Braking"]
@@ -32,6 +32,7 @@ def mi(**kw):
         ),
         powertrain="FULL_HEV",
         colour="Silver",
+        seats=5,
         size="pass",
         dims={"length_mm": 4600, "wheelbase_mm": 2690},
         reference={"length_mm": 4355, "wheelbase_mm": 2660},
@@ -105,10 +106,16 @@ def test_optional_features_never_cause_rejection():
     assert r.classification == "confirmed"
 
 
-def test_over_100k_km_allowed_but_ranked_lower():
-    lo = matching.evaluate(mi(odometer_km=60000))
-    hi = matching.evaluate(mi(odometer_km=140000))
-    assert hi.classification == "confirmed" and hi.score < lo.score
+def test_odometer_range_is_a_hard_filter_owner_amendment():
+    # owner amendment 2026-12-01: Kms 0-100 (thousand km) excludes cars outside the range
+    assert matching.evaluate(mi(odometer_km=100000)).classification == "confirmed"  # boundary included
+    assert matching.evaluate(mi(odometer_km=100001)).classification == "rejected"
+    flt = {**filters.defaults(), "km_to": 150000}
+    lo = matching.evaluate(mi(odometer_km=60000, filters=flt))
+    hi = matching.evaluate(mi(odometer_km=140000, filters=flt))
+    assert hi.classification == "confirmed" and hi.score < lo.score  # within a wider range: ranked lower
+    r = matching.evaluate(mi(odometer_km=None))
+    assert r.classification == "potential" and "Odometer not verified" in r.uncertainties
 
 
 def test_hev_or_phev_mandatory_mild_hybrid_and_petrol_rejected():

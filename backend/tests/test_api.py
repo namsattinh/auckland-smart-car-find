@@ -39,6 +39,8 @@ PRIVATE = [
     ("get", "/api/v1/research/backlog"),
     ("get", "/api/v1/knowledge/summary"),
     ("get", "/api/v1/about"),
+    ("get", "/api/v1/filters"),
+    ("put", "/api/v1/filters"),
     ("get", "/api/v1/imports"),
     ("post", "/api/v1/imports"),
     ("delete", "/api/v1/imports/1"),
@@ -287,3 +289,30 @@ def test_about_lists_criteria_and_sources(settings, client, token):
         set(s) == {"id", "name", "base_url", "availability", "coverage_note", "last_success_at", "last_listing_count"}
         for s in j["sources"]
     )
+
+
+def test_filters_defaults_update_persist_and_reapply(settings, client, token):
+    j = client.get("/api/v1/filters", headers=H(token)).json()
+    assert j["filters"] == {
+        "bodies": ["suv_evoque"],
+        "seats": ["5", "7"],
+        "year_from": 2016,
+        "year_to": None,
+        "fuels": ["HEV", "PHEV"],
+        "options": ["touchscreen", "adaptive_cruise", "blind_spot", "aeb"],
+        "km_from": 0,
+        "km_to": 100000,
+    }
+    assert {c["id"] for c in j["choices"]["bodies"]} >= {"suv_evoque", "suv", "sedan", "hatchback", "station_wagon", "ute", "van"}
+    c = db.connect(settings.db_path)
+    pipeline.run_collection(c, settings, [FixtureProvider()], kind="scheduled")
+    c.close()
+    assert client.get("/api/v1/cars", headers=H(token)).json()["count"] == 2
+    new = {**j["filters"], "fuels": ["HEV"]}  # untick PHEV -> the Outlander PHEV leaves the lists at once
+    r = client.put("/api/v1/filters", json={"filters": new}, headers=H(token)).json()
+    assert r["filters"]["fuels"] == ["HEV"] and r["job"]["status"] == "queued"  # re-check queued, no discovery
+    assert client.get("/api/v1/cars", headers=H(token)).json()["count"] == 1
+    assert client.get("/api/v1/filters", headers=H(token)).json()["filters"]["fuels"] == ["HEV"]  # persisted
+    bad = client.put("/api/v1/filters", json={"filters": {**new, "km_from": 9, "km_to": 5}}, headers=H(token))
+    assert bad.status_code == 422
+    assert client.put("/api/v1/filters", json={"filters": {**new, "bodies": []}}, headers=H(token)).status_code == 422

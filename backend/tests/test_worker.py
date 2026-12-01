@@ -279,7 +279,7 @@ def _site():
             make="Mitsubishi",
             model="Outlander",
             fuel="PHEV",
-            km=40000 + i * 7000,
+            km=40000 + i * 3000,
             features=["Cruise Control"],
             description="",
         )

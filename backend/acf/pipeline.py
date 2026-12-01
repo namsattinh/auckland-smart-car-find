@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime
 
-from acf import db, dedup, equipment, knowledge, matching
+from acf import db, dedup, equipment, filters, knowledge, matching
 from acf.config import Settings
 from acf.http import PoliteClient, RobotsDisallowed
 from acf.providers.base import ListingRef, PageOutcome, PageResult, Provider
@@ -26,8 +26,10 @@ CONFIRMED_STATES = {PageOutcome.ACTIVE, PageOutcome.SOLD, PageOutcome.EXPIRED, P
 
 
 def user_settings(conn: sqlite3.Connection) -> dict:
-    r = conn.execute("SELECT max_price_nzd, delivery_time, auto_enabled, updated_at FROM user_settings WHERE id=1").fetchone()
-    return {"max_price_nzd": r[0], "delivery_time": r[1], "auto_enabled": bool(r[2]), "updated_at": r[3]}
+    r = conn.execute(
+        "SELECT max_price_nzd, delivery_time, auto_enabled, updated_at, filters_json FROM user_settings WHERE id=1"
+    ).fetchone()
+    return {"max_price_nzd": r[0], "delivery_time": r[1], "auto_enabled": bool(r[2]), "updated_at": r[3], "filters_json": r[4]}
 
 
 def sync_sources(conn: sqlite3.Connection, providers: list[Provider]) -> None:
@@ -222,6 +224,8 @@ def evaluate_listing(
         evidence=evs,
         reliability=(knowledge.characteristics(vm).get(("reliability", "assessment")) or {}).get("value"),
         colour=r["colour"],
+        seats=filters.seats(r["body"], r["title"], r["variant"]),
+        filters=filters.load(us.get("filters_json"), s.min_year),
     )
     # Title + grade only: dealer descriptions carry boilerplate such as "service across hybrid, PHEV, SUV ... vehicles".
     text = " ".join(x for x in (r["title"], r["variant"]) if x)
@@ -364,29 +368,28 @@ def assign_vehicles(conn: sqlite3.Connection) -> None:
 STABLE_FAIL = "stable_fail"
 
 
-def auto_candidate(r, s: Settings) -> bool:
-    """False only when a STABLE fact (one a re-check cannot change in practice) rules the car out of the automatic
-    lists: not Auckland, too old, not an SUV, too small, mild hybrid/non-hybrid, black/blue paint, or a mandatory
-    feature evidenced as absent. Price, availability, odometer and unknowns never untrack a car (they can change)."""
-    from acf import colour
+# Rejection reasons that can change on a re-check (price drops, facts that were simply unknown): such listings stay
+# tracked. Every other rejection reason is a stable fact under the current owner filter.
+_VOLATILE_REJECTIONS = (
+    "price ",
+    "location unknown",
+    "body type unknown",
+    "manufacturing year unknown",
+    "availability",
+    "listing not verified",
+)
 
-    if r["region"] and r["region"].strip().lower() != "auckland":
-        return False
-    if r["year"] is not None and r["year"] < s.min_year:
-        return False
-    if matching.is_suv(r["body"], r["model"]) is False:
-        return False
-    if colour.classify(r["colour"])[0] == colour.EXCLUDED:
-        return False
-    text = " ".join(x for x in (r["title"], r["variant"]) if x)
-    if knowledge.classify_powertrain(r["make"], r["model"], r["year"], text, r["fuel"])[0] in ("MHEV", "NOT_HYBRID"):
-        return False
-    if knowledge.size_vs_reference(knowledge.dimensions(r["make"], r["model"], r["year"], r["variant"]))[0] == "fail":
-        return False
-    reasons = r["reasons_json"] if "reasons_json" in r.keys() else None
-    if reasons and ": not fitted" in reasons:
-        return False
-    return True
+
+def auto_candidate(r, s: Settings) -> bool:
+    """True while the listing can still appear in the automatic lists under the CURRENT owner filter: not yet
+    evaluated, not rejected, or rejected only for reasons a re-check can change (price, unknown basics).
+    Uses the stored evaluation, so it always follows the filter the owner selected."""
+    keys = r.keys()
+    cls = r["classification"] if "classification" in keys else None
+    if cls is None or cls != "rejected":
+        return True
+    reasons = json.loads(r["reasons_json"] or "[]") if "reasons_json" in keys else []
+    return all(x.startswith(_VOLATILE_REJECTIONS) for x in reasons)
 
 
 def tracked_listings(conn: sqlite3.Connection, s: Settings, providers: list[Provider], extra=None) -> list[dict]:
@@ -394,8 +397,8 @@ def tracked_listings(conn: sqlite3.Connection, s: Settings, providers: list[Prov
     able to appear in a list (automatic candidate, or matching an enabled My Car Search on stable fields)."""
     ids = {p.id for p in providers}
     rows = conn.execute(
-        """SELECT l.*, m.reasons_json FROM vehicle_listings l LEFT JOIN vehicle_matching_results m ON m.listing_id=l.id
-           WHERE l.status NOT IN ('sold','expired','withdrawn')"""
+        """SELECT l.*, m.reasons_json, m.classification FROM vehicle_listings l
+           LEFT JOIN vehicle_matching_results m ON m.listing_id=l.id WHERE l.status NOT IN ('sold','expired','withdrawn')"""
     ).fetchall()
     out = []
     for r in rows:
@@ -566,8 +569,8 @@ def run_collection(
         known_rows = {
             r["source_listing_id"]: r
             for r in c.execute(
-                "SELECT l.*, m.reasons_json FROM vehicle_listings l LEFT JOIN vehicle_matching_results m ON m.listing_id=l.id "
-                "WHERE l.source_id=?",
+                "SELECT l.*, m.reasons_json, m.classification FROM vehicle_listings l "
+                "LEFT JOIN vehicle_matching_results m ON m.listing_id=l.id WHERE l.source_id=?",
                 (p.id,),
             )
         }

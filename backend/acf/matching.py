@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from acf import colour
+from acf import filters as filters_mod
 from acf.equipment import LABELS, MANDATORY, Evidence
 
 # Body-type evidence: dealer body field first; these model names are SUVs/crossovers even when a dealer
@@ -192,6 +193,8 @@ class MatchInput:
     reference: dict | None = None
     characteristics: dict = field(default_factory=dict)
     colour: str | None = None  # the listing's own exterior colour text (acf/colour.py)
+    seats: int | None = None  # seat count stated by the listing (acf/filters.py)
+    filters: dict | None = None  # owner filter (acf/filters.py); None = defaults
 
 
 @dataclass
@@ -304,15 +307,12 @@ def evaluate(mi: MatchInput) -> MatchResult:
         basic_unknown.append("location unknown")
     elif mi.region.strip().lower() != "auckland":
         hard.append(f"not in Auckland ({mi.region})")
-    suv = is_suv(mi.body, mi.model)
-    if suv is False:
-        hard.append(f"not an SUV/crossover ({mi.body})")
-    elif suv is None and mi.size != "pass":
-        basic_unknown.append("body type unknown")
-    if mi.size == "fail":
-        hard.append(f"smaller than a Range Rover Evoque 2013 TD4 ({mi.size_note})")
-    elif mi.size != "pass":
-        unc.append("Size vs Evoque not verified")
+    flt = mi.filters or filters_mod.defaults(mi.min_year)
+    _body_rule(mi, flt, hard, basic_unknown, unc)
+    if mi.seats is None:
+        unc.append("Seats not verified")
+    elif not filters_mod.seats_allowed(mi.seats, flt["seats"]):
+        hard.append(f"{mi.seats} seats not selected")
     cstat, cnote = colour.classify(mi.colour)
     if cstat == colour.EXCLUDED:
         hard.append(f"exterior colour excluded: {cnote}")
@@ -320,24 +320,31 @@ def evaluate(mi: MatchInput) -> MatchResult:
         unc.append(f"Exterior colour not verified ({cnote})")
     if mi.year is None:
         basic_unknown.append("manufacturing year unknown")
-    elif mi.year < mi.min_year:
-        hard.append(f"year {mi.year} older than {mi.min_year}")
+    elif flt["year_from"] is not None and mi.year < flt["year_from"]:
+        hard.append(f"year {mi.year} older than {flt['year_from']}")
+    elif flt["year_to"] is not None and mi.year > flt["year_to"]:
+        hard.append(f"year {mi.year} newer than {flt['year_to']}")
+    if mi.odometer_km is None:
+        unc.append("Odometer not verified")
+    elif (flt["km_from"] is not None and mi.odometer_km < flt["km_from"]) or (
+        flt["km_to"] is not None and mi.odometer_km > flt["km_to"]
+    ):
+        hard.append(f"odometer {mi.odometer_km} km outside {flt['km_from'] or 0}-{flt['km_to'] or 'any'} km")
     if mi.price_nzd is None:
         basic_unknown.append("price unknown")
     elif mi.price_nzd > mi.max_price_nzd:
         hard.append(f"price {mi.price_nzd} above maximum {mi.max_price_nzd}")
-    if mi.powertrain in ("MHEV", "NOT_HYBRID"):
-        hard.append(f"not HEV/PHEV: {POWERTRAIN_LABEL[mi.powertrain]} ({mi.powertrain_note[:80]})")
-    elif mi.powertrain not in HYBRID_OK:
-        unc.append(POWERTRAIN_LABEL.get(mi.powertrain, "powertrain not verified").capitalize())
-    for f in MANDATORY:
-        ev = mi.evidence[f]
-        if ev.status == "absent":
-            hard.append(f"{LABELS[f]}: not fitted ({ev.evidence[:80]})")
-        elif ev.status != "confirmed":
-            unc.append(f"{LABELS[f]} not verified")
+    _fuel_rule(mi, flt, hard, unc)
+    for f in flt["options"]:
+        ev = mi.evidence.get(f)
+        label = LABELS.get(f) or filters_mod.OPTIONS.get(f, f)
+        if ev is None or ev.status != "confirmed":
+            if ev is not None and ev.status == "absent":
+                hard.append(f"{label}: not fitted ({ev.evidence[:80]})")
+            else:
+                unc.append(f"{label} not verified")
         elif ev.confidence != "high":
-            unc.append(f"{LABELS[f]} only indirectly evidenced")
+            unc.append(f"{label} only indirectly evidenced")
     total = total_price(mi.price_nzd, mi.orc_nzd, mi.orc_included, 0)
     if hard:
         return MatchResult("rejected", hard + basic_unknown + availability, total, uncertainties=unc)
@@ -348,6 +355,49 @@ def evaluate(mi: MatchInput) -> MatchResult:
     sr = _score(mi)
     cls = "potential" if unc else "confirmed"
     return MatchResult(cls, [], total, sr.fit, unc, sr.completeness, sr.parts)
+
+
+def _body_rule(mi: MatchInput, flt: dict, hard: list, basic_unknown: list, unc: list) -> None:
+    """Body style from the owner's selection; "suv_evoque" = SUV/crossover (or any car evidenced as large enough)
+    at least the size of the Evoque 2013 TD4 - the size rule applies only to that option."""
+    suv = is_suv(mi.body, mi.model)
+    cat = filters_mod.body_category(mi.body, suv)
+    allowed = flt["bodies"]
+    if "suv_evoque" in allowed and (cat == "suv" or (cat in (None, "station_wagon") and mi.size == "pass")):
+        if mi.size == "pass":
+            return
+        if "suv" in allowed and cat == "suv":
+            return  # any-size SUV also selected
+        if mi.size == "fail":
+            hard.append(f"smaller than a Range Rover Evoque 2013 TD4 ({mi.size_note})")
+        else:
+            unc.append("Size vs Evoque not verified")
+        return
+    if cat is not None and cat in allowed:
+        return
+    if cat is None:
+        basic_unknown.append("body type unknown")
+    else:
+        hard.append(f"body '{mi.body}' ({cat}) not selected")
+
+
+def _fuel_rule(mi: MatchInput, flt: dict, hard: list, unc: list) -> None:
+    allowed = set(flt["fuels"])
+    cat = filters_mod.fuel_category(mi.powertrain, mi.fuel)
+    if cat is not None:
+        if cat not in allowed:
+            hard.append(f"fuel/powertrain {cat} not selected ({mi.powertrain_note[:80]})")
+        return
+    hybrids = {"HEV", "PHEV", "MHEV"}
+    if mi.powertrain == "HYBRID_UNVERIFIED":
+        if hybrids <= allowed:
+            return  # any hybrid type accepted
+        if allowed & hybrids:
+            unc.append(POWERTRAIN_LABEL["HYBRID_UNVERIFIED"].capitalize())
+        else:
+            hard.append("hybrid not selected")
+        return
+    unc.append(POWERTRAIN_LABEL.get(mi.powertrain, "powertrain not verified").capitalize())
 
 
 def _score(mi: MatchInput):
