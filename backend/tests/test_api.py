@@ -281,14 +281,12 @@ def test_only_the_closest_potential_matches_are_shown(settings, client, token):
 def test_about_lists_criteria_and_sources(settings, client, token):
     j = client.get("/api/v1/about", headers=H(token)).json()
     cr = j["criteria"]
-    assert cr["region"] == "Auckland" and cr["min_year"] == settings.min_year
-    assert cr["max_drive_away_price_nzd"] == 30000 and cr["potential_shown"] == 10 and cr["email_only_when_confirmed"] is True
-    assert cr["mandatory_features"] == ["touchscreen", "adaptive_cruise", "blind_spot", "aeb"]
-    assert j["complete_market_coverage"] is False
-    assert all(
-        set(s) == {"id", "name", "base_url", "availability", "coverage_note", "last_success_at", "last_listing_count"}
-        for s in j["sources"]
-    )
+    assert cr["region"] == "Auckland" and cr["max_price_nzd"] == 30000 and cr["default_max_price_nzd"] == 30000
+    assert cr["filters"]["bodies"] == ["suv_evoque"] and cr["confirmed_shown"] == 5 and cr["potential_shown"] == 10
+    assert cr["reference_vehicle"]["wheelbase_mm"] == 2660 and sum(cr["score_weights"].values()) == 100
+    assert j["trademe"]["status"] == "awaiting_owner_setup" and j["complete_market_coverage"] is False
+    assert "last_refresh" in j["timings"] and j["my_search_count"] == 0
+    assert all({"id", "name", "availability", "reason"} <= set(src) for src in j["sources"])
 
 
 def test_filters_defaults_update_persist_and_reapply(settings, client, token):

@@ -475,27 +475,69 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/v1/about")
     def about(dev: Device, conn: Conn):
-        """Facts for the app's About tab: current selection criteria and data sources (live status)."""
-        row = conn.execute("SELECT max_price_nzd, delivery_time, auto_enabled FROM user_settings WHERE id=1").fetchone()
+        """Live facts for the app's Guide tab (Vietnamese text in the app). Nothing here is hard-coded in the app:
+        limits, price, times, sources and their real status come from the server."""
+        from acf import scoring
+        from acf.providers.registry import UNAVAILABLE as UNAV
+
+        us = pipeline.user_settings(conn)
         rows = [dict(r) for r in conn.execute("SELECT * FROM listing_sources ORDER BY availability DESC, id")]
         if not include_syn:
             rows = [r for r in rows if r["id"] != "fixture"]
-        keep = ("id", "name", "base_url", "availability", "coverage_note", "last_success_at", "last_listing_count")
+        reasons = {u.id: u.reason for u in UNAV}
+        keep = (
+            "id",
+            "name",
+            "base_url",
+            "availability",
+            "coverage_note",
+            "last_success_at",
+            "last_listing_count",
+            "last_error",
+            "last_error_at",
+        )
+        sources = [{k: r.get(k) for k in keep} | {"reason": reasons.get(r["id"])} for r in rows]
+        tm_configured = any(p.id == "trademe_email" for p in providers)
+        tm_row = next((r for r in rows if r["id"] == "trademe_email"), None)
+
+        def last_run(kinds: tuple[str, ...]):
+            r = conn.execute(
+                f"SELECT kind, status, started_at, finished_at, duration_s, checked, changed, removed_listings, errors FROM collection_runs "
+                f"WHERE finished_at IS NOT NULL AND kind IN ({','.join('?' * len(kinds))}) ORDER BY id DESC LIMIT 1",
+                kinds,
+            ).fetchone()
+            return dict(r) if r else None
+
+        ref = knowledge.reference_vehicle()
         return {
             "criteria": {
                 "region": "Auckland",
-                "body": "SUV / crossover",
-                "min_year": s.min_year,
-                "max_drive_away_price_nzd": row["max_price_nzd"] if row else None,
-                "mandatory_features": ["touchscreen", "adaptive_cruise", "blind_spot", "aeb"],
-                "preferred_max_km": s.preferred_max_km,
+                "filters": filters.load(us["filters_json"], s.min_year),
+                "filter_defaults": filters.defaults(s.min_year),
+                "max_price_nzd": us["max_price_nzd"],
+                "default_max_price_nzd": 30000,
+                "price_rule": "advertised price; on-road costs are never added or subtracted (stored separately when known)",
+                "colour_rule": "black and blue (all variants) excluded everywhere incl. My Car Search; unverified colour never confirmed",
+                "reference_vehicle": {k: ref[k] for k in ("name", "length_mm", "wheelbase_mm", "luggage_l")},
                 "verified_within_hours": s.verify_max_age_hours,
+                "presend_verify_minutes": s.pre_send_verify_max_age_minutes,
+                "confirmed_shown": s.confirmed_shown,
                 "potential_shown": s.potential_shown,
                 "email_only_when_confirmed": s.email_only_when_confirmed,
-                "delivery_time_local": row["delivery_time"] if row else None,
-                "auto_enabled": bool(row["auto_enabled"]) if row else None,
+                "delivery_time_local": us["delivery_time"],
+                "auto_enabled": us["auto_enabled"],
+                "score_weights": scoring.WEIGHTS,
+                "rate_limit_seconds": s.http_min_interval_s,
+                "parallel_sources": s.max_parallel_sources,
             },
-            "sources": [{k: r.get(k) for k in keep} for r in rows],
+            "sources": sources,
+            "trademe": {
+                "status": "active" if tm_configured else "awaiting_owner_setup",
+                "last_success_at": tm_row["last_success_at"] if tm_row else None,
+                "last_listing_count": tm_row["last_listing_count"] if tm_row else None,
+            },
+            "timings": {"last_refresh": last_run(("refresh",)), "last_search": last_run(("scheduled", "manual"))},
+            "my_search_count": len(mysearch.list_searches(conn)),
             "complete_market_coverage": False,
         }
 
