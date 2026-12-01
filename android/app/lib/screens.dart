@@ -287,7 +287,8 @@ class _CarsTabState extends State<CarsTab> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 4),
-            Text('Last successful update: ${d?.lastSuccessLocal ?? 'never'}'),
+            Text('Last check: ${d?.lastSuccessLocal ?? 'never'}', key: const Key('last-check')),
+            Text('Last full search: ${d?.lastFullSearchLocal ?? 'never'}', key: const Key('last-full-search')),
             Text(
               'Next scheduled update: ${d == null ? '-' : (d.autoEnabled ? (d.nextUpdateLocal ?? '-') : 'automatic updates off')}',
             ),
@@ -300,6 +301,13 @@ class _CarsTabState extends State<CarsTab> {
                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.refresh),
               label: Text(refreshing ? 'Refreshing…' : 'Refresh Now'),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Refresh Now re-checks the cars shown here (about a minute). '
+              'The full search of every listing runs automatically each morning.',
+              key: const Key('refresh-hint'),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),
@@ -680,7 +688,7 @@ class _HistoryTabState extends State<HistoryTab> {
               itemBuilder: (_, i) {
                 final r = runs[i];
                 return ListTile(
-                  title: Text('${r.startedLocal}  ·  ${r.kind == 'manual' ? 'Manual' : 'Daily'}  ·  ${r.status}'),
+                  title: Text('${r.startedLocal}  ·  ${r.kind == 'quick' ? 'Quick check' : (r.kind == 'manual' ? 'Manual full search' : 'Daily')}  ·  ${r.status}'),
                   subtitle: Text(
                     [
                       'Collected ${r.collected} · Confirmed ${r.matches} · Potential ${r.potential} · Removed ${r.removed}',
@@ -797,6 +805,12 @@ class _AboutTabState extends State<AboutTab> {
             'Mỗi ngày, ứng dụng tự động tìm các xe SUV đã qua sử dụng đang được rao bán ở Auckland, kiểm tra xem '
             'quảng cáo còn đang bán không, rồi chỉ giữ lại những xe đáp ứng điều kiện của bạn. Ứng dụng không mua bán '
             'xe và không tự liên hệ người bán.',
+          ),
+          _p(
+            'Mỗi sáng, trước giờ gửi email, ứng dụng tìm lại toàn bộ xe trên các website (mất khoảng 25–30 phút vì '
+            'chỉ đọc 1 trang mỗi 3 giây). Nút Refresh Now chỉ kiểm tra lại các xe đang hiện trong ứng dụng (khoảng 1 '
+            'phút): xe còn bán không, giá và thông tin có đổi không; nếu một xe đã bán, xe kế tiếp cũng được kiểm tra. '
+            'Nếu lần tìm toàn bộ gần nhất đã quá ${i.verifiedWithinHours.round()} giờ, Refresh Now sẽ tìm lại toàn bộ.',
           ),
           _h('Dữ liệu lấy từ đâu?'),
           _p('Hiện ứng dụng đọc ${working.length} nguồn:'),

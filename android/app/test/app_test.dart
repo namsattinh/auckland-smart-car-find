@@ -72,6 +72,7 @@ class FakeServer {
                   'potential': potential,
                   'potential_total': potentialTotal ?? potential.length,
                   'last_successful_update_local': '2026-12-02 07:40 NZDT',
+                  'last_full_search_local': '2026-12-02 07:35 NZDT',
                   'last_run_status': 'succeeded',
                   'schedule': settings['schedule'],
                   'refresh': null
@@ -203,7 +204,7 @@ void main() {
     expect(find.text('Odometer: 61,000 km'), findsOneWidget);
     expect(find.text('Fuel: Hybrid'), findsOneWidget);
     expect(find.text('Price: NZD \$28,745 (incl. on-road costs)'), findsOneWidget);
-    expect(find.textContaining('Last successful update: 2026-12-02 07:40'), findsOneWidget);
+    expect(find.textContaining('Last check: 2026-12-02 07:40'), findsOneWidget);
     expect(find.textContaining('Next scheduled update: 2026-12-02 08:00'), findsOneWidget);
     await t.tap(find.byKey(const Key('view-1')));
     await t.pumpAndSettle();
@@ -367,6 +368,7 @@ void main() {
     await t.tap(find.byKey(const Key('tab-about')));
     await t.pumpAndSettle();
     expect(find.text('Ứng dụng này làm gì?'), findsOneWidget);
+    await t.scrollUntilVisible(find.textContaining('320 xe được kiểm tra'), 300, scrollable: find.byType(Scrollable).last);
     expect(find.text('Andrew Simms — www.andrewsimms.co.nz'), findsOneWidget);
     expect(find.textContaining('320 xe được kiểm tra'), findsOneWidget);
     await t.scrollUntilVisible(find.textContaining('Trade Me Motors: không có cách lấy dữ liệu hợp lệ'), 300,
@@ -376,6 +378,18 @@ void main() {
     expect(find.textContaining('không quá NZD \$30,000'), findsOneWidget);
     await t.scrollUntilVisible(find.textContaining('CHỈ KHI có ít nhất một xe'), 300, scrollable: find.byType(Scrollable).last);
     expect(find.textContaining('lúc 08:00 (giờ Auckland)'), findsOneWidget);
+  });
+
+  testWidgets('cars tab explains Refresh Now and shows last check and last full search', (t) async {
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    expect(find.text('Last check: 2026-12-02 07:40 NZDT'), findsOneWidget);
+    expect(find.text('Last full search: 2026-12-02 07:35 NZDT'), findsOneWidget);
+    expect(find.textContaining('re-checks the cars shown here (about a minute)'), findsOneWidget);
+    await t.tap(find.byKey(const Key('tab-about')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Nút Refresh Now chỉ kiểm tra lại các xe đang hiện'), findsOneWidget);
   });
 
   testWidgets('history tab shows daily operation', (t) async {

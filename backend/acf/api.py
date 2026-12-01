@@ -217,6 +217,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "potential": [pipeline.car_public(r) for r in lists["potential"][: s.potential_shown]],
             "last_successful_update_utc": last_ok[0] if last_ok else None,
             "last_successful_update_local": timeutil.fmt_local(db.parse_iso(last_ok[0])) if last_ok else None,
+            "last_full_search_local": timeutil.fmt_local(db.parse_iso(lf)) if (lf := pipeline.last_full_search(conn)) else None,
             "last_run_status": last[0] if last else None,
             "last_run_error": last[1] if last else None,
             "schedule": _worker(conn).next_scheduled(),

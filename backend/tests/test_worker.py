@@ -265,3 +265,82 @@ def test_potential_only_email_has_sections_when_owner_rule_disabled(conn, settin
     assert "No confirmed matches today." in body and "POTENTIAL MATCHES - NOT FULLY VERIFIED" in body
     assert "Toyota RAV4" in body
     assert json.loads(report(conn)["email_summary"])["potential"] == 1
+
+
+# ---- Refresh Now = quick check of the shown cars (owner choice A, 2026-12-01) ---------------------
+def _quick_site():
+    from acf.providers.fixture import FixtureProvider
+    from acf.synthetic import SyntheticSite
+    from tests.conftest import good_car
+
+    cars = [good_car("1")] + [
+        good_car(str(i), make="Honda", model="Vezel", km=40000 + i * 7000, features=["Cruise Control"], description="")
+        for i in range(2, 6)
+    ]  # 1 confirmed + 4 potential (distinct odometers -> distinct vehicles)
+    site = SyntheticSite(cars)
+    return site, FixtureProvider(site)
+
+
+def _refresh(conn, w):
+    jid, _ = worker.enqueue_refresh(conn)
+    w.tick()
+    return conn.execute("SELECT status, run_id FROM scheduled_jobs WHERE id=?", (jid,)).fetchone()
+
+
+def test_refresh_now_rechecks_only_the_shown_cars(conn, settings, clock):
+    from acf import pipeline
+
+    site, provider = _quick_site()
+    w = mk(conn, settings, provider, clock)
+    first = _refresh(conn, w)  # no full search yet -> full search
+    assert conn.execute("SELECT kind FROM collection_runs WHERE id=?", (first[1],)).fetchone()[0] == "manual"
+    site.requests.clear()
+    clock.advance(minutes=30)
+    j = _refresh(conn, w)
+    run = conn.execute("SELECT * FROM collection_runs WHERE id=?", (j[1],)).fetchone()
+    assert j[0] == "succeeded" and run["kind"] == "quick"
+    car_pages = [r for r in site.requests if r.startswith("/car/")]
+    assert "/sitemap-inventory.xml" not in site.requests  # no full discovery
+    assert len(car_pages) == 1 + settings.potential_shown  # the confirmed car + the 2 closest potential
+    assert run["confirmed_matches"] == 1
+    assert pipeline.last_full_search(conn) is not None
+
+
+def test_refresh_now_checks_the_next_car_when_a_shown_one_is_gone(conn, settings, clock):
+    from acf import pipeline
+
+    site, provider = _quick_site()
+    w = mk(conn, settings, provider, clock)
+    _refresh(conn, w)
+    shown = pipeline.current_lists(conn, settings, clock(), include_synthetic=True)
+    gone = shown["potential"][0]["source_listing_id"]
+    site.cars[gone].state = "sold"
+    site.requests.clear()
+    clock.advance(minutes=30)
+    j = _refresh(conn, w)
+    assert j[0] == "succeeded"
+    after = pipeline.current_lists(conn, settings, clock(), include_synthetic=True)
+    assert gone not in {c["source_listing_id"] for c in after["potential"]}
+    assert len([r for r in site.requests if r.startswith("/car/")]) == 4  # 3 shown + the car that moved up
+    assert conn.execute("SELECT removed_listings FROM collection_runs WHERE id=?", (j[1],)).fetchone()[0] == 1
+
+
+def test_refresh_now_runs_a_full_search_when_the_last_one_is_too_old(conn, settings, clock):
+    site, provider = _quick_site()
+    w = mk(conn, settings, provider, clock)
+    _refresh(conn, w)
+    clock.advance(hours=settings.verify_max_age_hours + 1)
+    site.requests.clear()
+    j = _refresh(conn, w)
+    assert conn.execute("SELECT kind FROM collection_runs WHERE id=?", (j[1],)).fetchone()[0] == "manual"
+    assert "/sitemap-inventory.xml" in site.requests
+
+
+def test_quick_checks_do_not_shorten_the_daily_lead_time(conn, settings, clock):
+    site, provider = _quick_site()
+    w = mk(conn, settings, provider, clock)
+    _refresh(conn, w)
+    for _ in range(8):
+        clock.advance(minutes=5)
+        _refresh(conn, w)
+    assert len(w._durations()) == 1  # only the full search counts

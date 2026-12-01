@@ -76,10 +76,12 @@ class CarsResponse {
     this.autoEnabled, [
     this.potential = const [],
     this.potentialTotal = 0,
+    this.lastFullSearchLocal,
   ]);
   final List<Car> cars; // confirmed matches
   final List<Car> potential; // the closest potential matches (not fully verified)
   final int potentialTotal; // all potential matches on the server (only the closest are sent)
+  final String? lastFullSearchLocal; // last full search of every listing (daily); quick checks don't change it
   final String? lastSuccessLocal;
   final String? nextUpdateLocal;
   final String? lastRunStatus;
@@ -99,6 +101,7 @@ class CarsResponse {
       (sched['enabled'] ?? false) as bool,
       ((j['potential'] ?? []) as List).map((e) => Car.fromJson(e as Map<String, dynamic>)).toList(),
       (j['potential_total'] ?? (j['potential'] ?? []).length) as int,
+      j['last_full_search_local'] as String?,
     );
   }
 }

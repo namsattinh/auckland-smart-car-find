@@ -36,6 +36,9 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   failure; `ACF_EMAIL_ONLY_CONFIRMED`); app and email show only the **2 closest potential matches** (fewest open items;
   `ACF_POTENTIAL_SHOWN`). The app has an About tab ("Giới thiệu") written in **Vietnamese** by owner request
   (sources, criteria, result levels, email rule) — keep it in sync with providers and matching rules.
+  **Refresh Now = quick check** (owner choice A): re-checks only the cars the app shows (confirmed + closest potential,
+  ~1 min, `pipeline.quick_check`, run kind `quick`); the full search of every listing stays the daily job, and Refresh
+  Now falls back to a full search only when the last full search is older than `ACF_VERIFY_MAX_AGE_HOURS`.
 - Security: no secrets in git; `.env.example` only; device tokens stored hashed; HTTPS only; synthetic test data only.
 - **NASDAQ Scanner protection:** never modify its repo, files (`/opt|/var/lib|/etc/nasdaq-scanner-v2`, `nsv2*` units,
   `/etc/nsv2-caddy`), DB, ports (8731) or credentials — except the single owner-approved, auto-rolled-back Caddy route

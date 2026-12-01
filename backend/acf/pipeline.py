@@ -455,6 +455,99 @@ def revalidate_confirmed(
     return {"checked": checked, "no_longer_active": changed}
 
 
+QUICK_MAX_ROUNDS = 5
+
+
+def last_full_search(conn: sqlite3.Connection) -> str | None:
+    """Finish time of the last full search (daily or forced), i.e. not a quick check."""
+    r = conn.execute(
+        "SELECT finished_at FROM collection_runs WHERE status IN ('succeeded','partial') AND kind!='quick' ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    return r[0] if r else None
+
+
+def quick_check(
+    conn: sqlite3.Connection,
+    s: Settings,
+    providers: list[Provider],
+    *,
+    now_fn: Callable[[], datetime] = db.utcnow,
+    progress: Progress | None = None,
+) -> int:
+    """Refresh Now (owner choice A, 2026-12-01): re-check only the cars the app shows (all confirmed + the closest
+    potential matches), so it takes about a minute instead of a full search of every listing. If a shown car is gone
+    or changed, the next car moving up is checked too (a few rounds). The full search stays the daily job.
+    Records a collection_runs row with kind='quick'."""
+    progress = progress or (lambda _m: None)
+    synthetic = any(p.synthetic for p in providers)
+    with db.tx(conn):
+        sync_sources(conn, providers)
+        run_id = conn.execute(
+            "INSERT INTO collection_runs(kind, status, started_at, settings_json) VALUES ('quick','running',?,?)",
+            (db.iso(now_fn()), json.dumps(user_settings(conn))),
+        ).lastrowid
+    by_src = {p.id: p for p in providers}
+    checked: set[int] = set()
+    active = removed = 0
+    errors: list[str] = []
+    for _round in range(QUICK_MAX_ROUNDS):
+        lists = current_lists(conn, s, now_fn(), include_synthetic=synthetic)
+        shown = lists["confirmed"] + lists["potential"][: s.potential_shown]
+        todo = [c for c in shown if c["id"] not in checked]
+        if not todo:
+            break
+        for src, plist in _group_by(todo, "source_id").items():
+            p = by_src.get(src)
+            if p is None:
+                checked.update(c["id"] for c in plist)
+                continue
+            client = make_client(p, s)
+            try:
+                for c in plist:
+                    progress(f"Checking shown car {len(checked) + 1}: {c['title']}"[:200])
+                    ref = ListingRef(c["source_listing_id"], c["url"])
+                    try:
+                        res = p.fetch(client, ref)
+                    except RobotsDisallowed as e:
+                        res = PageResult(PageOutcome.VERIFICATION_FAILED, f"robots.txt: {e}", None, c["url"])
+                    except Exception as e:  # network/provider error: record, keep checking the others
+                        errors.append(f"{p.name}: {type(e).__name__}: {e}"[:300])
+                        checked.add(c["id"])
+                        continue
+                    with db.tx(conn):
+                        prev = apply_result(conn, p, ref, res, now_fn())
+                    checked.add(c["id"])
+                    if res.outcome == PageOutcome.ACTIVE:
+                        active += 1
+                    elif prev == "active" and res.outcome in (PageOutcome.SOLD, PageOutcome.EXPIRED, PageOutcome.WITHDRAWN):
+                        removed += 1
+            finally:
+                client.close()
+        reevaluate_all(conn, s, providers, now_fn(), run_id)
+    lists = current_lists(conn, s, now_fn(), include_synthetic=synthetic)
+    status = "partial" if errors else "succeeded"
+    with db.tx(conn):
+        conn.execute(
+            "UPDATE collection_runs SET status=?, finished_at=?, listings_collected=?, confirmed_matches=?, potential_matches=?, "
+            "removed_listings=?, providers_ok=?, providers_failed=?, error=? WHERE id=?",
+            (
+                status,
+                db.iso(now_fn()),
+                active,
+                len(lists["confirmed"]),
+                len(lists["potential"]),
+                removed,
+                len(providers),
+                0,
+                "; ".join(errors) or None,
+                run_id,
+            ),
+        )
+        db.event(conn, "collection", f"quick check {run_id} {status}: {len(checked)} shown cars re-checked, {removed} gone")
+    progress("Finished")
+    return run_id
+
+
 def _group_by(rows: list[dict], key: str) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     for r in rows:

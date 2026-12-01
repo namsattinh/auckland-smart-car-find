@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.4.0 — 2026-12-01 (owner choice A; tested in development; deploy pending owner run)
+- Refresh Now is a quick check of the cars shown in the app (confirmed + 2 closest potential), about a minute instead of 25–30 minutes; if a shown car is gone, the next one is checked too. The full search stays the daily job and is the fallback when the last full search is older than 26 h.
+- `/cars` adds `last_full_search_local`; the app shows "Last check" and "Last full search", explains the button; History labels "Quick check" / "Manual full search" / "Daily"; About tab explains both.
+- Quick checks do not affect the daily collection lead time.
+
 ## v2.3.0 — 2026-12-01 (owner change requests; tested in development; deploy pending owner approval)
 - No email unless at least one confirmed match exists (none on collection failure either); `ACF_EMAIL_ONLY_CONFIRMED`.
 - App and email show only the 2 closest potential matches (fewest open items); `ACF_POTENTIAL_SHOWN`; `/cars` adds `potential_total`.

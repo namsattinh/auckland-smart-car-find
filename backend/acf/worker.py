@@ -113,9 +113,13 @@ class Worker:
                 self.conn.execute("UPDATE scheduled_jobs SET progress=? WHERE id=?", (msg[:200], jid))
 
         try:
-            run_id = pipeline.run_collection(
-                self.conn, self.s, self.providers, kind=kind, report_date=report_date, now_fn=self.now, progress=progress
-            )
+            if kind == "manual" and self._full_search_recent():
+                # Refresh Now: re-check only the shown cars (about a minute); the full search is the daily job
+                run_id = pipeline.quick_check(self.conn, self.s, self.providers, now_fn=self.now, progress=progress)
+            else:
+                run_id = pipeline.run_collection(
+                    self.conn, self.s, self.providers, kind=kind, report_date=report_date, now_fn=self.now, progress=progress
+                )
             st = self.conn.execute("SELECT status, error FROM collection_runs WHERE id=?", (run_id,)).fetchone()
             with db.tx(self.conn):
                 self.conn.execute(
@@ -132,6 +136,12 @@ class Worker:
                 )
             return None
 
+    def _full_search_recent(self) -> bool:
+        """A quick check only makes sense on top of a recent full search (results older than the verification
+        window are not shown at all); otherwise Refresh Now runs the full search."""
+        last = pipeline.last_full_search(self.conn)
+        return last is not None and (self.now() - db.parse_iso(last)).total_seconds() <= self.s.verify_max_age_hours * 3600
+
     def process_manual(self) -> bool:
         r = self.conn.execute(
             "SELECT id FROM scheduled_jobs WHERE status='queued' AND kind='manual_refresh' ORDER BY requested_at LIMIT 1"
@@ -147,7 +157,7 @@ class Worker:
     # ---- daily report -------------------------------------------------------------------------
     def _durations(self) -> list[float]:
         rows = self.conn.execute(
-            "SELECT started_at, finished_at FROM collection_runs WHERE finished_at IS NOT NULL AND status!='failed' ORDER BY id DESC LIMIT 7"
+            "SELECT started_at, finished_at FROM collection_runs WHERE finished_at IS NOT NULL AND status!='failed' AND kind!='quick' ORDER BY id DESC LIMIT 7"
         ).fetchall()
         return [(db.parse_iso(f) - db.parse_iso(s)).total_seconds() for s, f in rows][::-1]
 

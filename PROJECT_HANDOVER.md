@@ -18,6 +18,7 @@ _Last updated: 2026-12-01 05:30 NZDT (v2.3.0). Owner times Pacific/Auckland; tec
 ## Owner rules added 2026-12-01
 - No email unless ≥ 1 confirmed match; app/email show only the 2 closest potential matches.
 - About tab "Giới thiệu" in Vietnamese (sources, criteria, rules) — keep in sync when providers or rules change.
+- Refresh Now = quick check of the shown cars (~1 min, v2.4.0); full search stays daily (fallback after 26 h).
 
 ## Progress checklist (V2 phases)
 - [x] Phase 0 audit and baseline (V1 preserved; additive migration)

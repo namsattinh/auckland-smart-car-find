@@ -1,5 +1,12 @@
 # Test report
 
+## V2.4.0 (2026-12-01, development sandbox) — EXECUTED
+| Suite | Tests | Result |
+|---|---|---|
+| backend (synthetic) | **197** | **197 passed**; ruff clean. New: Refresh Now fetches only the shown cars' pages (no sitemap), follows the car moving up when a shown car is sold, falls back to a full search after 26 h, quick checks excluded from the daily lead time |
+| Flutter | **15** | **15 passed**; analyze clean. New: "Last check" / "Last full search", button explanation, About tab paragraph |
+
+
 ## V2.3.0 (2026-12-01, development sandbox) — EXECUTED
 | Suite | Tests | Result |
 |---|---|---|

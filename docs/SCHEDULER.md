@@ -1,7 +1,11 @@
 # Daily scheduler (Pacific/Auckland)
 
 The worker (`acf-worker`, systemd `Restart=always`) wakes every 15 s and runs `Worker.tick()`:
-1. It runs one queued manual refresh, if any. Refresh Now never sends an email.
+1. It runs one queued manual refresh, if any. Refresh Now never sends an email. Since v2.4.0 (owner choice A) Refresh Now
+   is a **quick check**: it re-fetches only the cars the app shows (all confirmed + the `ACF_POTENTIAL_SHOWN` closest
+   potential matches), and if one is gone it also checks the car that moves up (up to 5 rounds). It takes about a minute
+   and is recorded as a `collection_runs` row with `kind='quick'`. It runs the full search instead when no full search
+   finished within `ACF_VERIFY_MAX_AGE_HOURS` (26 h). Quick checks are excluded from the daily lead-time estimate.
 2. It advances the daily report for today's Auckland date (table `daily_reports`, one row per date).
 
 ## State machine
