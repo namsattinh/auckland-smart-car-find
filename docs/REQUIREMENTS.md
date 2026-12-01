@@ -55,3 +55,29 @@ Backup nhất quán database ACF, Settings, saved searches, email, cấu hình d
 13. Chỉ thị thực thi và bàn giao
 Đây là tài liệu độc lập, đầy đủ và có hiệu lực thay thế các yêu cầu cũ mâu thuẫn. Không cần file phiên bản trước. Đọc toàn bộ rồi lập checklist từng yêu cầu, chủ động thực hiện trong phạm vi quyền hiện có, không chỉ lập kế hoạch. Dùng Auto Mode nếu được hỗ trợ và quyền đã cấp; không vượt cơ chế phê duyệt. Tái sử dụng infrastructure và cấu hình hiện có an toàn, không yêu cầu người dùng chạy lệnh/chỉnh environment nếu tự thực hiện được. Chỉ hỏi khi cần quyền, xác thực hoặc quyết định quan trọng. Không yêu cầu secrets trong chat.
 Lưu tài liệu chính thức tại docs/REQUIREMENTS.md trong repository, đồng bộ tài liệu và code. Thực hiện phân tích, thiết kế, backup, coding, migration, tests, build APK, GitHub/CI/CD, deployment, production verification theo quyền hiện có. Báo cáo PASS/FAIL/BLOCKED từng yêu cầu với bằng chứng, commit/version, kết quả backend/Android/CI, APK và cách cài, nguồn thực tế và số tin từng nguồn, Trade Me, thời gian refresh và discovery trước/sau, tài nguyên peak, backup/rollback và kiểm tra NASDAQ. Không coi mock tests là bằng chứng production. Xuất ACF_cach_hoat_dong_latest.txt mô tả đầy đủ implementation thực tế, giới hạn và blocker để ChatGPT independent technical review. Không tuyên bố hoàn thành toàn bộ nếu Trade Me chưa nghiệm thu hoặc yêu cầu bắt buộc chưa xác minh. Tiếp tục các phần không bị blocker.
+
+---
+
+## Bổ sung của chủ dự án — 2026-12-01 (có hiệu lực, thay thế phần mâu thuẫn ở trên)
+
+Nguyên văn yêu cầu (tin nhắn của chủ dự án):
+
+> trong phần điều kiện để lọc xe, tôi muốn tạo những list drop của checkbox để user chọn trực tiếp trên đó :
+> Body: mặc định vẫn là SUV và những hoặc xe tương đương SUV có kích thước/không gian tương đương hoặc lớn hơn
+> Seats: mặc định là 5 và 7
+> Year: mặc định From 2016 To Any
+> Fuel: mặc định là Hybrid, PHEV, HEV
+> Options: Măc định là Bốn tính năng bắt buộc: touchscreen, ACC, BSM, AEB. (Không nhầm CarPlay/navigation với touchscreen, cruise thường với ACC, cảm biến đỗ với BSM, cảnh báo va chạm với AEB)
+> Kms: mặc đinh From: 0 To: 100
+> Những cái còn lại như trong file ACF tôi đã gửi, xem như mặc định nên không cần show ra app
+> Phía dưới là nút Update, khi được click nó sẽ refresh toàn bộ data để tìm system tìm kiếm lại theo những chon lựa mới và app load lại data, cũng như save lại để lần mở app sau vẫn giữ nhũng lựa chọn đó.
+> Tab tên "About", bạn sửa tên lại thành "Guide"
+> Mỗi khi refresh, tránh bị giật toàn bộ màn hình, chỉ refresh những gì thay đổi
+> Thêm 1 hàng chữ chạy phía trên top của app, về tác giả là "Johnny_Vu" và 1 vài thông tin cho chuyên nghiệp
+
+Làm rõ (câu trả lời của chủ dự án cho các câu hỏi của Claude):
+- Kms "From 0 To 100" = nghìn km (0–100.000 km) và là **điều kiện loại xe** (thay quy tắc "ưu tiên km dưới 100000, không phải điều kiện loại").
+- Bộ lọc nằm **trên tab Cars**, điều khiển Confirmed (≤5) và Closest Potential (≤10); **tab My Car Search vẫn giữ riêng** như mục 6–7.
+- Body: **liệt kê tất cả kiểu thân xe theo chuẩn hay sử dụng**; mặc định "SUV ≥ Evoque" (SUV/xe tương đương có kích thước ≥ Range Rover Evoque 2013 TD4).
+- Nút **Update**: lưu lựa chọn (server, giữ cho lần mở app sau), lọc lại ngay toàn bộ xe đã có, rồi kiểm tra lại các tin vừa trở nên phù hợp (có ETA); **không quét tìm xe mới** — xe mới vẫn do lịch tự động hằng ngày tìm.
+- Giá tối đa, giờ email, người nhận vẫn ở Settings; Auckland, quy tắc màu Black/Blue và các quy tắc khác của tài liệu là mặc định cố định, không hiển thị trong bộ lọc.
