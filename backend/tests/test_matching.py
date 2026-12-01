@@ -31,6 +31,7 @@ def mi(**kw):
             title="", features=feats, description="", make=None, model=None, year=None, variant=None, market="JDM"
         ),
         powertrain="FULL_HEV",
+        colour="Silver",
         size="pass",
         dims={"length_mm": 4600, "wheelbase_mm": 2690},
         reference={"length_mm": 4355, "wheelbase_mm": 2660},
@@ -229,3 +230,37 @@ def test_short_model_codes_and_saloon():
 
     assert is_suv("Station Wagon, 5 seats", "HAVAL H6") is True
     assert is_suv("Saloon, 4 doors, 5 seats", "Sonata") is False
+
+
+def test_colour_black_and_blue_rejected_unknown_only_potential():
+    from acf import colour
+
+    for c in (
+        "Black",
+        "BLACK",
+        "Jet Black",
+        "Phantom Black Pearl",
+        "Abyss Black Pearl",
+        "Navy Blue",
+        "Dark Blue",
+        "Light Blue",
+        "Midnight Blue",
+        "Sapphire",
+        "Ebony",
+        "Onyx",
+        "Cobalt Blue Metallic",
+    ):
+        assert colour.classify(c)[0] == colour.EXCLUDED, c
+        assert matching.evaluate(mi(colour=c)).classification == "rejected", c
+    for c in ("White", "PEARL WHITE", "Ecotronic Grey Pearl", "Silver", "Red Diamond", "Mirage Green", "Gold", "Titanium"):
+        assert colour.classify(c)[0] == colour.ACCEPTED, c
+        assert matching.evaluate(mi(colour=c)).classification == "confirmed", c
+    for c in (None, "", "Cardrona", "Midnight", "Volcanic Red with Black Roof", "White/Black"):
+        r = matching.evaluate(mi(colour=c))
+        assert r.classification == "potential" and any("Exterior colour not verified" in u for u in r.uncertainties), c
+
+
+def test_colour_never_inferred_from_trim_or_model_name():
+    # "Black Edition" / "Blue Line" in the grade says nothing about this car's paint
+    r = matching.evaluate(mi(colour=None, model="RAV4", make="Toyota"))
+    assert r.classification == "potential"

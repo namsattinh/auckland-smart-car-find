@@ -17,13 +17,15 @@ TWO_TONE = "two_tone_excluded_part"  # e.g. "Red with Black Roof": body colour a
 
 # Words that name the black or blue family. Brand colour names usually contain one of these words
 # ("Abyss Black Pearl", "Phantom Black", "Sapphire Blue"); a few colour words mean black/blue on their own.
-_BLACK = r"black|ebony|onyx|obsidian|jet|noir|nero|kuro"
-_BLUE = r"blue|navy|azure|cobalt|sapphire|indigo|cerulean|ultramarine|blu"
+_BLACK = r"black|ebony|onyx|obsidian|jet|noir|nero|negro|kuro"
+_BLUE = r"blue|navy|azure|cobalt|sapphire|indigo|cerulean|ultramarine|blu|azul|azzurro"
 _EXCLUDED_RX = re.compile(rf"\b({_BLACK}|{_BLUE})\b", re.I)
 _OTHER_RX = re.compile(
     r"\b(white|pearl|ivory|cream|silver|grey|gray|graphite|charcoal|gunmetal|titanium|platinum|steel|red|maroon|"
     r"burgundy|crimson|orange|copper|bronze|gold|champagne|beige|sand|khaki|brown|yellow|green|olive|purple|"
-    r"violet|pink|magenta|aqua|teal|turquoise)\b",
+    r"violet|pink|magenta|aqua|teal|turquoise|brass|"
+    # Italian/Spanish colour words used in manufacturer colour names (Bianco Astro, Grigio Maratea, Rosso ...)
+    r"bianco|blanco|grigio|gris|rosso|rojo|argento|plata|verde|giallo|arancio)\b",
     re.I,
 )
 # Explicit two-tone / contrast roof wording ("Red with Black Roof", "White/Black", "two tone")

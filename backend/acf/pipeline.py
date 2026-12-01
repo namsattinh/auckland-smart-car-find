@@ -220,6 +220,7 @@ def evaluate_listing(
         preferred_max_km=s.preferred_max_km,
         evidence=evs,
         reliability=(knowledge.characteristics(vm).get(("reliability", "assessment")) or {}).get("value"),
+        colour=r["colour"],
     )
     # Title + grade only: dealer descriptions carry boilerplate such as "service across hybrid, PHEV, SUV ... vehicles".
     text = " ".join(x for x in (r["title"], r["variant"]) if x)

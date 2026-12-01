@@ -18,6 +18,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from acf import colour
 from acf.equipment import LABELS, MANDATORY, Evidence
 
 # Body-type evidence: dealer body field first; these model names are SUVs/crossovers even when a dealer
@@ -190,6 +191,7 @@ class MatchInput:
     dims: dict | None = None
     reference: dict | None = None
     characteristics: dict = field(default_factory=dict)
+    colour: str | None = None  # the listing's own exterior colour text (acf/colour.py)
 
 
 @dataclass
@@ -311,6 +313,11 @@ def evaluate(mi: MatchInput) -> MatchResult:
         hard.append(f"smaller than a Range Rover Evoque 2013 TD4 ({mi.size_note})")
     elif mi.size != "pass":
         unc.append("Size vs Evoque not verified")
+    cstat, cnote = colour.classify(mi.colour)
+    if cstat == colour.EXCLUDED:
+        hard.append(f"exterior colour excluded: {cnote}")
+    elif cstat != colour.ACCEPTED:
+        unc.append(f"Exterior colour not verified ({cnote})")
     if mi.year is None:
         basic_unknown.append("manufacturing year unknown")
     elif mi.year < mi.min_year:
