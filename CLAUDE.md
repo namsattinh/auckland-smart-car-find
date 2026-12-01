@@ -16,7 +16,8 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
 - Authoritative requirements: `docs/REQUIREMENTS.md` (owner's complete document + the 2026-12-01 amendment).
   Mandatory (docs/MATCHING.md): Auckland; body from the Cars-tab filter (default SUV ≥ Range Rover Evoque 2013 TD4 by
   length AND wheelbase); seats (default 5/7); year (default ≥ 2016); odometer (default 0–100,000 km, hard filter);
-  fuel (default full hybrid HEV + PHEV); options (default touchscreen, ACC, BSM, AEB) each **evidenced**;
+  fuel (default full hybrid HEV + PHEV); country of origin = brand home region (default EU+UK, Japan,
+  Korea); engine size ≥ a single choice (default 2.0 L); options (default touchscreen, ACC, BSM, AEB) each **evidenced**;
   **advertised price** ≤ max (default NZD 30,000; ORC never added or subtracted, shown separately); exterior colour
   not black/blue (any variant; unknown colour ⇒ never confirmed). Filter = `acf/filters.py`, stored server-side.
   Cruise control ≠ ACC; parking sensors ≠ BSM; collision warning ≠ AEB; navigation/CarPlay ≠ touchscreen.

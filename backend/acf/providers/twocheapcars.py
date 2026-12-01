@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 
+from acf import filters
 from acf.http import PoliteClient, UnsafeURLError
 from acf.providers.base import ListingRef, PageOutcome, PageResult, ParsedListing, Provider
 
@@ -239,6 +240,7 @@ class TwoCheapCars(Provider):
             body=details.get("body"),
             transmission=details.get("transmission"),
             colour=details.get("ext colour"),
+            engine_cc=filters.engine_cc(engine),
             price_nzd=_int(price_tag.get_text() if price_tag else None),
             orc_nzd=self.orc_nzd if orc_included is False else (0 if orc_included else None),
             orc_included=orc_included,

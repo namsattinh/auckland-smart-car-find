@@ -48,6 +48,8 @@ class FakeServer {
     'options': ['touchscreen', 'adaptive_cruise', 'blind_spot', 'aeb'],
     'km_from': 0,
     'km_to': 100000,
+    'origins': ['EU', 'JP', 'KR'],
+    'engine_min_l': '2.0',
   };
   List<Map<String, dynamic>> searches = [];
   int nextSearchId = 1;
@@ -62,8 +64,20 @@ class FakeServer {
       'options': ['touchscreen', 'adaptive_cruise', 'blind_spot', 'aeb'],
       'km_from': 0,
       'km_to': 100000,
+      'origins': ['EU', 'JP', 'KR'],
+      'engine_min_l': '2.0',
     },
     'choices': {
+      'origins': [
+        {'id': 'AMERICAS', 'label': 'Americas (USA)'},
+        {'id': 'EU', 'label': 'Europe (EU + UK)'},
+        {'id': 'JP', 'label': 'Japan'},
+        {'id': 'KR', 'label': 'Korea'},
+        {'id': 'CN', 'label': 'China'},
+      ],
+      'engine_sizes': [
+        for (final x in ['1.5', '1.6', '1.8', '2.0', '2.4', '2.5', '3.0']) {'id': x, 'label': '$x L or larger'},
+      ],
       'bodies': [
         {'id': 'suv_evoque', 'label': 'SUV >= Evoque'},
         {'id': 'suv', 'label': 'RV/SUV (any size)'},
@@ -556,6 +570,42 @@ void main() {
     await t.pumpAndSettle();
   });
 
+  testWidgets('filters: country of origin (multi) and engine size (single choice, at least)', (t) async {
+    tall(t);
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('filters')));
+    await t.pumpAndSettle();
+    expect(find.text('Europe (EU + UK), Japan, Korea'), findsOneWidget); // default
+    expect(find.text('2.0 L or larger'), findsOneWidget); // default
+    await t.tap(find.byKey(const Key('f-origin')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('opt-CN')));
+    await t.tap(find.byKey(const Key('multi-ok')));
+    await t.pumpAndSettle();
+    // engine: only one box can be ticked; ticking 2.5 clears 2.0
+    await t.ensureVisible(find.byKey(const Key('f-engine')));
+    await t.tap(find.byKey(const Key('f-engine')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('opt-2.5')));
+    await t.pumpAndSettle();
+    expect(t.widgetList<CheckboxListTile>(find.byType(CheckboxListTile)).where((c) => c.value == true).length, 1);
+    await t.tap(find.byKey(const Key('multi-ok')));
+    await t.pumpAndSettle();
+    expect(find.text('2.5 L or larger'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('f-update')));
+    await t.tap(find.byKey(const Key('f-update')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    final f = (jsonDecode(s.requests.lastWhere((r) => r.method == 'PUT').body) as Map)['filters'] as Map;
+    expect(f['origins'], ['EU', 'JP', 'KR', 'CN']);
+    expect(f['engine_min_l'], '2.5');
+    s.jobStatus = 'succeeded';
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
+  });
+
   testWidgets('filters: an empty required list is refused before sending', (t) async {
     tall(t);
     final s = FakeServer();
@@ -770,6 +820,12 @@ void main() {
     expect(find.textContaining('No national used-car listing exists'), findsOneWidget);
     await t.scrollUntilVisible(find.textContaining('Nhiên liệu: '), 120, scrollable: sc);
     expect(find.textContaining('Nhiên liệu: Hybrid (HEV, full hybrid), Plug-in hybrid (PHEV)'), findsOneWidget);
+    await t.scrollUntilVisible(find.byKey(const Key('guide-engine')), 120, scrollable: sc);
+    expect(find.textContaining('từ 2.0 L trở lên'), findsOneWidget);
+    expect(
+      find.textContaining('Nước sản xuất (theo quê hương của hãng xe): Europe (EU + UK), Japan, Korea'),
+      findsOneWidget,
+    );
     await t.scrollUntilVisible(find.byKey(const Key('guide-price')), 120, scrollable: sc);
     expect(find.textContaining('tối đa NZD \$30,000'), findsOneWidget);
     await t.scrollUntilVisible(find.byKey(const Key('guide-lists')), 120, scrollable: sc);

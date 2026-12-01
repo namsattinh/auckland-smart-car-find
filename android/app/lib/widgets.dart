@@ -91,12 +91,14 @@ class MultiSelectField extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.anyWhenEmpty = false,
+    this.single = false,
   });
   final String label;
   final List<Choice> choices;
   final List<String> selected;
   final ValueChanged<List<String>> onChanged;
   final bool anyWhenEmpty; // empty selection means "Any" (My Car Search); otherwise at least one is required
+  final bool single; // only one box can be ticked (ticking another one clears the previous)
 
   String get summary {
     if (selected.isEmpty) return anyWhenEmpty ? 'Any' : 'None selected';
@@ -126,7 +128,14 @@ class MultiSelectField extends StatelessWidget {
                     dense: true,
                     value: work.contains(c.id),
                     title: Text(c.label),
-                    onChanged: (v) => set(() => v == true ? work.add(c.id) : work.remove(c.id)),
+                    onChanged: (v) => set(() {
+                      if (v == true) {
+                        if (single) work.clear();
+                        work.add(c.id);
+                      } else {
+                        work.remove(c.id);
+                      }
+                    }),
                   ),
               ],
             ),

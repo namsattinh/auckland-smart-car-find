@@ -1,5 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from acf import equipment, filters, matching
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
@@ -36,6 +38,8 @@ def mi(**kw):
         size="pass",
         dims={"length_mm": 4600, "wheelbase_mm": 2690},
         reference={"length_mm": 4355, "wheelbase_mm": 2660},
+        origin="JP",
+        engine_cc=2487,
     )
     base.update(kw)
     return matching.MatchInput(**base)
@@ -271,3 +275,48 @@ def test_colour_never_inferred_from_trim_or_model_name():
     # "Black Edition" / "Blue Line" in the grade says nothing about this car's paint
     r = matching.evaluate(mi(colour=None, model="RAV4", make="Toyota"))
     assert r.classification == "potential"
+
+
+def test_origin_filter_default_eu_japan_korea():
+    """Owner request 2026-12-01: country of origin = the brand's home region; default EU + Japan + Korea."""
+    from acf import filters as f
+
+    assert (f.origin("Toyota"), f.origin("Kia"), f.origin("Land Rover"), f.origin("GWM"), f.origin("Ford")) == (
+        "JP",
+        "KR",
+        "EU",
+        "CN",
+        "AMERICAS",
+    )
+    assert matching.evaluate(mi(origin="KR", make="Kia")).classification == "confirmed"
+    assert matching.evaluate(mi(origin="EU", make="Volvo")).classification == "confirmed"
+    r = matching.evaluate(mi(origin="CN", make="GWM"))
+    assert r.classification == "rejected" and any("origin" in x for x in r.reasons)
+    assert matching.evaluate(mi(origin="AMERICAS", make="Jeep")).classification == "rejected"
+    flt = {**f.defaults(), "origins": ["CN"]}
+    assert matching.evaluate(mi(origin="CN", make="GWM", filters=flt)).classification == "confirmed"
+    unk = matching.evaluate(mi(origin=None, make="Unheardof"))
+    assert unk.classification == "potential" and "Country of origin not verified" in unk.uncertainties
+
+
+def test_engine_size_filter_single_choice_at_least():
+    """Owner request 2026-12-01: single engine-size choice (default 2.0 L); cars >= the choice qualify."""
+    from acf import filters as f
+
+    assert f.nominal_litres(1998) == 2.0 and f.nominal_litres(1990) == 2.0 and f.nominal_litres(1798) == 1.8
+    assert matching.evaluate(mi(engine_cc=1987)).classification == "confirmed"  # sold as 2.0 L
+    assert matching.evaluate(mi(engine_cc=2487)).classification == "confirmed"
+    r = matching.evaluate(mi(engine_cc=1598))
+    assert r.classification == "rejected" and any("engine 1.6 L below 2.0 L" in x for x in r.reasons)
+    unk = matching.evaluate(mi(engine_cc=None))
+    assert unk.classification == "potential" and "Engine size not verified" in unk.uncertainties
+    assert matching.evaluate(mi(engine_cc=1598, filters={**f.defaults(), "engine_min_l": "1.6"})).classification == "confirmed"
+    assert matching.evaluate(mi(engine_cc=998, filters={**f.defaults(), "engine_min_l": None})).classification == "confirmed"
+    with pytest.raises(f.FilterError):
+        f.validate({"engine_min_l": "1.9"}, this_year=2026)
+    with pytest.raises(f.FilterError):
+        f.validate({"origins": []}, this_year=2026)
+    # engine size is read only from the listing's own text
+    assert f.engine_cc("2024 Kia Seltos IV LX 2.0P 5Dr Wagon") == 2000
+    assert f.engine_cc("Facelift Ultra HEV 1.5P 4X2") == 1500 and f.engine_cc("1798 cc, Hybrid") == 1798
+    assert f.engine_cc("Dual 12.3 inch display") is None and f.engine_cc("HYBRID S") is None

@@ -258,6 +258,8 @@ class OwnerFilters {
     required this.options,
     required this.kmFrom,
     required this.kmTo,
+    this.origins = const ['EU', 'JP', 'KR'],
+    this.engineMinL = '2.0',
   });
   List<String> bodies;
   List<String> seats;
@@ -267,6 +269,8 @@ class OwnerFilters {
   List<String> options;
   int? kmFrom; // km (the app shows thousands)
   int? kmTo;
+  List<String> origins; // brand home region: AMERICAS | EU | JP | KR | CN
+  String? engineMinL; // single choice, e.g. "2.0" = 2.0 L or larger; null = Any
 
   factory OwnerFilters.fromJson(Map<String, dynamic> j) => OwnerFilters(
     bodies: ((j['bodies'] ?? []) as List).cast<String>().toList(),
@@ -277,6 +281,8 @@ class OwnerFilters {
     options: ((j['options'] ?? []) as List).cast<String>().toList(),
     kmFrom: j['km_from'] as int?,
     kmTo: j['km_to'] as int?,
+    origins: j.containsKey('origins') ? ((j['origins'] ?? []) as List).cast<String>().toList() : ['EU', 'JP', 'KR'],
+    engineMinL: j.containsKey('engine_min_l') ? j['engine_min_l']?.toString() : '2.0',
   );
   Map<String, dynamic> toJson() => {
     'bodies': bodies,
@@ -287,6 +293,8 @@ class OwnerFilters {
     'options': options,
     'km_from': kmFrom,
     'km_to': kmTo,
+    'origins': origins,
+    'engine_min_l': engineMinL,
   };
   OwnerFilters copy() => OwnerFilters.fromJson(jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>);
   bool sameAs(OwnerFilters o) => jsonEncode(toJson()) == jsonEncode(o.toJson());
@@ -307,22 +315,26 @@ class FilterInfo {
   final OwnerFilters filters;
   final OwnerFilters defaults;
   final List<Choice> bodies, seats, fuels, options;
+  List<Choice> origins = const [];
+  List<Choice> engineSizes = const [];
   final Map<String, dynamic> fixedRules;
   final RefreshJob? job; // the re-check queued by Update
   final double? reevaluatedInS;
   factory FilterInfo.fromJson(Map<String, dynamic> j) {
     final c = (j['choices'] ?? <String, dynamic>{}) as Map<String, dynamic>;
     return FilterInfo(
-      OwnerFilters.fromJson(j['filters'] as Map<String, dynamic>),
-      OwnerFilters.fromJson(j['defaults'] as Map<String, dynamic>),
-      Choice.list(c['bodies']),
-      Choice.list(c['seats']),
-      Choice.list(c['fuels']),
-      Choice.list(c['options']),
-      (j['fixed_rules'] ?? <String, dynamic>{}) as Map<String, dynamic>,
-      j['job'] == null ? null : RefreshJob.fromJson(j['job'] as Map<String, dynamic>),
-      (j['reevaluated_in_s'] as num?)?.toDouble(),
-    );
+        OwnerFilters.fromJson(j['filters'] as Map<String, dynamic>),
+        OwnerFilters.fromJson(j['defaults'] as Map<String, dynamic>),
+        Choice.list(c['bodies']),
+        Choice.list(c['seats']),
+        Choice.list(c['fuels']),
+        Choice.list(c['options']),
+        (j['fixed_rules'] ?? <String, dynamic>{}) as Map<String, dynamic>,
+        j['job'] == null ? null : RefreshJob.fromJson(j['job'] as Map<String, dynamic>),
+        (j['reevaluated_in_s'] as num?)?.toDouble(),
+      )
+      ..origins = Choice.list(c['origins'])
+      ..engineSizes = Choice.list(c['engine_sizes']);
   }
 }
 
@@ -331,6 +343,7 @@ String? validateFilters(OwnerFilters f, {required int thisYear}) {
   if (f.bodies.isEmpty) return 'Choose at least one body style';
   if (f.seats.isEmpty) return 'Choose at least one seat count';
   if (f.fuels.isEmpty) return 'Choose at least one fuel type';
+  if (f.origins.isEmpty) return 'Choose at least one country of origin';
   if (f.yearFrom != null && f.yearTo != null && f.yearFrom! > f.yearTo!) return 'Year: "From" is after "To"';
   if (f.yearTo != null && f.yearTo! > thisYear + 1) return 'Year: "To" is in the future';
   if (f.kmFrom != null && f.kmFrom! < 0) return 'Kms: must not be negative';

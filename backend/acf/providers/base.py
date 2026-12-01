@@ -42,6 +42,7 @@ class ParsedListing:
     body: str | None = None
     transmission: str | None = None
     colour: str | None = None
+    engine_cc: int | None = None  # engine size stated by the listing (cc); None = not stated
     price_nzd: int | None = None
     orc_nzd: int | None = None
     orc_included: bool | None = None

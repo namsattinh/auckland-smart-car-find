@@ -109,6 +109,7 @@ def apply_result(conn: sqlite3.Connection, p: Provider, ref: ListingRef, res: Pa
             body=lst.body,
             transmission=lst.transmission,
             colour=lst.colour,
+            engine_cc=lst.engine_cc or filters.engine_cc(lst.title, lst.variant),
             price_nzd=lst.price_nzd,
             orc_nzd=lst.orc_nzd,
             orc_included=None if lst.orc_included is None else int(lst.orc_included),
@@ -230,6 +231,8 @@ def evaluate_listing(
         reliability=(knowledge.characteristics(vm).get(("reliability", "assessment")) or {}).get("value"),
         colour=r["colour"],
         seats=filters.seats(r["body"], r["title"], r["variant"]),
+        origin=filters.origin(r["make"]),
+        engine_cc=r["engine_cc"] or filters.engine_cc(r["title"], r["variant"]),
         filters=filters.load(us.get("filters_json"), s.min_year),
     )
     # Title + grade only: dealer descriptions carry boilerplate such as "service across hybrid, PHEV, SUV ... vehicles".

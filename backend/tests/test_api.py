@@ -300,7 +300,11 @@ def test_filters_defaults_update_persist_and_reapply(settings, client, token):
         "options": ["touchscreen", "adaptive_cruise", "blind_spot", "aeb"],
         "km_from": 0,
         "km_to": 100000,
+        "origins": ["EU", "JP", "KR"],
+        "engine_min_l": "2.0",
     }
+    assert {c["id"] for c in j["choices"]["origins"]} == {"AMERICAS", "EU", "JP", "KR", "CN"}
+    assert [c["id"] for c in j["choices"]["engine_sizes"]][:3] == ["1.0", "1.2", "1.3"]
     assert {c["id"] for c in j["choices"]["bodies"]} >= {"suv_evoque", "suv", "sedan", "hatchback", "station_wagon", "ute", "van"}
     c = db.connect(settings.db_path)
     pipeline.run_collection(c, settings, [FixtureProvider()], kind="scheduled")

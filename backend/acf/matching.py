@@ -196,6 +196,8 @@ class MatchInput:
     seats: int | None = None  # seat count stated by the listing (acf/filters.py)
     filters: dict | None = None  # owner filter (acf/filters.py); None = defaults
     availability_note: str | None = None  # set for sources that cannot be re-checked: never confirmed
+    origin: str | None = None  # AMERICAS | EU | JP | KR | CN | None (filters.origin: the brand's home region)
+    engine_cc: int | None = None  # engine size stated by the listing (filters.engine_cc)
 
 
 @dataclass
@@ -336,6 +338,18 @@ def evaluate(mi: MatchInput) -> MatchResult:
     elif mi.price_nzd > mi.max_price_nzd:
         hard.append(f"price {mi.price_nzd} above maximum {mi.max_price_nzd}")
     _fuel_rule(mi, flt, hard, unc)
+    origins = flt.get("origins")
+    if origins:
+        if mi.origin is None:
+            unc.append("Country of origin not verified")
+        elif mi.origin not in origins:
+            hard.append(f"origin {filters_mod.ORIGINS[mi.origin]} not selected ({mi.make})")
+    emin = flt.get("engine_min_l")
+    if emin is not None and filters_mod.fuel_category(mi.powertrain, mi.fuel) != "EV":  # a BEV has no engine
+        if mi.engine_cc is None:
+            unc.append("Engine size not verified")
+        elif filters_mod.nominal_litres(mi.engine_cc) < float(emin):
+            hard.append(f"engine {filters_mod.nominal_litres(mi.engine_cc):.1f} L below {float(emin):.1f} L")
     if mi.availability_note:
         unc.append(mi.availability_note)
     for f in flt["options"]:

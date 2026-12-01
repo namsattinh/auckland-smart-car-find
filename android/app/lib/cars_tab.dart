@@ -287,6 +287,24 @@ class _CarsTabState extends State<CarsTab> {
             onChanged: (v) => setState(() => f.options = v),
           ),
           gap,
+          MultiSelectField(
+            key: const Key('f-origin'),
+            label: 'Country of origin (brand)',
+            choices: fi.origins,
+            selected: f.origins,
+            onChanged: (v) => setState(() => f.origins = v),
+          ),
+          gap,
+          MultiSelectField(
+            key: const Key('f-engine'),
+            label: 'Engine size (this size or larger)',
+            choices: fi.engineSizes,
+            selected: [if (f.engineMinL != null) f.engineMinL!],
+            single: true,
+            anyWhenEmpty: true,
+            onChanged: (v) => setState(() => f.engineMinL = v.isEmpty ? null : v.first),
+          ),
+          gap,
           Row(
             children: [
               kmBox('Kms from', _kmFrom, (v) => f.kmFrom = v ?? 0, 'f-km-from'),

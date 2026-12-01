@@ -51,6 +51,16 @@ OPTIONS: dict[str, str] = {
     "electric_seats": "Electric seats",
 }
 MANDATORY_DEFAULT = ["touchscreen", "adaptive_cruise", "blind_spot", "aeb"]
+# Country of origin = the home region of the brand (owner request 2026-12-01). "EU" covers European brands incl. UK.
+ORIGINS: dict[str, str] = {
+    "AMERICAS": "Americas (USA)",
+    "EU": "Europe (EU + UK)",
+    "JP": "Japan",
+    "KR": "Korea",
+    "CN": "China",
+}
+# Engine size in litres, single choice; a car qualifies when its nominal size is >= the choice. None = Any.
+ENGINE_SIZES: list[str] = ["1.0", "1.2", "1.3", "1.4", "1.5", "1.6", "1.8", "2.0", "2.2", "2.4", "2.5", "3.0", "3.5", "4.0"]
 
 
 def defaults(min_year: int = 2016) -> dict:
@@ -63,6 +73,8 @@ def defaults(min_year: int = 2016) -> dict:
         "options": list(MANDATORY_DEFAULT),
         "km_from": 0,
         "km_to": 100_000,
+        "origins": ["EU", "JP", "KR"],
+        "engine_min_l": "2.0",
     }
 
 
@@ -73,11 +85,11 @@ class FilterError(ValueError):
 def validate(f: dict, *, this_year: int) -> dict:
     """Normalised copy or FilterError (Vietnamese messages are produced by the app; these are short codes)."""
     out = defaults()
-    for key, allowed in (("bodies", BODIES), ("seats", SEATS), ("fuels", FUELS), ("options", OPTIONS)):
+    for key, allowed in (("bodies", BODIES), ("seats", SEATS), ("fuels", FUELS), ("options", OPTIONS), ("origins", ORIGINS)):
         v = f.get(key, out[key])
         if not isinstance(v, list) or any(x not in allowed for x in v):
             raise FilterError(f"{key}: unknown value")
-        if key in ("bodies", "seats", "fuels") and not v:
+        if key in ("bodies", "seats", "fuels", "origins") and not v:
             raise FilterError(f"{key}: choose at least one")
         out[key] = [x for x in (list(allowed) if isinstance(allowed, dict) else allowed) if x in v]  # canonical order
     for lo, hi, lim_lo, lim_hi in (("year_from", "year_to", 1990, this_year + 1), ("km_from", "km_to", 0, 1_000_000)):
@@ -88,6 +100,12 @@ def validate(f: dict, *, this_year: int) -> dict:
         if a is not None and b is not None and a > b:
             raise FilterError(f"{lo} > {hi}")
         out[lo], out[hi] = a, b
+    e = f.get("engine_min_l", out["engine_min_l"])
+    if isinstance(e, (int, float)) and not isinstance(e, bool):
+        e = f"{float(e):.1f}"
+    if e is not None and e not in ENGINE_SIZES:
+        raise FilterError("engine_min_l: unknown value")
+    out["engine_min_l"] = e
     return out
 
 
@@ -140,6 +158,135 @@ def seats_allowed(n: int, allowed: list[str]) -> bool:
     return ("8+" in allowed and n >= 8) or str(n) in allowed
 
 
+# Brand home regions. Brand ownership changes (e.g. Volvo/Polestar owned by Geely) do not change the region; MG is
+# listed as China (SAIC-made today). A make not in this table is "not verified" (never guessed).
+_ORIGIN_MAKES: dict[str, list[str]] = {
+    "JP": [
+        "toyota",
+        "lexus",
+        "nissan",
+        "infiniti",
+        "honda",
+        "acura",
+        "mazda",
+        "mitsubishi",
+        "subaru",
+        "suzuki",
+        "daihatsu",
+        "isuzu",
+    ],
+    "KR": ["hyundai", "kia", "genesis", "ssangyong", "kgm"],
+    "CN": [
+        "gwm",
+        "haval",
+        "great wall",
+        "tank",
+        "mg",
+        "byd",
+        "chery",
+        "omoda",
+        "jaecoo",
+        "ldv",
+        "geely",
+        "gac",
+        "baic",
+        "arcfox",
+        "zeekr",
+        "xpeng",
+        "nio",
+        "leapmotor",
+        "jac",
+        "foton",
+        "dongfeng",
+        "changan",
+        "deepal",
+        "skyworth",
+        "maxus",
+    ],
+    "AMERICAS": [
+        "ford",
+        "jeep",
+        "chevrolet",
+        "holden",
+        "tesla",
+        "dodge",
+        "ram",
+        "cadillac",
+        "chrysler",
+        "gmc",
+        "lincoln",
+        "buick",
+        "hummer",
+    ],
+    "EU": [
+        "volkswagen",
+        "vw",
+        "audi",
+        "bmw",
+        "mercedes-benz",
+        "mercedes",
+        "porsche",
+        "skoda",
+        "seat",
+        "cupra",
+        "peugeot",
+        "citroen",
+        "citroën",
+        "ds",
+        "renault",
+        "opel",
+        "fiat",
+        "abarth",
+        "alfa romeo",
+        "maserati",
+        "ferrari",
+        "lamborghini",
+        "volvo",
+        "polestar",
+        "land rover",
+        "range rover",
+        "jaguar",
+        "mini",
+        "bentley",
+        "rolls-royce",
+        "aston martin",
+        "lotus",
+        "mclaren",
+        "smart",
+        "dacia",
+        "ineos",
+    ],
+}
+_ORIGIN_OF: dict[str, str] = {m: region for region, makes in _ORIGIN_MAKES.items() for m in makes}
+
+
+def origin(make: str | None) -> str | None:
+    return _ORIGIN_OF.get((make or "").strip().lower())
+
+
+_CC_RX = re.compile(r"\b(\d{3,4})\s?cc\b", re.I)
+# "2.0P", "1.5PEH", "2.4D", "1.6T", "2.5 PETROL", "2.0I", "1.4P/7AT"; not part of a larger number (e.g. "12.3")
+_L_RX = re.compile(r"(?<![\d.])([1-6]\.\d)(?:\s?(?:l|litre|liter)\b|(?=[a-z/]|\s|$))", re.I)
+
+
+def engine_cc(*texts: str | None) -> int | None:
+    """Engine size stated in the listing's own text (title / grade / engine field); None if not stated."""
+    for txt in texts:
+        m = _CC_RX.search(txt or "")
+        if m and 600 <= int(m.group(1)) <= 8000:
+            return int(m.group(1))
+    for txt in texts:
+        m = _L_RX.search(txt or "")
+        if m:
+            return int(round(float(m.group(1)) * 1000))
+    return None
+
+
+def nominal_litres(cc: int) -> float:
+    """1998 cc and 1990 cc are sold as 2.0 L; 2487 cc as 2.5 L; 1798 cc as 1.8 L."""
+    return round(cc / 1000, 1)
+
+
 def fuel_category(powertrain: str, fuel: str | None) -> str | None:
     """HEV | PHEV | MHEV | PETROL | DIESEL | EV | None (unknown / hybrid of unverified type)."""
     if powertrain == "FULL_HEV":
@@ -165,4 +312,9 @@ __all__ = [
     "seats",
     "seats_allowed",
     "fuel_category",
+    "ORIGINS",
+    "ENGINE_SIZES",
+    "origin",
+    "engine_cc",
+    "nominal_litres",
 ]

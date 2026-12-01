@@ -310,6 +310,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "seats": [{"id": k, "label": k} for k in filters.SEATS],
                 "fuels": [{"id": k, "label": v} for k, v in filters.FUELS.items()],
                 "options": [{"id": k, "label": v} for k, v in filters.OPTIONS.items()],
+                "origins": [{"id": k, "label": v} for k, v in filters.ORIGINS.items()],
+                "engine_sizes": [{"id": k, "label": f"{k} L or larger"} for k in filters.ENGINE_SIZES],
             },
             "fixed_rules": {
                 "region": "Auckland",

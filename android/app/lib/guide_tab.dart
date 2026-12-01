@@ -159,6 +159,19 @@ class _GuideTabState extends State<GuideTab> {
             b('Nhiên liệu: ${labels(f.fuels, fi?.fuels)}.'),
             b('Trang bị bắt buộc: ${labels(f.options, fi?.options)}.'),
             b(
+              'Nước sản xuất (theo quê hương của hãng xe): ${labels(f.origins, fi?.origins)}. Châu Âu gồm cả Anh. '
+              'Hãng không có trong bảng thì xe chỉ ở mức "Gần đạt".',
+              key: const Key('guide-origin'),
+            ),
+            b(
+              f.engineMinL == null
+                  ? 'Dung tích động cơ: bất kỳ.'
+                  : 'Dung tích động cơ: từ ${f.engineMinL} L trở lên (theo dung tích danh nghĩa, ví dụ 1998 cc = 2.0 L). '
+                        'Chỉ lấy từ chính tin rao; tin không ghi thì xe chỉ ở mức "Gần đạt". Xe điện không có động cơ nên '
+                        'không áp dụng.',
+              key: const Key('guide-engine'),
+            ),
+            b(
               'Số km: từ ${(f.kmFrom ?? 0) ~/ 1000} đến ${f.kmTo == null ? 'bất kỳ' : '${f.kmTo! ~/ 1000}'} nghìn km (bắt buộc).',
             ),
           ],

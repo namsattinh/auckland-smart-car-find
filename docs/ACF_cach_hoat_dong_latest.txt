@@ -1,7 +1,7 @@
 AUCKLAND SMART CAR FINDER — CÁCH HOẠT ĐỘNG THỰC TẾ (bản để independent technical review)
 =====================================================================================
 
-Phiên bản: v3.0.1 (backend + app Android; v3.0.0 + giới hạn lô có ghi nhận tin bị hoãn). Production: v3.0.1 đang chạy (deploy tự động 2026-12-01; NASDAQ 200 trước/sau; acf.slice ≈ 110 MB). Ngày: 2026-12-01 (giờ Auckland).
+Phiên bản: v3.1.0 (thêm bộ lọc nước sản xuất và dung tích động cơ) — trước đó v3.0.1 (backend + app Android; v3.0.0 + giới hạn lô có ghi nhận tin bị hoãn). Production: v3.0.1 đang chạy (deploy tự động 2026-12-01; NASDAQ 200 trước/sau; acf.slice ≈ 110 MB). Ngày: 2026-12-01 (giờ Auckland).
 Repository: github.com/namsattinh/auckland-smart-car-find (nhánh main).
 Yêu cầu chính thức: docs/REQUIREMENTS.md (tài liệu đầy đủ của chủ dự án + phần bổ sung ngày 2026-12-01).
 Tài liệu này mô tả ĐÚNG những gì code đang làm, kèm số liệu đo thật. Mục nào chưa làm hoặc bị chặn được ghi rõ.
@@ -226,7 +226,14 @@ Giá trị trong [ ] là mặc định; chủ dự án đổi trong tab Cars →
     chưa biết hoặc chỉ gián tiếp (tên gói như "Toyota Safety Sense", "EyeSight", "Honda Sensing") → potential.
     Phân biệt: cruise thường ≠ ACC; cảm biến đỗ/camera lùi ≠ BSM; cảnh báo va chạm ≠ AEB; CarPlay/định vị/
     Bluetooth ≠ màn hình cảm ứng. "acc." viết thường không phải ACC. "FCA" đứng một mình bị bỏ qua.
-11. Tin từ email Trade Me: luôn có mục mở "availability not re-checked" → tối đa potential.
+11. Nước sản xuất [Châu Âu (EU + Anh), Nhật, Hàn; lựa chọn khác: Châu Mỹ, Trung Quốc] = quê hương của hãng xe
+    (bảng cố định hãng → khu vực; Volvo/Polestar thuộc châu Âu dù chủ sở hữu là Geely; MG thuộc Trung Quốc).
+    Hãng không có trong bảng → potential; khu vực không chọn → loại.
+12. Dung tích động cơ [2.0 L], chọn MỘT mức (1.0–4.0 L hoặc Any): giữ xe có dung tích danh nghĩa ≥ mức chọn
+    (1998 cc, 1990 cc = 2.0 L). Chỉ đọc từ tin rao (ô Engine "1798 cc", hoặc "2.0P", "1.5PEH", "2.4D" trong tiêu
+    đề/grade). Không ghi → potential; nhỏ hơn → loại. Xe điện không áp dụng. Dữ liệu thật: đọc được ở 85 % tin
+    Andrew Simms, 84 % Hyundai NZ; 2 Cheap Cars có ô Engine (lưu từ lần kiểm tra kế tiếp).
+13. Tin từ email Trade Me: luôn có mục mở "availability not re-checked" → tối đa potential.
 Kết quả: có vi phạm có bằng chứng → rejected; thiếu dữ liệu cơ bản → unverified; chưa xác minh còn bán →
 availability_unknown; không mục mở → confirmed; còn mục mở → potential.
 

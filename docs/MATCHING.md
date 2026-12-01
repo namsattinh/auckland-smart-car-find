@@ -40,7 +40,15 @@ changed with the app's **Update** button). Defaults are shown in brackets.
 10. **Options** [touchscreen, ACC, BSM, AEB]: every selected feature needs **high-confidence** evidence (listing
     wording or exact-variant standard specification). Absent (listing says not fitted, or NOT_AVAILABLE and not
     retrofittable) → rejected; unknown or only indirect → potential.
-11. **Trade Me e-mail alerts** (`trademe_email`) can never be re-checked by the app: such listings carry the open
+11. **Country of origin** [Europe (EU + UK), Japan, Korea; choices also Americas, China] — the brand's home region
+    (`filters.origin`, a fixed make → region table; ownership changes such as Volvo/Geely do not change the region;
+    MG = China). A make missing from the table → "Country of origin not verified" (potential); other region → rejected.
+12. **Engine size** [2.0 L] — a single choice (1.0 … 4.0 L or Any); a car qualifies when its nominal size
+    (cc / 1000 rounded to 0.1, so 1998 cc and 1990 cc = 2.0 L) is ≥ the choice. Read only from the listing itself
+    (engine field "1798 cc", or "2.0P", "1.5PEH", "2.4D", "2.5 PETROL" in the title/grade; Mazda grade codes such as
+    "20S" are not read). Not stated → "Engine size not verified" (potential); smaller → rejected. Not applied to
+    battery-electric cars (no engine).
+13. **Trade Me e-mail alerts** (`trademe_email`) can never be re-checked by the app: such listings carry the open
     item "availability not re-checked" and are at most potential.
 
 ## Equipment evidence (`backend/acf/equipment.py`)

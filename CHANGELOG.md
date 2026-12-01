@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.1.0 — 2026-12-01 (owner request)
+- Cars-tab filter: **Country of origin** (multi-select: Americas, Europe (EU + UK), Japan, Korea, China; default
+  Europe + Japan + Korea; the brand's home region) and **Engine size** (single choice 1.0–4.0 L or Any; default 2.0 L;
+  cars with an engine of at least that size). Unknown origin/engine size ⇒ at most potential; BEVs exempt from the
+  engine rule. Engine size is stored from the listing (migration 0007 `vehicle_listings.engine_cc`, additive).
+- Guide tab explains both filters; CI/release retry the APK build after Maven Central 429 responses.
+
 ## v3.0.1 — 2026-12-01
 - Daily search: the per-run detail-page bound (`ACF_MAX_DETAIL_PAGES`, 400 per source) now records how many listings
   were deferred to the next run (application event + job progress); tracked listings are re-verified first.
