@@ -150,7 +150,7 @@ def test_no_matches_sends_no_email(conn, settings, site, provider, clock):
     clock.t = datetime(2026, 12, 1, 19, 0, tzinfo=UTC)
     w.tick()
     assert s.sent == []
-    assert report(conn)["status"] == "skipped" and "no confirmed matches" in report(conn)["note"]
+    assert report(conn)["status"] == "skipped" and "no confirmed or My Car Search match" in report(conn)["note"]
 
 
 def test_no_matches_message_when_owner_rule_disabled(conn, settings, site, provider, clock):

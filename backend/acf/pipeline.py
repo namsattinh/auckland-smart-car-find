@@ -644,6 +644,63 @@ def recheck_tracked(
     return run_id
 
 
+def revalidate_listings(
+    conn: sqlite3.Connection, s: Settings, providers: list[Provider], ids: list[int], now_fn=db.utcnow
+) -> int:
+    """Re-check the given listings now (per source in parallel, rate limits kept); returns how many were fetched."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from acf.jobs import JobProgress
+
+    if not ids:
+        return 0
+    rows = conn.execute(
+        f"SELECT id, source_id, source_listing_id, url FROM vehicle_listings WHERE id IN ({','.join('?' * len(ids))})", ids
+    ).fetchall()
+    by_src = _group_by([dict(r) for r in rows], "source_id")
+    by_id = {p.id: p for p in providers}
+    prog = JobProgress(None, None, "presend", {p.id: p.name for p in providers})
+
+    def one(src: str) -> int:
+        p = by_id.get(src)
+        if p is None:
+            return 0
+        c = db.connect(s.db_path, cross_thread=True)
+        try:
+            refs = [ListingRef(r["source_listing_id"], r["url"]) for r in by_src[src]]
+            _check_refs(s, p, refs, now_fn, prog, c)
+            return len(refs)
+        finally:
+            c.close()
+
+    with ThreadPoolExecutor(max_workers=max(1, min(s.max_parallel_sources, len(by_src)))) as ex:
+        n = sum(ex.map(one, list(by_src)))
+    reevaluate_all(conn, s, providers, now_fn(), None)
+    return n
+
+
+def email_selection(
+    conn: sqlite3.Connection, s: Settings, now: datetime, *, include_synthetic: bool = False, max_age_minutes: int | None = None
+) -> dict:
+    """What the daily email lists: up to confirmed_shown Confirmed, every My Car Search Match, up to potential_shown
+    Closest Potential; each vehicle once, in the highest group (Confirmed > My Car Search > Potential)."""
+    from acf import mysearch
+
+    lists = current_lists(conn, s, now, include_synthetic=include_synthetic, max_age_minutes=max_age_minutes)
+    ms = mysearch.matches(conn, s, now, include_synthetic=include_synthetic, max_age_minutes=max_age_minutes)
+    ms_by_vehicle = {(r["vehicle_id"] or f"l{r['id']}"): r for r in ms}
+    key = lambda r: r["vehicle_id"] or f"l{r['id']}"  # noqa: E731
+    confirmed = lists["confirmed"][: s.confirmed_shown]
+    for r in confirmed:  # keep the saved-search names of a confirmed car
+        if key(r) in ms_by_vehicle:
+            r["matched_searches"] = ms_by_vehicle[key(r)]["matched_searches"]
+    used = {key(r) for r in confirmed}
+    my = [r for r in ms if key(r) not in used]
+    used |= {key(r) for r in my}
+    potential = [r for r in lists["potential"] if key(r) not in used][: s.potential_shown]
+    return {"confirmed": confirmed, "mysearch": my, "potential": potential}
+
+
 def revalidate_confirmed(
     conn: sqlite3.Connection, s: Settings, providers: list[Provider], now_fn=db.utcnow, include_synthetic: bool = False
 ) -> dict:

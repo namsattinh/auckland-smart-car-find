@@ -16,7 +16,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from acf import __version__, auth, db, filters, imports, knowledge, pipeline, timeutil
+from acf import __version__, auth, db, filters, imports, knowledge, mysearch, pipeline, timeutil
 from acf.config import Settings, get_settings
 from acf.providers.registry import UNAVAILABLE, build_providers
 from acf.worker import Worker, enqueue_refresh
@@ -217,6 +217,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "cars": [pipeline.car_public(r) for r in rows],  # confirmed matches (kept as 'cars' for compatibility)
             "potential_count": min(len(lists["potential"]), s.potential_shown),
             "potential_total": len(lists["potential"]),  # all potential matches; only the closest are shown
+            "my_search": [
+                pipeline.car_public(r) | {"matched_searches": r["matched_searches"]}
+                for r in mysearch.matches(conn, s, now, include_synthetic=include_syn)
+            ],
             "potential": [pipeline.car_public(r) for r in lists["potential"][: s.potential_shown]],
             "last_successful_update_utc": last_ok[0] if last_ok else None,
             "last_successful_update_local": timeutil.fmt_local(db.parse_iso(last_ok[0])) if last_ok else None,
@@ -340,6 +344,56 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "reevaluated_in_s": round(time.monotonic() - t0, 2),
             "job": {**_job(r), "created": created},
         }
+
+    # ---- My Car Search -----------------------------------------------------------------------------
+    @app.get("/api/v1/catalog")
+    def catalog_get(dev: Device, conn: Conn):
+        return {
+            "makes": mysearch.catalog(conn),
+            "bodies": [{"id": k, "label": filters.BODIES[k]} for k in mysearch.BODIES],
+            "fuels": [{"id": k, "label": v} for k, v in mysearch.FUELS.items()],
+            "conditions": ["any", "used", "new"],
+        }
+
+    @app.get("/api/v1/searches")
+    def searches_list(dev: Device, conn: Conn):
+        return {"searches": mysearch.list_searches(conn), "max": mysearch.MAX_SEARCHES}
+
+    def _search_saved(conn, saved: dict) -> dict:
+        pipeline.reevaluate_all(conn, s, providers, db.utcnow(), None)
+        jid, created = enqueue_refresh(conn)  # re-check listings that may now match (no discovery)
+        r = conn.execute("SELECT * FROM scheduled_jobs WHERE id=?", (jid,)).fetchone()
+        return {"search": saved, "job": {**_job(r), "created": created}}
+
+    @app.post("/api/v1/searches", status_code=201)
+    def searches_create(body: dict, dev: Device, conn: Conn):
+        try:
+            saved = mysearch.save(conn, body)
+        except mysearch.SearchError as e:
+            raise HTTPException(422, f"invalid search: {e}") from None
+        return _search_saved(conn, saved)
+
+    @app.put("/api/v1/searches/{search_id}")
+    def searches_update(search_id: int, body: dict, dev: Device, conn: Conn):
+        try:
+            saved = mysearch.save(conn, body, search_id)
+        except mysearch.SearchError as e:
+            raise HTTPException(422, f"invalid search: {e}") from None
+        except KeyError:
+            raise HTTPException(404, "not found") from None
+        return _search_saved(conn, saved)
+
+    @app.delete("/api/v1/searches/{search_id}")
+    def searches_delete(search_id: int, dev: Device, conn: Conn):
+        if not mysearch.delete(conn, search_id):
+            raise HTTPException(404, "not found")
+        return {"deleted": search_id}
+
+    @app.get("/api/v1/mysearch")
+    def mysearch_matches(dev: Device, conn: Conn):
+        rows = mysearch.matches(conn, s, db.utcnow(), include_synthetic=include_syn)
+        items = [pipeline.car_public(r) | {"matched_searches": r["matched_searches"]} for r in rows]
+        return {"total": len(items), "shown": len(items), "items": items}
 
     @app.post("/api/v1/refresh", status_code=202)
     def refresh(dev: Device, conn: Conn):

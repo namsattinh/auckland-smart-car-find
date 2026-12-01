@@ -277,29 +277,31 @@ class Worker:
         if row["status"] == "ready":
             self._set(ds, "sending")
             if run["status"] != "failed":
-                pipeline.revalidate_confirmed(self.conn, self.s, self.providers, self.now, self.include_synthetic)
-        lists = pipeline.current_lists(
+                self._presend_revalidation()
+        sel = pipeline.email_selection(
             self.conn,
             self.s,
             self.now(),
             include_synthetic=self.include_synthetic,
             max_age_minutes=self.s.pre_send_verify_max_age_minutes,
         )
-        cars = [pipeline.car_public(c) for c in lists["confirmed"][: self.s.confirmed_shown]]
-        potential = [pipeline.car_public(c) for c in lists["potential"][: self.s.potential_shown]]
-        if self.s.email_only_when_confirmed and (run["status"] == "failed" or not cars):
-            why = "collection failed" if run["status"] == "failed" else "no confirmed matches"
+        cars = [pipeline.car_public(c) | {"matched_searches": c.get("matched_searches", [])} for c in sel["confirmed"]]
+        mine = [pipeline.car_public(c) | {"matched_searches": c["matched_searches"]} for c in sel["mysearch"]]
+        potential = [pipeline.car_public(c) for c in sel["potential"]]
+        summary = {"vehicles": len(cars), "mysearch": len(mine), "potential": len(potential)}
+        if self.s.email_only_when_confirmed and (run["status"] == "failed" or not (cars or mine)):
+            why = "collection failed" if run["status"] == "failed" else "no confirmed or My Car Search match"
             self._set(
                 ds,
                 "skipped",
-                note=f"{why}; no email sent (email only when a confirmed match exists)",
-                summary=json.dumps({"vehicles": len(cars), "potential": len(potential)}),
+                note=f"{why}; no email sent (email only with a verified Confirmed or My Car Search match)",
+                summary=json.dumps(summary),
             )
             return "skipped"
         if run["status"] == "failed":
             report = emailer.Report("failure", [], failure_note=run["error"])
-        elif cars or potential:
-            report = emailer.Report("list", cars, potential=potential)
+        elif cars or mine or potential:
+            report = emailer.Report("list", cars, potential=potential, mysearch=mine)
         else:
             report = emailer.Report("none", [])
         if run["status"] == "partial":
@@ -312,7 +314,7 @@ class Worker:
                 ds,
                 "skipped",
                 note="no email recipients configured",
-                summary=json.dumps({"vehicles": len(cars), "potential": len(potential)}),
+                summary=json.dumps(summary),
             )
             return "skipped"
         sender = self.sender
@@ -326,11 +328,22 @@ class Worker:
             self._set(ds, "sending", note="some deliveries failed; retrying", summary=json.dumps(summ))
             return "sending"
         final = "sent" if (summ["accepted"] + summ["skipped_already"]) > 0 or summ["unknown"] else "failed"
-        summ["vehicles"] = len(cars)
-        summ["potential"] = len(potential)
+        summ.update(summary)
         summ["kind"] = report.kind
         self._set(ds, final, note=note, summary=json.dumps(summ))
         return final
+
+    def _presend_revalidation(self) -> None:
+        """Re-check every listing that will be emailed (within 60 min before sending); if one is gone, the listing
+        moving up is checked too (a few rounds). Listings not re-verified in time are left out of the email."""
+        checked: set[int] = set()
+        for _round in range(4):
+            sel = pipeline.email_selection(self.conn, self.s, self.now(), include_synthetic=self.include_synthetic)
+            todo = [r["id"] for grp in sel.values() for r in grp if r["id"] not in checked]
+            if not todo:
+                return
+            pipeline.revalidate_listings(self.conn, self.s, self.providers, todo, self.now)
+            checked.update(todo)
 
     def tick(self) -> None:
         self.process_manual()

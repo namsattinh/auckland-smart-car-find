@@ -56,6 +56,8 @@ def vehicle_lines(c: dict) -> list[tuple[str, str]]:
 
 CONFIRMED_TITLE = "CONFIRMED MATCHES"
 POTENTIAL_TITLE = "POTENTIAL MATCHES - NOT FULLY VERIFIED"
+MYSEARCH_TITLE = "MY CAR SEARCH MATCHES"
+MYSEARCH_NOTE = "Results of your own saved searches. They do not mean the car meets the automatic criteria."
 POTENTIAL_NOTE = (
     "These listings were verified as currently advertised, but at least one mandatory item (equipment or "
     "on-road costs) is not yet confirmed. Please check with the seller."
@@ -69,6 +71,7 @@ class Report:
     partial_note: str | None = None
     failure_note: str | None = None
     potential: list[dict] = field(default_factory=list)
+    mysearch: list[dict] = field(default_factory=list)
 
 
 def _section(t: list[str], h: list[str], cars: list[dict]) -> None:
@@ -76,12 +79,17 @@ def _section(t: list[str], h: list[str], cars: list[dict]) -> None:
         lines = vehicle_lines(c)
         t.append(lines[0][1])
         t.extend(f"{k}: {v}" for k, v in lines[1:])
+        ms = c.get("matched_searches") or []
+        if ms:  # a car matching several saved searches keeps every matched rule
+            t.append("Saved searches: " + ", ".join(ms))
         t.append("")
         url = html.escape(c["url"], quote=True)
         h.append(
             f"<p style='margin:0 0 16px 0'><b>{html.escape(lines[0][1])}</b><br>"
             + "<br>".join(f"{k}: {html.escape(v)}" for k, v in lines[1:5])
-            + f'<br>Link: <a href="{url}">{url}</a></p>'
+            + f'<br>Link: <a href="{url}">{url}</a>'
+            + (f"<br><span style='color:#555'>Saved searches: {html.escape(', '.join(ms))}</span>" if ms else "")
+            + "</p>"
         )
 
 
@@ -96,7 +104,7 @@ def render(report: Report) -> tuple[str, str]:
         if report.failure_note:
             t.append(f"Details: {report.failure_note}")
             h.append(f"<p style='color:#555'>Details: {html.escape(report.failure_note)}</p>")
-    elif report.kind == "none" or not (report.cars or report.potential):
+    elif report.kind == "none" or not (report.cars or report.potential or report.mysearch):
         t.append("No matching vehicles found today.")
         h.append("<p>No matching vehicles found today.</p>")
     else:
@@ -107,6 +115,12 @@ def render(report: Report) -> tuple[str, str]:
         else:
             t += ["No confirmed matches today.", ""]
             h.append("<p>No confirmed matches today.</p>")
+        if report.mysearch:
+            t += [MYSEARCH_TITLE, MYSEARCH_NOTE, ""]
+            h.append(
+                f"<h3 style='margin:16px 0 4px 0'>{MYSEARCH_TITLE}</h3><p style='color:#555'>{html.escape(MYSEARCH_NOTE)}</p>"
+            )
+            _section(t, h, report.mysearch)
         if report.potential:
             t += [POTENTIAL_TITLE, POTENTIAL_NOTE, ""]
             h.append(
