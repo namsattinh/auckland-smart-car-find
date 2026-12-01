@@ -2,6 +2,7 @@
 import 'dart:convert';
 
 import 'package:auckland_smart_car_finder/api.dart';
+import 'package:auckland_smart_car_finder/l10n.dart';
 import 'package:auckland_smart_car_finder/main.dart';
 import 'package:auckland_smart_car_finder/screens.dart';
 import 'package:auckland_smart_car_finder/storage.dart';
@@ -551,9 +552,18 @@ void main() {
     await t.tap(find.byKey(const Key('opt-PETROL')));
     await t.tap(find.byKey(const Key('multi-ok')));
     await t.pumpAndSettle();
-    // Kms to 80 (thousand)
-    await t.enterText(find.byKey(const Key('f-km-to')), '80');
+    // Kms: labels "Min:" / "Max:", defaults 0 / 100 (thousand km); the number is typed in a dialog
+    expect(find.text('Min:'), findsOneWidget);
+    expect(find.text('Max:'), findsOneWidget);
+    expect(t.widget<Text>(find.byKey(const Key('f-km-from-value'))).data, '0');
+    expect(t.widget<Text>(find.byKey(const Key('f-km-to-value'))).data, '100');
+    await t.ensureVisible(find.byKey(const Key('f-km-to')));
+    await t.tap(find.byKey(const Key('f-km-to')));
     await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('km-input')), '80');
+    await t.tap(find.byKey(const Key('km-ok')));
+    await t.pumpAndSettle();
+    expect(t.widget<Text>(find.byKey(const Key('f-km-to-value'))).data, '80');
     expect(t.widget<ButtonStyleButton>(upd).onPressed, isNotNull);
     await t.tap(upd);
     await t.pump();
@@ -805,11 +815,13 @@ void main() {
 
   testWidgets('Guide tab explains sources, filters and rules in Vietnamese from live server data', (t) async {
     final s = FakeServer();
-    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    final store = await signedIn();
+    await store.write(kLanguageKey, 'vi');
+    await t.pumpWidget(appWith(s, store, FakeLauncher()));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('tab-guide')));
     await t.pumpAndSettle();
-    expect(find.text('Smart Car Finder - Guide'), findsOneWidget);
+    expect(find.text('Smart Car Finder - Hướng dẫn'), findsOneWidget);
     expect(find.text('Ứng dụng này làm gì?'), findsOneWidget);
     final sc = find.descendant(of: find.byType(GuideTab), matching: find.byType(Scrollable)).first;
     await t.scrollUntilVisible(find.byKey(const Key('src-andrewsimms')), 120, scrollable: sc);
@@ -819,11 +831,11 @@ void main() {
     await t.scrollUntilVisible(find.byKey(const Key('src-kianz')), 120, scrollable: sc);
     expect(find.textContaining('No national used-car listing exists'), findsOneWidget);
     await t.scrollUntilVisible(find.textContaining('Nhiên liệu: '), 120, scrollable: sc);
-    expect(find.textContaining('Nhiên liệu: Hybrid (HEV, full hybrid), Plug-in hybrid (PHEV)'), findsOneWidget);
+    expect(find.textContaining('Nhiên liệu: Hybrid (HEV, hybrid toàn phần), Hybrid sạc điện (PHEV)'), findsOneWidget);
     await t.scrollUntilVisible(find.byKey(const Key('guide-engine')), 120, scrollable: sc);
     expect(find.textContaining('từ 2.0 L trở lên'), findsOneWidget);
     expect(
-      find.textContaining('Nước sản xuất (theo quê hương của hãng xe): Europe (EU + UK), Japan, Korea'),
+      find.textContaining('Nước sản xuất (theo quê hương của hãng xe): Châu Âu (EU + Anh), Nhật Bản, Hàn Quốc'),
       findsOneWidget,
     );
     await t.scrollUntilVisible(find.byKey(const Key('guide-price')), 120, scrollable: sc);
@@ -844,6 +856,46 @@ void main() {
     expect(find.text('Last full search: 2026-12-02 07:35 NZDT'), findsOneWidget);
     expect(find.textContaining('re-checks every listing already being tracked'), findsOneWidget);
     expect(find.textContaining('never sends email'), findsOneWidget);
+  });
+
+  testWidgets('Language: English by default; Vietnamese switches the whole app and is remembered', (t) async {
+    final s = FakeServer();
+    final store = await signedIn();
+    await t.pumpWidget(appWith(s, store, FakeLauncher()));
+    await t.pumpAndSettle();
+    expect(find.text('Smart Car Finder - Cars'), findsOneWidget);
+    expect(find.text('Confirmed Matches'), findsOneWidget);
+    await t.tap(find.text('Settings'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Tiếng Việt'));
+    await t.pumpAndSettle();
+    expect(store.data[kLanguageKey], 'vi');
+    expect(find.text('Smart Car Finder - Cài đặt'), findsOneWidget); // same tab kept, now in Vietnamese
+    expect(find.text('Giờ cập nhật hằng ngày'), findsOneWidget);
+    expect(find.text('Ngôn ngữ'), findsOneWidget);
+    await t.tap(find.text('Xe'));
+    await t.pumpAndSettle();
+    expect(find.text('Xe đạt (Confirmed)'), findsOneWidget);
+    expect(find.text('Năm: 2019'), findsOneWidget);
+    expect(find.text('Giá: NZD \$28,745 (giá rao; đã gồm chi phí lăn bánh)'), findsOneWidget);
+    expect(find.textContaining('Phát triển bởi Johnny_Vu'), findsOneWidget);
+    await t.tap(find.text('Cài đặt'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('English'));
+    await t.pumpAndSettle();
+    expect(find.text('Smart Car Finder - Settings'), findsOneWidget);
+    expect(store.data[kLanguageKey], 'en');
+  });
+
+  test('server open items are translated in Vietnamese and kept in English', () {
+    L.lang = 'vi';
+    expect(L.server('Seats not verified'), 'Số chỗ chưa xác minh');
+    expect(L.server('Blind Spot Monitoring not verified'), 'Cảnh báo điểm mù (BSM) chưa xác minh');
+    expect(L.choice('EU', 'Europe (EU + UK)'), 'Châu Âu (EU + Anh)');
+    expect(L.choice('2.0', '2.0 L or larger'), '2.0 L trở lên');
+    L.lang = 'en';
+    expect(L.server('Seats not verified'), 'Seats not verified');
+    expect(L.choice('EU', 'Europe (EU + UK)'), 'Europe (EU + UK)');
   });
 
   testWidgets('history tab shows the kind and duration of each run', (t) async {

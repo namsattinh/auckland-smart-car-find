@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'api.dart';
+import 'l10n.dart';
 import 'screens.dart';
 import 'storage.dart';
 
@@ -10,7 +12,7 @@ void main() {
 
 typedef ApiFactory = ApiClient Function(String baseUrl, String? token);
 
-class SmartCarFinderApp extends StatelessWidget {
+class SmartCarFinderApp extends StatefulWidget {
   const SmartCarFinderApp({super.key, this.store, this.apiFactory, this.launcher, this.animateMarquee = true});
   final TokenStore? store;
   final ApiFactory? apiFactory;
@@ -18,11 +20,41 @@ class SmartCarFinderApp extends StatelessWidget {
   final bool animateMarquee;
 
   @override
+  State<SmartCarFinderApp> createState() => _SmartCarFinderAppState();
+}
+
+class _SmartCarFinderAppState extends State<SmartCarFinderApp> {
+  late final TokenStore _store = widget.store ?? const SecureTokenStore();
+
+  @override
+  void initState() {
+    super.initState();
+    L.lang = 'en'; // default English until the stored choice is read
+    L.onChange = _setLanguage;
+    _store.read(kLanguageKey).then((v) {
+      if (mounted && (v == 'vi' || v == 'en') && v != L.lang) _apply(v!);
+    });
+  }
+
+  void _apply(String lang) {
+    setState(() => L.lang = lang);
+    rebuildAll(context);
+  }
+
+  Future<void> _setLanguage(String lang) async {
+    await _store.write(kLanguageKey, lang);
+    if (mounted) _apply(lang);
+  }
+
+  @override
   Widget build(BuildContext context) {
     const seed = Color(0xFF1F5FA8);
     return MaterialApp(
       title: 'Auckland Smart Car Finder',
       debugShowCheckedModeBanner: false,
+      locale: Locale(L.lang),
+      supportedLocales: const [Locale('en'), Locale('vi')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: seed), useMaterial3: true),
       darkTheme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark),
@@ -34,10 +66,10 @@ class SmartCarFinderApp extends StatelessWidget {
         child: child!,
       ),
       home: AuthGate(
-        store: store ?? const SecureTokenStore(),
-        apiFactory: apiFactory ?? (b, t) => ApiClient(b, token: t),
-        launcher: launcher ?? const UrlLauncherLinkLauncher(),
-        animateMarquee: animateMarquee,
+        store: _store,
+        apiFactory: widget.apiFactory ?? (b, t) => ApiClient(b, token: t),
+        launcher: widget.launcher ?? const UrlLauncherLinkLauncher(),
+        animateMarquee: widget.animateMarquee,
       ),
     );
   }

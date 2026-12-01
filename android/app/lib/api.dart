@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'l10n.dart';
+
 /// Thrown for any API problem; [message] is safe to show to the user.
 class ApiException implements Exception {
   ApiException(this.message, {this.status});
@@ -340,15 +342,19 @@ class FilterInfo {
 
 /// Client-side check of the filter (the server validates again).
 String? validateFilters(OwnerFilters f, {required int thisYear}) {
-  if (f.bodies.isEmpty) return 'Choose at least one body style';
-  if (f.seats.isEmpty) return 'Choose at least one seat count';
-  if (f.fuels.isEmpty) return 'Choose at least one fuel type';
-  if (f.origins.isEmpty) return 'Choose at least one country of origin';
-  if (f.yearFrom != null && f.yearTo != null && f.yearFrom! > f.yearTo!) return 'Year: "From" is after "To"';
-  if (f.yearTo != null && f.yearTo! > thisYear + 1) return 'Year: "To" is in the future';
-  if (f.kmFrom != null && f.kmFrom! < 0) return 'Kms: must not be negative';
-  if (f.kmFrom != null && f.kmTo != null && f.kmFrom! > f.kmTo!) return 'Kms: "From" is above "To"';
-  if (f.kmTo != null && f.kmTo! > 1000000) return 'Kms: at most 1000 thousand km';
+  if (f.bodies.isEmpty) return L.t('Choose at least one body style', 'Chọn ít nhất một kiểu thân xe');
+  if (f.seats.isEmpty) return L.t('Choose at least one seat count', 'Chọn ít nhất một số chỗ');
+  if (f.fuels.isEmpty) return L.t('Choose at least one fuel type', 'Chọn ít nhất một loại nhiên liệu');
+  if (f.origins.isEmpty) return L.t('Choose at least one country of origin', 'Chọn ít nhất một nước sản xuất');
+  if (f.yearFrom != null && f.yearTo != null && f.yearFrom! > f.yearTo!) {
+    return L.t('Year: "From" is after "To"', 'Năm: "Từ" lớn hơn "Đến"');
+  }
+  if (f.yearTo != null && f.yearTo! > thisYear + 1) return L.t('Year: "To" is in the future', 'Năm: "Đến" ở tương lai');
+  if (f.kmFrom != null && f.kmFrom! < 0) return L.t('Kms: must not be negative', 'Km: không được âm');
+  if (f.kmFrom != null && f.kmTo != null && f.kmFrom! > f.kmTo!) {
+    return L.t('Kms: "From" is above "To"', 'Km: Min lớn hơn Max');
+  }
+  if (f.kmTo != null && f.kmTo! > 1000000) return L.t('Kms: at most 1000 thousand km', 'Km: tối đa 1000 nghìn km');
   return null;
 }
 
@@ -431,18 +437,22 @@ class Catalog {
 
 String? validateSearch(SavedSearch s, {required int thisYear}) {
   final n = s.name.trim();
-  if (n.isEmpty) return 'Enter a name for this search';
-  if (n.length > 60) return 'Name: at most 60 characters';
-  if (s.model != null && s.make == null) return 'Choose a make before a model';
+  if (n.isEmpty) return L.t('Enter a name for this search', 'Nhập tên cho tìm kiếm này');
+  if (n.length > 60) return L.t('Name: at most 60 characters', 'Tên: tối đa 60 ký tự');
+  if (s.model != null && s.make == null) return L.t('Choose a make before a model', 'Chọn hãng trước khi chọn dòng xe');
   for (final (lo, hi, label, min, max) in [
-    (s.yearMin, s.yearMax, 'Year', 1980, thisYear + 1),
-    (s.priceMin, s.priceMax, 'Price', 0, 2000000),
-    (s.kmMin, s.kmMax, 'Odometer', 0, 2000000),
+    (s.yearMin, s.yearMax, L.t('Year', 'Năm'), 1980, thisYear + 1),
+    (s.priceMin, s.priceMax, L.t('Price', 'Giá'), 0, 2000000),
+    (s.kmMin, s.kmMax, L.t('Odometer', 'Số km'), 0, 2000000),
   ]) {
     for (final v in [lo, hi]) {
-      if (v != null && (v < min || v > max)) return '$label: must be between $min and $max';
+      if (v != null && (v < min || v > max)) {
+        return L.t('$label: must be between $min and $max', '$label: phải từ $min đến $max');
+      }
     }
-    if (lo != null && hi != null && lo > hi) return '$label: minimum is above maximum';
+    if (lo != null && hi != null && lo > hi) {
+      return L.t('$label: minimum is above maximum', '$label: giá trị nhỏ nhất lớn hơn lớn nhất');
+    }
   }
   return null;
 }
@@ -534,9 +544,9 @@ class HistoryRun {
   String? get error => json['error'] as String?;
   String get kindLabel => switch (kind) {
     'refresh' => 'Refresh Now',
-    'quick' => 'Quick check',
-    'manual' => 'Manual full search',
-    'scheduled' => 'Daily search',
+    'quick' => L.t('Quick check', 'Kiểm tra nhanh'),
+    'manual' => L.t('Manual full search', 'Tìm kiếm đầy đủ thủ công'),
+    'scheduled' => L.t('Daily search', 'Tìm kiếm hằng ngày'),
     _ => kind,
   };
 }
@@ -559,7 +569,7 @@ class ApiClient {
     }
     final parsed = Uri.tryParse(u);
     if (parsed == null || parsed.scheme != 'https' || parsed.host.isEmpty || parsed.userInfo.isNotEmpty) {
-      throw ApiException('Server address must start with https://');
+      throw ApiException(L.t('Server address must start with https://', 'Địa chỉ máy chủ phải bắt đầu bằng https://'));
     }
     return u;
   }
@@ -578,9 +588,16 @@ class ApiClient {
       if (body != null) req.body = jsonEncode(body);
       r = await http.Response.fromStream(await _http.send(req).timeout(timeout));
     } on TimeoutException {
-      throw ApiException('The server did not respond. Check your connection and try again.');
+      throw ApiException(
+        L.t(
+          'The server did not respond. Check your connection and try again.',
+          'Máy chủ không phản hồi. Kiểm tra kết nối rồi thử lại.',
+        ),
+      );
     } catch (_) {
-      throw ApiException('Cannot reach the server. You may be offline.');
+      throw ApiException(
+        L.t('Cannot reach the server. You may be offline.', 'Không kết nối được máy chủ. Có thể bạn đang mất mạng.'),
+      );
     }
     dynamic data;
     try {
@@ -591,8 +608,13 @@ class ApiClient {
     }
     if (r.statusCode >= 200 && r.statusCode < 300) return data;
     final detail = data is Map && data['detail'] != null ? _detail(data['detail']) : 'HTTP ${r.statusCode}';
-    if (r.statusCode == 401) throw ApiException('Your device is not signed in.', status: 401);
-    if (r.statusCode == 429) throw ApiException('Too many requests. Please try again later.', status: 429);
+    if (r.statusCode == 401)
+      throw ApiException(L.t('Your device is not signed in.', 'Thiết bị chưa đăng nhập.'), status: 401);
+    if (r.statusCode == 429)
+      throw ApiException(
+        L.t('Too many requests. Please try again later.', 'Quá nhiều yêu cầu. Vui lòng thử lại sau.'),
+        status: 429,
+      );
     throw ApiException(detail, status: r.statusCode);
   }
 
@@ -651,18 +673,20 @@ final _emailRx = RegExp(
 
 String? validateEmail(String v) {
   final s = v.trim();
-  if (s.isEmpty) return 'Enter an email address';
-  if (s.length > 254 || !_emailRx.hasMatch(s) || s.contains('..')) return 'Invalid email address';
+  if (s.isEmpty) return L.t('Enter an email address', 'Nhập địa chỉ email');
+  if (s.length > 254 || !_emailRx.hasMatch(s) || s.contains('..')) {
+    return L.t('Invalid email address', 'Email không hợp lệ');
+  }
   return null;
 }
 
 String? validatePrice(String v) {
   final s = v.trim();
-  if (s.isEmpty) return 'Enter a maximum price';
-  if (!RegExp(r'^\d+$').hasMatch(s)) return 'Positive whole numbers only';
+  if (s.isEmpty) return L.t('Enter a maximum price', 'Nhập giá tối đa');
+  if (!RegExp(r'^\d+$').hasMatch(s)) return L.t('Positive whole numbers only', 'Chỉ nhập số nguyên dương');
   final n = int.parse(s);
-  if (n < 1000) return 'Minimum is 1000';
-  if (n > 1000000) return 'Maximum is 1000000';
+  if (n < 1000) return L.t('Minimum is 1000', 'Tối thiểu là 1000');
+  if (n > 1000000) return L.t('Maximum is 1000000', 'Tối đa là 1000000');
   return null;
 }
 
@@ -671,7 +695,7 @@ String? duplicateEmail(List<String> emails) {
   final seen = <String>{};
   for (final e in emails) {
     final k = e.trim().toLowerCase();
-    if (!seen.add(k)) return 'Duplicate email address: ${e.trim()}';
+    if (!seen.add(k)) return L.t('Duplicate email address: ', 'Email bị trùng: ') + e.trim();
   }
   return null;
 }
@@ -686,24 +710,30 @@ String formatThousands(int v) {
   return b.toString();
 }
 
-String formatNzd(int? v) => v == null ? 'Price unknown' : 'NZD \$${formatThousands(v)}';
+String formatNzd(int? v) => v == null ? L.t('Price unknown', 'Chưa rõ giá') : 'NZD \$${formatThousands(v)}';
 
 /// Advertised price; on-road costs are shown as stated by the seller, never added or subtracted.
 String formatCarPrice(Car c) {
   final p = formatNzd(c.priceNzd);
   if (c.priceNzd == null) return p;
-  if (c.priceIncludesOrc) return '$p (advertised; incl. on-road costs)';
-  if (c.orcNzd != null) return '$p (advertised; on-road costs NZD \$${formatThousands(c.orcNzd!)} extra)';
-  return '$p (advertised; on-road costs not stated)';
+  if (c.priceIncludesOrc) return L.t('$p (advertised; incl. on-road costs)', '$p (giá rao; đã gồm chi phí lăn bánh)');
+  if (c.orcNzd != null) {
+    return L.t(
+      '$p (advertised; on-road costs NZD \$${formatThousands(c.orcNzd!)} extra)',
+      '$p (giá rao; chi phí lăn bánh NZD \$${formatThousands(c.orcNzd!)} tính thêm)',
+    );
+  }
+  return L.t('$p (advertised; on-road costs not stated)', '$p (giá rao; không ghi chi phí lăn bánh)');
 }
 
 String formatDuration(Duration d) {
   final s = d.inSeconds;
-  if (s < 60) return '$s s';
-  return '${s ~/ 60} min ${(s % 60).toString().padLeft(2, '0')} s';
+  if (s < 60) return L.t('$s s', '$s giây');
+  final ss = (s % 60).toString().padLeft(2, '0');
+  return L.t('${s ~/ 60} min $ss s', '${s ~/ 60} phút $ss giây');
 }
 
-String formatKm(int? v) => v == null ? 'Odometer unknown' : '${formatThousands(v)} km';
+String formatKm(int? v) => v == null ? L.t('Odometer unknown', 'Chưa rõ số km') : '${formatThousands(v)} km';
 
 bool isSafeListingUrl(String url) {
   final u = Uri.tryParse(url);

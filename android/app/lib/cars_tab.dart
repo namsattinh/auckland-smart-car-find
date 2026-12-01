@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'api.dart';
+import 'l10n.dart';
 import 'widgets.dart';
 
 abstract class LinkLauncher {
@@ -43,8 +44,6 @@ class _CarsTabState extends State<CarsTab> {
   OwnerFilters? _draft;
   bool _savingFilters = false;
   String? _filterMsg;
-  final _kmFrom = TextEditingController();
-  final _kmTo = TextEditingController();
 
   @override
   void initState() {
@@ -57,8 +56,6 @@ class _CarsTabState extends State<CarsTab> {
   void dispose() {
     _poll?.cancel();
     _job.dispose();
-    _kmFrom.dispose();
-    _kmTo.dispose();
     super.dispose();
   }
 
@@ -141,16 +138,14 @@ class _CarsTabState extends State<CarsTab> {
   Future<void> _open(Car c) async {
     final ok = await widget.launcher.open(c.url);
     if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open the listing link.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L.t('Could not open the listing link.', 'Không mở được đường link của tin.'))),
+      );
     }
   }
 
   // ---- filter ---------------------------------------------------------------------------------------
-  void _setDraft(OwnerFilters f) {
-    _draft = f;
-    _kmFrom.text = f.kmFrom == null ? '' : (f.kmFrom! ~/ 1000).toString();
-    _kmTo.text = f.kmTo == null ? '' : (f.kmTo! ~/ 1000).toString();
-  }
+  void _setDraft(OwnerFilters f) => _draft = f;
 
   Future<void> _loadFilters() async {
     try {
@@ -165,8 +160,6 @@ class _CarsTabState extends State<CarsTab> {
       // an older server without /filters: the panel stays hidden
     }
   }
-
-  int? _thousands(String s) => s.trim().isEmpty ? null : int.tryParse(s.trim())! * 1000;
 
   Future<void> _update() async {
     final f = _draft!;
@@ -185,15 +178,35 @@ class _CarsTabState extends State<CarsTab> {
       setState(() {
         _fi = fi;
         _setDraft(fi.filters.copy());
-        _filterMsg =
-            'Saved. All stored listings were re-filtered${fi.reevaluatedInS != null ? ' in ${fi.reevaluatedInS!.toStringAsFixed(1)} s' : ''}; '
-            'newly relevant listings are being re-checked now (no new search).';
+        final secs = fi.reevaluatedInS?.toStringAsFixed(1);
+        _filterMsg = L.t(
+          'Saved. All stored listings were re-filtered${secs != null ? ' in $secs s' : ''}; '
+              'newly relevant listings are being re-checked now (no new search).',
+          'Đã lưu. Toàn bộ tin đã lưu được lọc lại${secs != null ? ' trong $secs giây' : ''}; '
+              'các tin vừa phù hợp đang được kiểm tra lại (không tìm xe mới).',
+        );
       });
       await _load();
       if (fi.job != null && !fi.job!.finished) _startPolling(fi.job!);
     });
     if (mounted) setState(() => _savingFilters = false);
   }
+
+  /// Km entry in a small dialog (thousand km). Typing inside the scrolling filter list was unreliable on the
+  /// owner's phone, so the number is entered in a focused dialog field instead. Empty = Any (Max) / 0 (Min).
+  Future<int?> _askKm(String title, int? current, {required bool allowAny}) async {
+    final out = await showDialog<String>(
+      context: context,
+      builder: (ctx) =>
+          _KmDialog(title: title, initial: current == null ? '' : '${current ~/ 1000}', allowAny: allowAny),
+    );
+    if (out == null) return current; // cancelled
+    final v = out.trim();
+    if (v.isEmpty) return allowAny ? null : 0;
+    return int.parse(v) * 1000;
+  }
+
+  List<Choice> _tc(List<Choice> l) => [for (final c in l) Choice(c.id, L.choice(c.id, c.label))];
 
   Widget _filterPanel() {
     final fi = _fi, f = _draft;
@@ -202,6 +215,7 @@ class _CarsTabState extends State<CarsTab> {
     final years = [for (var y = thisYear + 1; y >= 1990; y--) y];
     final changed = !f.sameAs(fi.filters);
     final fr = fi.fixedRules;
+    final any = L.t('Any', 'Bất kỳ');
     final price = fr['max_price_nzd'] is int ? formatNzd(fr['max_price_nzd'] as int) : 'Settings';
     Widget yearBox(String label, int? v, ValueChanged<int?> on, String key) => Expanded(
       child: DropdownButtonFormField<int?>(
@@ -210,53 +224,56 @@ class _CarsTabState extends State<CarsTab> {
         isDense: true,
         decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
         items: [
-          const DropdownMenuItem<int?>(value: null, child: Text('Any')),
+          DropdownMenuItem<int?>(value: null, child: Text(any)),
           for (final y in years) DropdownMenuItem<int?>(value: y, child: Text('$y')),
         ],
         onChanged: (x) => setState(() => on(x)),
       ),
     );
-    Widget kmBox(String label, TextEditingController c, ValueChanged<int?> on, String key) => Expanded(
-      child: TextField(
+    Widget kmField(String label, int? v, String title, bool allowAny, ValueChanged<int?> on, String key) => Expanded(
+      child: InkWell(
         key: Key(key),
-        controller: c,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
-        decoration: InputDecoration(
-          labelText: label,
-          suffixText: '× 1000 km',
-          hintText: 'Any',
-          border: const OutlineInputBorder(),
-          isDense: true,
+        onTap: () async {
+          final r = await _askKm(title, v, allowAny: allowAny);
+          if (mounted) setState(() => on(r));
+        },
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: label,
+            border: const OutlineInputBorder(),
+            isDense: true,
+            suffixText: L.t('thousand km', 'nghìn km'),
+          ),
+          child: Text(v == null ? any : '${v ~/ 1000}', key: Key('$key-value')),
         ),
-        onChanged: (s) => setState(() => on(_thousands(s))),
       ),
     );
-    const gap = SizedBox(height: 10);
+    const gap = SizedBox(height: 12);
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       child: ExpansionTile(
         key: const Key('filters'),
-        title: const Text('Filters', style: TextStyle(fontWeight: FontWeight.w600)),
+        title: Text(L.t('Filters', 'Bộ lọc'), style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(
-          '${f.fuels.join('/')} · ${f.yearFrom ?? 'Any'}–${f.yearTo ?? 'Any'} · '
-          '${f.kmFrom == null ? 0 : f.kmFrom! ~/ 1000}–${f.kmTo == null ? 'Any' : f.kmTo! ~/ 1000}k km',
+          '${f.fuels.join('/')} · ${f.yearFrom ?? any}–${f.yearTo ?? any} · '
+          '${f.kmFrom == null ? 0 : f.kmFrom! ~/ 1000}–${f.kmTo == null ? any : f.kmTo! ~/ 1000}k km',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        // top padding: the floating label of the first field ("Body") must not be clipped by the tile
+        childrenPadding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         children: [
           MultiSelectField(
             key: const Key('f-body'),
-            label: 'Body',
-            choices: fi.bodies,
+            label: L.t('Body', 'Kiểu thân xe'),
+            choices: _tc(fi.bodies),
             selected: f.bodies,
             onChanged: (v) => setState(() => f.bodies = v),
           ),
           gap,
           MultiSelectField(
             key: const Key('f-seats'),
-            label: 'Seats',
+            label: L.t('Seats', 'Số chỗ'),
             choices: fi.seats,
             selected: f.seats,
             onChanged: (v) => setState(() => f.seats = v),
@@ -264,24 +281,24 @@ class _CarsTabState extends State<CarsTab> {
           gap,
           Row(
             children: [
-              yearBox('Year from', f.yearFrom, (v) => f.yearFrom = v, 'f-year-from'),
+              yearBox(L.t('Year from', 'Năm từ'), f.yearFrom, (v) => f.yearFrom = v, 'f-year-from'),
               const SizedBox(width: 8),
-              yearBox('Year to', f.yearTo, (v) => f.yearTo = v, 'f-year-to'),
+              yearBox(L.t('Year to', 'Năm đến'), f.yearTo, (v) => f.yearTo = v, 'f-year-to'),
             ],
           ),
           gap,
           MultiSelectField(
             key: const Key('f-fuel'),
-            label: 'Fuel',
-            choices: fi.fuels,
+            label: L.t('Fuel', 'Nhiên liệu'),
+            choices: _tc(fi.fuels),
             selected: f.fuels,
             onChanged: (v) => setState(() => f.fuels = v),
           ),
           gap,
           MultiSelectField(
             key: const Key('f-options'),
-            label: 'Options (all selected are required)',
-            choices: fi.options,
+            label: L.t('Options (all selected are required)', 'Trang bị (mục chọn là bắt buộc)'),
+            choices: _tc(fi.options),
             selected: f.options,
             anyWhenEmpty: true,
             onChanged: (v) => setState(() => f.options = v),
@@ -289,33 +306,39 @@ class _CarsTabState extends State<CarsTab> {
           gap,
           MultiSelectField(
             key: const Key('f-origin'),
-            label: 'Country of origin (brand)',
-            choices: fi.origins,
+            label: L.t('Country of origin (brand)', 'Nước sản xuất (theo hãng)'),
+            choices: _tc(fi.origins),
             selected: f.origins,
             onChanged: (v) => setState(() => f.origins = v),
           ),
           gap,
           MultiSelectField(
             key: const Key('f-engine'),
-            label: 'Engine size (this size or larger)',
-            choices: fi.engineSizes,
+            label: L.t('Engine size (this size or larger)', 'Dung tích động cơ (từ mức này trở lên)'),
+            choices: _tc(fi.engineSizes),
             selected: [if (f.engineMinL != null) f.engineMinL!],
             single: true,
             anyWhenEmpty: true,
             onChanged: (v) => setState(() => f.engineMinL = v.isEmpty ? null : v.first),
           ),
           gap,
+          Text(L.t('Kms (thousand km)', 'Số km (nghìn km)'), style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 8),
           Row(
             children: [
-              kmBox('Kms from', _kmFrom, (v) => f.kmFrom = v ?? 0, 'f-km-from'),
+              kmField('Min:', f.kmFrom, L.t('Kms — Min', 'Số km — Min'), false, (v) => f.kmFrom = v ?? 0, 'f-km-from'),
               const SizedBox(width: 8),
-              kmBox('Kms to', _kmTo, (v) => f.kmTo = v, 'f-km-to'),
+              kmField('Max:', f.kmTo, L.t('Kms — Max', 'Số km — Max'), true, (v) => f.kmTo = v, 'f-km-to'),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
-            'Always applied: Auckland · no black or blue cars · advertised price up to $price (Settings) · '
-            'listing verified as currently advertised.',
+            L.t(
+              'Always applied: Auckland · no black or blue cars · advertised price up to $price (Settings) · '
+                  'listing verified as currently advertised.',
+              'Luôn áp dụng: Auckland · không xe màu đen/xanh dương · giá rao tối đa $price (Settings) · '
+                  'tin đã xác minh còn đang rao.',
+            ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 8),
@@ -324,7 +347,7 @@ class _CarsTabState extends State<CarsTab> {
               TextButton(
                 key: const Key('f-defaults'),
                 onPressed: () => setState(() => _setDraft(fi.defaults.copy())),
-                child: const Text('Defaults'),
+                child: Text(L.t('Defaults', 'Mặc định')),
               ),
               const Spacer(),
               FilledButton.icon(
@@ -333,7 +356,7 @@ class _CarsTabState extends State<CarsTab> {
                 icon: _savingFilters
                     ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.filter_alt),
-                label: const Text('Update'),
+                label: Text(L.t('Update', 'Cập nhật')),
               ),
             ],
           ),
@@ -349,17 +372,26 @@ class _CarsTabState extends State<CarsTab> {
 
   // ---- header / status ------------------------------------------------------------------------------
   String _statusText(RefreshJob? j) {
-    if (j != null && j.status == 'failed') return 'Last refresh failed${j.error != null ? ': ${j.error}' : ''}';
+    if (j != null && j.status == 'failed') {
+      return L.t('Last refresh failed', 'Lần làm mới gần nhất bị lỗi') + (j.error != null ? ': ${j.error}' : '');
+    }
     final lf = _lastFinished;
     if (lf != null && lf.jobId == j?.jobId) {
       final dur = lf.duration;
-      final partial = lf.status == 'partial' ? ' (some sources could not be checked)' : '';
-      return 'Refresh finished${dur != null ? ' in ${formatDuration(dur)}' : ''}$partial · saved to History';
+      final partial = lf.status == 'partial'
+          ? L.t(' (some sources could not be checked)', ' (một số nguồn chưa kiểm tra được)')
+          : '';
+      final took = dur != null ? formatDuration(dur) : null;
+      return L.t(
+        'Refresh finished${took != null ? ' in $took' : ''}$partial · saved to History',
+        'Làm mới xong${took != null ? ' trong $took' : ''}$partial · đã lưu vào Lịch sử',
+      );
     }
     if (_data?.lastRunStatus == 'failed') {
-      return 'Last collection failed${_data?.lastRunError != null ? ': ${_data!.lastRunError}' : ''}';
+      return L.t('Last collection failed', 'Lần thu thập gần nhất bị lỗi') +
+          (_data?.lastRunError != null ? ': ${_data!.lastRunError}' : '');
     }
-    return 'Up to date';
+    return L.t('Up to date', 'Đã cập nhật');
   }
 
   Widget _header(CarsResponse? d) => Card(
@@ -374,15 +406,30 @@ class _CarsTabState extends State<CarsTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${d?.cars.length ?? 0} confirmed · ${d?.mySearch.length ?? 0} My Car Search · ${d?.potential.length ?? 0} potential',
+                L.t(
+                  '${d?.cars.length ?? 0} confirmed · ${d?.mySearch.length ?? 0} My Car Search · ${d?.potential.length ?? 0} potential',
+                  '${d?.cars.length ?? 0} đạt · ${d?.mySearch.length ?? 0} My Car Search · ${d?.potential.length ?? 0} gần đạt',
+                ),
                 key: const Key('count'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 4),
-              Text('Last check: ${d?.lastSuccessLocal ?? 'never'}', key: const Key('last-check')),
-              Text('Last full search: ${d?.lastFullSearchLocal ?? 'never'}', key: const Key('last-full-search')),
               Text(
-                'Next scheduled search: ${d == null ? '-' : (d.autoEnabled ? (d.nextUpdateLocal ?? '-') : 'automatic updates off')}',
+                L.t('Last check: ', 'Kiểm tra gần nhất: ') + (d?.lastSuccessLocal ?? L.t('never', 'chưa có')),
+                key: const Key('last-check'),
+              ),
+              Text(
+                L.t('Last full search: ', 'Tìm kiếm đầy đủ gần nhất: ') +
+                    (d?.lastFullSearchLocal ?? L.t('never', 'chưa có')),
+                key: const Key('last-full-search'),
+              ),
+              Text(
+                L.t('Next scheduled search: ', 'Lần tìm tự động tiếp theo: ') +
+                    (d == null
+                        ? '-'
+                        : (d.autoEnabled
+                              ? (d.nextUpdateLocal ?? '-')
+                              : L.t('automatic updates off', 'đã tắt tự động'))),
               ),
               if (!running) Text('Status: ${_statusText(j)}', key: const Key('status')),
               if (running) ...[const SizedBox(height: 6), JobProgressPanel(job: j)],
@@ -393,12 +440,16 @@ class _CarsTabState extends State<CarsTab> {
                 icon: running
                     ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.refresh),
-                label: Text(running ? 'Refreshing…' : 'Refresh Now'),
+                label: Text(running ? L.t('Refreshing…', 'Đang làm mới…') : 'Refresh Now'),
               ),
               const SizedBox(height: 4),
               Text(
-                'Refresh Now re-checks every listing already being tracked (usually 1–5 minutes) and never sends email. '
-                'New cars are found by the automatic daily search.',
+                L.t(
+                  'Refresh Now re-checks every listing already being tracked (usually 1–5 minutes) and never sends email. '
+                      'New cars are found by the automatic daily search.',
+                  'Refresh Now kiểm tra lại mọi tin đang được theo dõi (thường 1–5 phút) và không gửi email. '
+                      'Xe mới do lần tìm kiếm tự động hằng ngày tìm ra.',
+                ),
                 key: const Key('refresh-hint'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -418,7 +469,10 @@ class _CarsTabState extends State<CarsTab> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Text(
-            'Could not update: $_error. Showing the last loaded list.',
+            L.t(
+              'Could not update: $_error. Showing the last loaded list.',
+              'Không cập nhật được: $_error. Đang hiện danh sách tải lần trước.',
+            ),
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         ),
@@ -431,13 +485,16 @@ class _CarsTabState extends State<CarsTab> {
         ),
       );
     } else if (d == null) {
-      children.add(errorBox(context, _error ?? 'Unable to load vehicles.', _load));
+      children.add(errorBox(context, _error ?? L.t('Unable to load vehicles.', 'Không tải được danh sách xe.'), _load));
     } else if (d.cars.isEmpty && d.potential.isEmpty && d.mySearch.isEmpty) {
       children.add(
-        const Padding(
-          padding: EdgeInsets.all(24),
+        Padding(
+          padding: const EdgeInsets.all(24),
           child: Text(
-            'No matching vehicles right now. Only listings verified as currently advertised are shown.',
+            L.t(
+              'No matching vehicles right now. Only listings verified as currently advertised are shown.',
+              'Hiện chưa có xe phù hợp. Chỉ hiện các tin đã xác minh còn đang rao.',
+            ),
             textAlign: TextAlign.center,
           ),
         ),
@@ -446,20 +503,29 @@ class _CarsTabState extends State<CarsTab> {
       children.addAll([
         sectionTitle(
           context,
-          'Confirmed Matches',
+          L.t('Confirmed Matches', 'Xe đạt (Confirmed)'),
           d.confirmedTotal > d.cars.length
-              ? 'The best ${d.cars.length} of ${d.confirmedTotal} by score — all requirements verified'
-              : 'All requirements verified, best score first',
+              ? L.t(
+                  'The best ${d.cars.length} of ${d.confirmedTotal} by score — all requirements verified',
+                  '${d.cars.length} xe điểm cao nhất trong ${d.confirmedTotal} — mọi điều kiện đã xác minh',
+                )
+              : L.t('All requirements verified, best score first', 'Mọi điều kiện đã xác minh, điểm cao xếp trước'),
           key: const Key('confirmed-title'),
         ),
         if (d.cars.isEmpty)
-          const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text('No confirmed matches right now.')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(L.t('No confirmed matches right now.', 'Hiện chưa có xe đạt đủ điều kiện.')),
+          ),
         for (final c in d.cars) CarCard(key: Key('car-${c.id}'), car: c, onOpen: _open),
         if (d.mySearch.isNotEmpty) ...[
           sectionTitle(
             context,
-            'My Car Search Matches',
-            'From your saved searches (My Car Search tab) — all ${d.mySearch.length} shown',
+            L.t('My Car Search Matches', 'Xe khớp tìm kiếm riêng (My Car Search)'),
+            L.t(
+              'From your saved searches (My Car Search tab) — all ${d.mySearch.length} shown',
+              'Theo tìm kiếm bạn đã lưu (tab Tìm riêng) — hiện đủ ${d.mySearch.length} xe',
+            ),
             key: const Key('mysearch-title'),
           ),
           for (final c in d.mySearch)
@@ -468,10 +534,16 @@ class _CarsTabState extends State<CarsTab> {
         if (d.potential.isNotEmpty) ...[
           sectionTitle(
             context,
-            'Closest Potential Matches',
+            L.t('Closest Potential Matches', 'Xe gần đạt (Potential)'),
             d.potentialTotal > d.potential.length
-                ? 'The ${d.potential.length} closest of ${d.potentialTotal} — not fully verified; check the marked items with the seller'
-                : 'Not fully verified — check the items marked below with the seller',
+                ? L.t(
+                    'The ${d.potential.length} closest of ${d.potentialTotal} — not fully verified; check the marked items with the seller',
+                    '${d.potential.length} xe gần nhất trong ${d.potentialTotal} — chưa xác minh đủ; hãy hỏi người bán các mục được đánh dấu',
+                  )
+                : L.t(
+                    'Not fully verified — check the items marked below with the seller',
+                    'Chưa xác minh đủ — hãy hỏi người bán các mục được đánh dấu bên dưới',
+                  ),
             key: const Key('potential-title'),
           ),
           for (final c in d.potential) CarCard(key: Key('car-${c.id}'), car: c, onOpen: _open),
@@ -495,7 +567,7 @@ Widget errorBox(BuildContext context, String msg, VoidCallback retry) => Padding
       const SizedBox(height: 8),
       Text(msg, textAlign: TextAlign.center),
       const SizedBox(height: 8),
-      OutlinedButton(onPressed: retry, child: const Text('Try again')),
+      OutlinedButton(onPressed: retry, child: Text(L.t('Try again', 'Thử lại'))),
     ],
   ),
 );
@@ -531,15 +603,19 @@ class CarCard extends StatelessWidget {
           children: [
             Text(c.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
-            Text('Year: ${c.year ?? 'unknown'}'),
-            Text('Odometer: ${formatKm(c.odometerKm)}'),
-            Text('Fuel: ${c.fuel ?? 'unknown'}'),
-            Text('Price: ${formatCarPrice(c)}'),
+            Text(L.t('Year: ', 'Năm: ') + (c.year?.toString() ?? L.t('unknown', 'chưa rõ'))),
+            Text(L.t('Odometer: ', 'Số km: ') + formatKm(c.odometerKm)),
+            Text(L.t('Fuel: ', 'Nhiên liệu: ') + (c.fuel ?? L.t('unknown', 'chưa rõ'))),
+            Text(L.t('Price: ', 'Giá: ') + formatCarPrice(c)),
             if (c.score != null || c.completeness != null)
               Text(
                 [
-                  if (c.score != null) 'Score ${c.score!.round()}/100',
-                  if (c.completeness != null) 'evidence ${c.completeness!.round()}% complete',
+                  if (c.score != null) L.t('Score ${c.score!.round()}/100', 'Điểm ${c.score!.round()}/100'),
+                  if (c.completeness != null)
+                    L.t(
+                      'evidence ${c.completeness!.round()}% complete',
+                      'bằng chứng đầy đủ ${c.completeness!.round()}%',
+                    ),
                 ].join(' · '),
                 key: Key('score-${c.id}'),
                 style: small,
@@ -555,7 +631,12 @@ class CarCard extends StatelessWidget {
                   children: [
                     Icon(Icons.help_outline, size: 16, color: Theme.of(context).colorScheme.tertiary),
                     const SizedBox(width: 4),
-                    Expanded(child: Text('Not yet verified: ${c.uncertainties.join(', ')}', style: small)),
+                    Expanded(
+                      child: Text(
+                        L.t('Not yet verified: ', 'Chưa xác minh: ') + c.uncertainties.map(L.server).join(', '),
+                        style: small,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -565,7 +646,7 @@ class CarCard extends StatelessWidget {
                 key: Key(viewKey ?? 'view-${c.id}'),
                 onPressed: () => onOpen(c),
                 icon: const Icon(Icons.open_in_new),
-                label: const Text('View Listing'),
+                label: Text(L.t('View Listing', 'Xem tin rao')),
               ),
             ),
           ],
@@ -573,4 +654,47 @@ class CarCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Km entry dialog (thousand km). It owns its text controller, so the controller lives exactly as long as the dialog.
+class _KmDialog extends StatefulWidget {
+  const _KmDialog({required this.title, required this.initial, required this.allowAny});
+  final String title;
+  final String initial;
+  final bool allowAny;
+
+  @override
+  State<_KmDialog> createState() => _KmDialogState();
+}
+
+class _KmDialogState extends State<_KmDialog> {
+  late final _c = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: TextField(
+      key: const Key('km-input'),
+      controller: _c,
+      autofocus: true,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+      decoration: InputDecoration(
+        suffixText: L.t('thousand km', 'nghìn km'),
+        hintText: widget.allowAny ? L.t('Any', 'Bất kỳ') : '0',
+        border: const OutlineInputBorder(),
+      ),
+      onSubmitted: (v) => Navigator.pop(context, v),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(L.t('Cancel', 'Huỷ'))),
+      FilledButton(key: const Key('km-ok'), onPressed: () => Navigator.pop(context, _c.text), child: const Text('OK')),
+    ],
+  );
 }

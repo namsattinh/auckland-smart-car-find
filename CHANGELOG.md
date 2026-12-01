@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.2.0 — 2026-12-01 (owner feedback on the phone)
+- App language: Settings → Language (English / Tiếng Việt, default English, remembered on the phone). Every app text,
+  filter choice, open-item note, error message and the Guide tab follow the choice; Material dialogs too
+  (flutter_localizations). Dealer/source texts (car names, colours, source reasons) stay as published.
+- Filters: the "Body" label was clipped at the top of the panel (padding fixed).
+- Kms filter: labels "Min:" / "Max:" (defaults 0 / 100 thousand km); the number is typed in a small dialog, because
+  typing in the field inside the scrolling filter list did not work on the owner's phone.
+
 ## v3.1.0 — 2026-12-01 (owner request)
 - Cars-tab filter: **Country of origin** (multi-select: Americas, Europe (EU + UK), Japan, Korea, China; default
   Europe + Japan + Korea; the brand's home region) and **Engine size** (single choice 1.0–4.0 L or Any; default 2.0 L;

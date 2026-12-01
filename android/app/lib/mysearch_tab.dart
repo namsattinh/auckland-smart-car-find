@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'cars_tab.dart';
+import 'l10n.dart';
 import 'widgets.dart';
 
 /// My Car Search: the owner's own saved searches (stored on the server, run daily). Matches form a separate,
@@ -83,14 +84,14 @@ class _MySearchTabState extends State<MySearchTab> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete search?'),
-        content: Text('"${s.name}" will be deleted.'),
+        title: Text(L.t('Delete search?', 'Xoá tìm kiếm?')),
+        content: Text(L.t('"${s.name}" will be deleted.', '"${s.name}" sẽ bị xoá.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(L.t('Cancel', 'Huỷ'))),
           FilledButton(
             key: const Key('confirm-delete'),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(L.t('Delete', 'Xoá')),
           ),
         ],
       ),
@@ -103,30 +104,33 @@ class _MySearchTabState extends State<MySearchTab> {
   }
 
   static String describe(SavedSearch s, Catalog? cat) {
+    final any = L.t('Any', 'Bất kỳ');
     String range(int? a, int? b, String Function(int) f) =>
-        a == null && b == null ? 'Any' : '${a == null ? 'Any' : f(a)} – ${b == null ? 'Any' : f(b)}';
+        a == null && b == null ? any : '${a == null ? any : f(a)} – ${b == null ? any : f(b)}';
     final label = {
-      for (final c in [...?cat?.bodies, ...?cat?.fuels]) c.id: c.label,
+      for (final c in [...?cat?.bodies, ...?cat?.fuels]) c.id: L.choice(c.id, c.label),
     };
     return [
       switch (s.condition) {
-        'used' => 'Used',
-        'new' => 'New',
-        _ => 'New & Used',
+        'used' => L.t('Used', 'Xe cũ'),
+        'new' => L.t('New', 'Xe mới'),
+        _ => L.t('New & Used', 'Mới & cũ'),
       },
-      [s.make ?? 'Any make', if (s.model != null) s.model!].join(' '),
-      'Year ${range(s.yearMin, s.yearMax, (v) => '$v')}',
-      'Price ${range(s.priceMin, s.priceMax, formatNzd)}',
-      'Km ${range(s.kmMin, s.kmMax, (v) => formatThousands(v))}',
-      'Body ${s.body.isEmpty ? 'Any' : s.body.map((b) => label[b] ?? b).join(', ')}',
-      'Fuel ${s.fuel.isEmpty ? 'Any' : s.fuel.map((b) => label[b] ?? b).join(', ')}',
+      [s.make ?? L.t('Any make', 'Mọi hãng'), if (s.model != null) s.model!].join(' '),
+      '${L.t('Year ', 'Năm ')}${range(s.yearMin, s.yearMax, (v) => '$v')}',
+      '${L.t('Price ', 'Giá ')}${range(s.priceMin, s.priceMax, formatNzd)}',
+      '${L.t('Km ', 'Km ')}${range(s.kmMin, s.kmMax, (v) => formatThousands(v))}',
+      '${L.t('Body ', 'Thân xe ')}${s.body.isEmpty ? any : s.body.map((b) => label[b] ?? b).join(', ')}',
+      '${L.t('Fuel ', 'Nhiên liệu ')}${s.fuel.isEmpty ? any : s.fuel.map((b) => label[b] ?? b).join(', ')}',
     ].join(' · ');
   }
 
   Future<void> _open(Car c) async {
     final ok = await widget.launcher.open(c.url);
     if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open the listing link.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L.t('Could not open the listing link.', 'Không mở được đường link của tin.'))),
+      );
     }
   }
 
@@ -143,7 +147,7 @@ class _MySearchTabState extends State<MySearchTab> {
         key: const Key('add-search'),
         onPressed: list.length >= 20 ? null : () => _edit(null),
         icon: const Icon(Icons.add),
-        label: const Text('New search'),
+        label: Text(L.t('New search', 'Tìm kiếm mới')),
       ),
       body: RefreshIndicator(
         onRefresh: _load,
@@ -153,8 +157,12 @@ class _MySearchTabState extends State<MySearchTab> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Text(
-                'Your own searches, like Trade Me filters. They run with the daily search and Refresh Now; matches are '
-                'listed separately (no limit). Always applied: Auckland, no black or blue cars, verified listing.',
+                L.t(
+                  'Your own searches, like Trade Me filters. They run with the daily search and Refresh Now; matches are '
+                      'listed separately (no limit). Always applied: Auckland, no black or blue cars, verified listing.',
+                  'Các tìm kiếm riêng của bạn, giống bộ lọc Trade Me. Chúng chạy cùng lần tìm hằng ngày và Refresh Now; '
+                      'xe khớp được liệt kê riêng (không giới hạn). Luôn áp dụng: Auckland, không xe đen/xanh dương, tin đã xác minh.',
+                ),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -164,7 +172,12 @@ class _MySearchTabState extends State<MySearchTab> {
                 child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
               ),
             if (list.isEmpty)
-              const Padding(padding: EdgeInsets.all(16), child: Text('No saved searches yet. Tap "New search".')),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  L.t('No saved searches yet. Tap "New search".', 'Chưa có tìm kiếm nào. Nhấn "Tìm kiếm mới".'),
+                ),
+              ),
             for (final s in list)
               Card(
                 key: Key('search-${s.id}'),
@@ -180,7 +193,7 @@ class _MySearchTabState extends State<MySearchTab> {
                       Switch(key: Key('search-on-${s.id}'), value: s.enabled, onChanged: (v) => _toggle(s, v)),
                       IconButton(
                         key: Key('search-del-${s.id}'),
-                        tooltip: 'Delete',
+                        tooltip: L.t('Delete', 'Xoá'),
                         icon: const Icon(Icons.delete_outline),
                         onPressed: () => _delete(s),
                       ),
@@ -190,8 +203,10 @@ class _MySearchTabState extends State<MySearchTab> {
               ),
             sectionTitle(
               context,
-              'My Car Search Matches',
-              _matches.isEmpty ? 'No verified matches right now' : '${_matches.length} verified listing(s)',
+              L.t('My Car Search Matches', 'Xe khớp tìm kiếm riêng'),
+              _matches.isEmpty
+                  ? L.t('No verified matches right now', 'Hiện chưa có xe khớp đã xác minh')
+                  : L.t('${_matches.length} verified listing(s)', '${_matches.length} tin đã xác minh'),
               key: const Key('ms-tab-title'),
             ),
             for (final c in _matches)
@@ -254,7 +269,7 @@ class _SearchEditorState extends State<SearchEditor> {
       await widget.api.saveSearch(s);
       if (mounted) Navigator.pop(context, true);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = 'Saving failed: ${e.message}');
+      if (mounted) setState(() => _error = L.t('Saving failed: ', 'Lưu thất bại: ') + e.message);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -275,7 +290,7 @@ class _SearchEditorState extends State<SearchEditor> {
         decoration: InputDecoration(
           labelText: label,
           prefixText: prefix,
-          hintText: 'Any',
+          hintText: L.t('Any', 'Bất kỳ'),
           border: const OutlineInputBorder(),
           isDense: true,
         ),
@@ -287,7 +302,7 @@ class _SearchEditorState extends State<SearchEditor> {
         initialValue: v,
         decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
         items: [
-          const DropdownMenuItem<int?>(value: null, child: Text('Any')),
+          DropdownMenuItem<int?>(value: null, child: Text(L.t('Any', 'Bất kỳ'))),
           for (final y in years) DropdownMenuItem<int?>(value: y, child: Text('$y')),
         ],
         onChanged: (x) => setState(() => on(x)),
@@ -295,7 +310,11 @@ class _SearchEditorState extends State<SearchEditor> {
     );
     const gap = SizedBox(height: 12);
     return Scaffold(
-      appBar: AppBar(title: Text(widget.initial?.id == null ? 'New search' : 'Edit search')),
+      appBar: AppBar(
+        title: Text(
+          widget.initial?.id == null ? L.t('New search', 'Tìm kiếm mới') : L.t('Edit search', 'Sửa tìm kiếm'),
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -303,14 +322,18 @@ class _SearchEditorState extends State<SearchEditor> {
             key: const Key('s-name'),
             controller: _name,
             maxLength: 60,
-            decoration: const InputDecoration(labelText: 'Search name', border: OutlineInputBorder(), isDense: true),
+            decoration: InputDecoration(
+              labelText: L.t('Search name', 'Tên tìm kiếm'),
+              border: const OutlineInputBorder(),
+              isDense: true,
+            ),
           ),
           SegmentedButton<String>(
             key: const Key('s-condition'),
-            segments: const [
-              ButtonSegment(value: 'any', label: Text('New & Used')),
-              ButtonSegment(value: 'used', label: Text('Used')),
-              ButtonSegment(value: 'new', label: Text('New')),
+            segments: [
+              ButtonSegment(value: 'any', label: Text(L.t('New & Used', 'Mới & cũ'))),
+              ButtonSegment(value: 'used', label: Text(L.t('Used', 'Xe cũ'))),
+              ButtonSegment(value: 'new', label: Text(L.t('New', 'Xe mới'))),
             ],
             selected: {s.condition},
             onSelectionChanged: (v) => setState(() => s.condition = v.first),
@@ -320,9 +343,13 @@ class _SearchEditorState extends State<SearchEditor> {
             key: const Key('s-make'),
             initialValue: s.make,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Make', border: OutlineInputBorder(), isDense: true),
+            decoration: InputDecoration(
+              labelText: L.t('Make', 'Hãng'),
+              border: const OutlineInputBorder(),
+              isDense: true,
+            ),
             items: [
-              const DropdownMenuItem<String?>(value: null, child: Text('Any make')),
+              DropdownMenuItem<String?>(value: null, child: Text(L.t('Any make', 'Mọi hãng'))),
               for (final m in makes) DropdownMenuItem<String?>(value: m, child: Text(m)),
             ],
             onChanged: (v) => setState(() {
@@ -336,13 +363,13 @@ class _SearchEditorState extends State<SearchEditor> {
             initialValue: s.model,
             isExpanded: true,
             decoration: InputDecoration(
-              labelText: 'Model',
+              labelText: L.t('Model', 'Dòng xe'),
               border: const OutlineInputBorder(),
               isDense: true,
-              helperText: s.make == null ? 'Choose a make first' : null,
+              helperText: s.make == null ? L.t('Choose a make first', 'Chọn hãng trước') : null,
             ),
             items: [
-              const DropdownMenuItem<String?>(value: null, child: Text('Any model')),
+              DropdownMenuItem<String?>(value: null, child: Text(L.t('Any model', 'Mọi dòng xe'))),
               for (final m in models) DropdownMenuItem<String?>(value: m, child: Text(m)),
             ],
             onChanged: s.make == null ? null : (v) => setState(() => s.model = v),
@@ -350,26 +377,32 @@ class _SearchEditorState extends State<SearchEditor> {
           gap,
           Row(
             children: [
-              year('Year from', s.yearMin, (v) => s.yearMin = v, 's-year-min'),
+              year(L.t('Year from', 'Năm từ'), s.yearMin, (v) => s.yearMin = v, 's-year-min'),
               const SizedBox(width: 8),
-              year('Year to', s.yearMax, (v) => s.yearMax = v, 's-year-max'),
+              year(L.t('Year to', 'Năm đến'), s.yearMax, (v) => s.yearMax = v, 's-year-max'),
             ],
           ),
           gap,
           Row(
             children: [
-              num('Price from', _pMin, 's-price-min', prefix: '\$'),
+              num(L.t('Price from', 'Giá từ'), _pMin, 's-price-min', prefix: '\$'),
               const SizedBox(width: 8),
-              num('Price to', _pMax, 's-price-max', prefix: '\$'),
+              num(L.t('Price to', 'Giá đến'), _pMax, 's-price-max', prefix: '\$'),
             ],
           ),
           gap,
-          Row(children: [num('Km from', _kMin, 's-km-min'), const SizedBox(width: 8), num('Km to', _kMax, 's-km-max')]),
+          Row(
+            children: [
+              num(L.t('Km from', 'Km từ'), _kMin, 's-km-min'),
+              const SizedBox(width: 8),
+              num(L.t('Km to', 'Km đến'), _kMax, 's-km-max'),
+            ],
+          ),
           gap,
           MultiSelectField(
             key: const Key('s-body'),
-            label: 'Body style',
-            choices: widget.catalog.bodies,
+            label: L.t('Body style', 'Kiểu thân xe'),
+            choices: [for (final c in widget.catalog.bodies) Choice(c.id, L.choice(c.id, c.label))],
             selected: s.body,
             anyWhenEmpty: true,
             onChanged: (v) => setState(() => s.body = v),
@@ -377,8 +410,8 @@ class _SearchEditorState extends State<SearchEditor> {
           gap,
           MultiSelectField(
             key: const Key('s-fuel'),
-            label: 'Fuel type',
-            choices: widget.catalog.fuels,
+            label: L.t('Fuel type', 'Nhiên liệu'),
+            choices: [for (final c in widget.catalog.fuels) Choice(c.id, L.choice(c.id, c.label))],
             selected: s.fuel,
             anyWhenEmpty: true,
             onChanged: (v) => setState(() => s.fuel = v),
@@ -386,12 +419,15 @@ class _SearchEditorState extends State<SearchEditor> {
           SwitchListTile(
             key: const Key('s-enabled'),
             contentPadding: EdgeInsets.zero,
-            title: const Text('Enabled'),
+            title: Text(L.t('Enabled', 'Bật')),
             value: s.enabled,
             onChanged: (v) => setState(() => s.enabled = v),
           ),
           Text(
-            'Location is always Auckland. Black and blue cars are never shown. Current sources list used cars only.',
+            L.t(
+              'Location is always Auckland. Black and blue cars are never shown. Current sources list used cars only.',
+              'Khu vực luôn là Auckland. Không bao giờ hiện xe màu đen/xanh dương. Các nguồn hiện tại chỉ có xe cũ.',
+            ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           if (_error != null)
@@ -407,7 +443,7 @@ class _SearchEditorState extends State<SearchEditor> {
           FilledButton(
             key: const Key('s-save'),
             onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Saving…' : 'Save search'),
+            child: Text(_saving ? L.t('Saving…', 'Đang lưu…') : L.t('Save search', 'Lưu tìm kiếm')),
           ),
         ],
       ),

@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 import 'cars_tab.dart';
+import 'l10n.dart';
 import 'guide_tab.dart';
 import 'mysearch_tab.dart';
 import 'storage.dart';
@@ -51,7 +52,10 @@ class _EnrollScreenState extends State<EnrollScreen> {
       final token = await api.enroll(_code.text.trim(), 'Android phone');
       await widget.onEnrolled(api.baseUrl, token);
     } on ApiException catch (e) {
-      setState(() => _error = e.status == 400 ? 'Invalid or expired code.' : e.message);
+      setState(
+        () =>
+            _error = e.status == 400 ? L.t('Invalid or expired code.', 'Mã không hợp lệ hoặc đã hết hạn.') : e.message,
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -64,17 +68,26 @@ class _EnrollScreenState extends State<EnrollScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text('Connect this phone', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+          Text(
+            L.t('Connect this phone', 'Kết nối điện thoại này'),
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+          ),
           const SizedBox(height: 8),
-          const Text(
-            'Enter the one-time enrollment code created on your server. '
-            'The code works once and expires after 15 minutes.',
+          Text(
+            L.t(
+              'Enter the one-time enrollment code created on your server. '
+                  'The code works once and expires after 15 minutes.',
+              'Nhập mã đăng ký dùng một lần tạo trên máy chủ. Mã chỉ dùng được một lần và hết hạn sau 15 phút.',
+            ),
           ),
           const SizedBox(height: 16),
           TextField(
             key: const Key('server'),
             controller: _server,
-            decoration: const InputDecoration(labelText: 'Server address', border: OutlineInputBorder()),
+            decoration: InputDecoration(
+              labelText: L.t('Server address', 'Địa chỉ máy chủ'),
+              border: OutlineInputBorder(),
+            ),
             keyboardType: TextInputType.url,
           ),
           const SizedBox(height: 12),
@@ -82,7 +95,7 @@ class _EnrollScreenState extends State<EnrollScreen> {
             key: const Key('code'),
             controller: _code,
             textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(labelText: 'Enrollment code', border: OutlineInputBorder()),
+            decoration: InputDecoration(labelText: L.t('Enrollment code', 'Mã đăng ký'), border: OutlineInputBorder()),
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
@@ -92,7 +105,7 @@ class _EnrollScreenState extends State<EnrollScreen> {
           FilledButton(
             key: const Key('connect'),
             onPressed: _busy ? null : _submit,
-            child: Text(_busy ? 'Connecting…' : 'Connect'),
+            child: Text(_busy ? L.t('Connecting…', 'Đang kết nối…') : L.t('Connect', 'Kết nối')),
           ),
         ],
       ),
@@ -118,9 +131,12 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-const kAuthorLine =
-    'Auckland Smart Car Finder  ·  Developed by Johnny_Vu  ·  Verified used cars in Auckland from permitted sources  ·  '
-    'Evidence-based matching, no fabricated data  ·  Daily search and email at your chosen time';
+String get kAuthorLine => L.t(
+  'Auckland Smart Car Finder  ·  Developed by Johnny_Vu  ·  Verified used cars in Auckland from permitted sources  ·  '
+      'Evidence-based matching, no fabricated data  ·  Daily search and email at your chosen time',
+  'Auckland Smart Car Finder  ·  Phát triển bởi Johnny_Vu  ·  Xe cũ đã xác minh tại Auckland từ các nguồn được phép  ·  '
+      'Chọn xe dựa trên bằng chứng, không dữ liệu giả  ·  Tự tìm xe và gửi email hằng ngày theo giờ bạn chọn',
+);
 
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
@@ -134,7 +150,13 @@ class _HomeShellState extends State<HomeShell> {
       HistoryTab(api: widget.api, onUnauthorized: widget.onUnauthorized),
       GuideTab(api: widget.api, onUnauthorized: widget.onUnauthorized),
     ];
-    const titles = ['Cars', 'My Car Search', 'Settings', 'History', 'Guide'];
+    final titles = [
+      L.t('Cars', 'Xe'),
+      L.t('My Car Search', 'Tìm kiếm của tôi'),
+      L.t('Settings', 'Cài đặt'),
+      L.t('History', 'Lịch sử'),
+      L.t('Guide', 'Hướng dẫn'),
+    ];
     return Scaffold(
       appBar: AppBar(
         title: Text('Smart Car Finder - ${titles[_tab]}'),
@@ -148,28 +170,28 @@ class _HomeShellState extends State<HomeShell> {
         selectedIndex: _tab,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.directions_car_outlined),
             selectedIcon: Icon(Icons.directions_car),
-            label: 'Cars',
+            label: L.t('Cars', 'Xe'),
           ),
           NavigationDestination(
             icon: Icon(Icons.manage_search_outlined),
             selectedIcon: Icon(Icons.manage_search),
-            label: 'My Search',
+            label: L.t('My Search', 'Tìm riêng'),
             key: Key('tab-mysearch'),
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings),
-            label: 'Settings',
+            label: L.t('Settings', 'Cài đặt'),
           ),
-          NavigationDestination(icon: Icon(Icons.history), label: 'History'),
+          NavigationDestination(icon: const Icon(Icons.history), label: L.t('History', 'Lịch sử')),
           NavigationDestination(
             icon: Icon(Icons.menu_book_outlined),
             selectedIcon: Icon(Icons.menu_book),
-            label: 'Guide',
+            label: L.t('Guide', 'Hướng dẫn'),
             key: Key('tab-guide'),
           ),
         ],
@@ -244,7 +266,7 @@ class _SettingsTabState extends State<SettingsTab> {
     final t = await showTimePicker(
       context: context,
       initialTime: _time,
-      helpText: 'Daily Update Time (Pacific/Auckland)',
+      helpText: L.t('Daily Update Time (Pacific/Auckland)', 'Giờ cập nhật hằng ngày (giờ Auckland)'),
       builder: (ctx, child) =>
           MediaQuery(data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true), child: child!),
     );
@@ -255,7 +277,7 @@ class _SettingsTabState extends State<SettingsTab> {
     final emails = _emails.map((c) => c.text.trim()).toList();
     final dup = duplicateEmail(emails);
     if (!_formKey.currentState!.validate() || dup != null) {
-      setState(() => _error = dup ?? 'Please fix the highlighted fields.');
+      setState(() => _error = dup ?? L.t('Please fix the highlighted fields.', 'Vui lòng sửa các ô được đánh dấu.'));
       return;
     }
     setState(() {
@@ -273,10 +295,10 @@ class _SettingsTabState extends State<SettingsTab> {
       );
       if (!mounted) return;
       setState(() => _apply(saved));
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Settings saved')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L.t('Settings saved', 'Đã lưu cài đặt'))));
     } on ApiException catch (e) {
       if (e.unauthorized) return widget.onUnauthorized();
-      if (mounted) setState(() => _error = 'Saving failed: ${e.message}');
+      if (mounted) setState(() => _error = L.t('Saving failed: ${e.message}', 'Lưu thất bại: ${e.message}'));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -291,20 +313,35 @@ class _SettingsTabState extends State<SettingsTab> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Text(L.t('Language', 'Ngôn ngữ'), style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          SegmentedButton<String>(
+            key: const Key('language'),
+            segments: const [
+              ButtonSegment(value: 'en', label: Text('English')),
+              ButtonSegment(value: 'vi', label: Text('Tiếng Việt')),
+            ],
+            selected: {L.lang},
+            onSelectionChanged: (v) => L.setLanguage(v.first),
+          ),
+          const SizedBox(height: 20),
           TextFormField(
             key: const Key('price'),
             controller: _price,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(
-              labelText: 'Maximum Car Price (NZD)',
-              helperText: 'Advertised price; on-road costs are never added',
+            decoration: InputDecoration(
+              labelText: L.t('Maximum Car Price (NZD)', 'Giá xe tối đa (NZD)'),
+              helperText: L.t(
+                'Advertised price; on-road costs are never added',
+                'Giá rao bán; không cộng chi phí lăn bánh (ORC)',
+              ),
               border: OutlineInputBorder(),
             ),
             validator: (v) => validatePrice(v ?? ''),
           ),
           const SizedBox(height: 20),
-          const Text('Daily Update Time', style: TextStyle(fontWeight: FontWeight.w600)),
+          Text(L.t('Daily Update Time', 'Giờ cập nhật hằng ngày'), style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           OutlinedButton.icon(
             key: const Key('time'),
@@ -312,13 +349,18 @@ class _SettingsTabState extends State<SettingsTab> {
             icon: const Icon(Icons.schedule),
             label: Text(_hhmm),
           ),
-          const Text('Time Zone: Pacific/Auckland'),
+          Text(L.t('Time Zone: Pacific/Auckland', 'Múi giờ: Pacific/Auckland')),
           const SizedBox(height: 20),
-          const Text('Email Recipients', style: TextStyle(fontWeight: FontWeight.w600)),
+          Text(L.t('Email Recipients', 'Người nhận email'), style: TextStyle(fontWeight: FontWeight.w600)),
           if (!_senderConfigured)
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Text('Note: the email sender is not configured on the server yet.'),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                L.t(
+                  'Note: the email sender is not configured on the server yet.',
+                  'Lưu ý: máy chủ chưa cấu hình tài khoản gửi email.',
+                ),
+              ),
             ),
           const SizedBox(height: 6),
           for (var i = 0; i < _emails.length; i++)
@@ -337,7 +379,7 @@ class _SettingsTabState extends State<SettingsTab> {
                   ),
                   IconButton(
                     key: Key('remove-$i'),
-                    tooltip: 'Remove',
+                    tooltip: L.t('Remove', 'Xoá'),
                     icon: const Icon(Icons.close),
                     onPressed: () => setState(() => _emails.removeAt(i).dispose()),
                   ),
@@ -350,14 +392,14 @@ class _SettingsTabState extends State<SettingsTab> {
               key: const Key('add-email'),
               onPressed: _emails.length >= 20 ? null : () => setState(() => _emails.add(TextEditingController())),
               icon: const Icon(Icons.add),
-              label: const Text('Add Email'),
+              label: Text(L.t('Add Email', 'Thêm email')),
             ),
           ),
           const SizedBox(height: 12),
           SwitchListTile(
             key: const Key('auto'),
             contentPadding: EdgeInsets.zero,
-            title: const Text('Enable Daily Automatic Update and Email'),
+            title: Text(L.t('Enable Daily Automatic Update and Email', 'Bật tự động tìm xe và gửi email hằng ngày')),
             value: _auto,
             onChanged: (v) => setState(() => _auto = v),
           ),
@@ -365,7 +407,7 @@ class _SettingsTabState extends State<SettingsTab> {
           FilledButton(
             key: const Key('save'),
             onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Saving…' : 'Save Settings'),
+            child: Text(_saving ? L.t('Saving…', 'Đang lưu…') : L.t('Save Settings', 'Lưu cài đặt')),
           ),
           if (_error != null)
             Padding(
@@ -431,7 +473,12 @@ class _HistoryTabState extends State<HistoryTab> {
       onRefresh: _load,
       child: runs.isEmpty
           ? ListView(
-              children: const [Padding(padding: EdgeInsets.all(24), child: Text('No collections yet.'))],
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(L.t('No collections yet.', 'Chưa có lần thu thập nào.')),
+                ),
+              ],
             )
           : ListView.separated(
               itemCount: runs.length,
@@ -442,12 +489,14 @@ class _HistoryTabState extends State<HistoryTab> {
                   title: Text('${r.startedLocal}  ·  ${r.kindLabel}  ·  ${r.status}'),
                   subtitle: Text(
                     [
-                      'Collected ${r.collected} · Confirmed ${r.matches} · Potential ${r.potential} · Removed ${r.removed}',
+                      L.t(
+                        'Collected ${r.collected} · Confirmed ${r.matches} · Potential ${r.potential} · Removed ${r.removed}',
+                        'Thu thập ${r.collected} · Đạt ${r.matches} · Gần đạt ${r.potential} · Đã gỡ ${r.removed}',
+                      ),
                       if (r.durationS != null)
-                        'Took ${formatDuration(Duration(milliseconds: (r.durationS! * 1000).round()))}'
-                            '${r.checked != null ? ' · checked ${r.checked}' : ''}${r.changed != null ? ' · changed ${r.changed}' : ''}',
+                        '${L.t('Took ', 'Thời gian ')}${formatDuration(Duration(milliseconds: (r.durationS! * 1000).round()))}${r.checked != null ? '${L.t(' · checked ', ' · kiểm tra ')}${r.checked}' : ''}${r.changed != null ? '${L.t(' · changed ', ' · thay đổi ')}${r.changed}' : ''}',
                       'Email: ${r.emailStatus ?? '-'}',
-                      if (r.error != null) 'Error: ${r.error}',
+                      if (r.error != null) L.t('Error: ', 'Lỗi: ') + r.error!,
                     ].join('\n'),
                   ),
                   isThreeLine: true,

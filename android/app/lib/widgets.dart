@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'l10n.dart';
 
 /// One line of text scrolling right-to-left across the top of the app (author line, owner request 2026-12-01).
 /// [animate] is false in widget tests (a repeating animation never settles).
@@ -101,7 +102,7 @@ class MultiSelectField extends StatelessWidget {
   final bool single; // only one box can be ticked (ticking another one clears the previous)
 
   String get summary {
-    if (selected.isEmpty) return anyWhenEmpty ? 'Any' : 'None selected';
+    if (selected.isEmpty) return anyWhenEmpty ? L.t('Any', 'Bất kỳ') : L.t('None selected', 'Chưa chọn');
     final labels = [
       for (final c in choices)
         if (selected.contains(c.id)) c.label,
@@ -141,8 +142,11 @@ class MultiSelectField extends StatelessWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => set(work.clear), child: Text(anyWhenEmpty ? 'Any' : 'Clear')),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => set(work.clear),
+              child: Text(anyWhenEmpty ? L.t('Any', 'Bất kỳ') : L.t('Clear', 'Bỏ chọn')),
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(L.t('Cancel', 'Huỷ'))),
             FilledButton(
               key: const Key('multi-ok'),
               onPressed: () => Navigator.pop(ctx, [
@@ -179,17 +183,18 @@ class JobProgressPanel extends StatelessWidget {
   final RefreshJob job;
 
   static String etaText(JobDetail? d) {
-    if (d == null || d.etaS == null) return 'Estimating…';
+    if (d == null || d.etaS == null) return L.t('Estimating…', 'Đang ước tính…');
     final s = d.etaS!.round();
-    return s <= 0 ? 'Almost done' : 'About ${formatDuration(Duration(seconds: s))} left';
+    final left = formatDuration(Duration(seconds: s));
+    return s <= 0 ? L.t('Almost done', 'Sắp xong') : L.t('About $left left', 'Còn khoảng $left');
   }
 
   static String _srcStatus(SourceProgress p) => switch (p.status) {
-    'waiting' => 'waiting',
-    'running' => 'checking ${p.done}/${p.total ?? '?'}',
-    'done' => 'done (${p.done})',
-    'failed' => 'failed${p.error != null ? ': ${p.error}' : ''}',
-    'skipped' => 'nothing to check',
+    'waiting' => L.t('waiting', 'đang chờ'),
+    'running' => '${L.t('checking', 'đang kiểm tra')} ${p.done}/${p.total ?? '?'}',
+    'done' => '${L.t('done', 'xong')} (${p.done})',
+    'failed' => L.t('failed', 'lỗi') + (p.error != null ? ': ${p.error}' : ''),
+    'skipped' => L.t('nothing to check', 'không có gì để kiểm tra'),
     _ => p.status,
   };
 
@@ -206,8 +211,11 @@ class JobProgressPanel extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           job.status == 'queued'
-              ? 'Waiting to start…'
-              : 'Checking ${d?.done ?? 0}/${d?.total ?? '?'} listings · elapsed ${elapsed == null ? '-' : formatDuration(elapsed)}',
+              ? L.t('Waiting to start…', 'Đang chờ bắt đầu…')
+              : L.t(
+                  'Checking ${d?.done ?? 0}/${d?.total ?? '?'} listings · elapsed ${elapsed == null ? '-' : formatDuration(elapsed)}',
+                  'Đang kiểm tra ${d?.done ?? 0}/${d?.total ?? '?'} tin · đã chạy ${elapsed == null ? '-' : formatDuration(elapsed)}',
+                ),
           key: const Key('job-line'),
         ),
         Text(etaText(d), key: const Key('job-eta'), style: small),

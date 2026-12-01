@@ -46,7 +46,8 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   never discovers, never emails; live per-source progress + ETA from measured pace (`acf/jobs.py`); 1–5 min target.
   The daily search (`run_collection`) discovers incrementally with bounded parallelism. Cars-tab **Update** saves the
   filter, re-filters stored data at once and queues a re-check (no discovery). App tabs: Cars, My Search, Settings,
-  History, **Guide** (Vietnamese, built from live `/about` data — keep it in sync), author marquee "Johnny_Vu".
+  History, **Guide** (built from live `/about` data — keep it in sync), author marquee "Johnny_Vu". App language
+  English (default) or Vietnamese (`lib/l10n.dart`, every UI text as `L.t('English', 'Tiếng Việt')`).
 - **Trade Me:** only via the owner's own saved-search alert e-mails read over IMAP from a dedicated Gmail
   (`providers/trademe_email.py`, `acf-admin set-trademe-mail`); never request trademe.co.nz; such listings are at
   most potential.
@@ -54,7 +55,7 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
 - **NASDAQ Scanner protection:** never modify its repo, files (`/opt|/var/lib|/etc/nasdaq-scanner-v2`, `nsv2*` units,
   `/etc/nsv2-caddy`), DB, ports (8731) or credentials — except the single owner-approved, auto-rolled-back Caddy route
   (`deployment/vm/acf_caddy_route.sh`). Verify NASDAQ health before/after any VM change. $0 cost; no new VM.
-- Communicate with the owner in Vietnamese; code/docs/UI/email in English (except the Vietnamese Guide tab). Owner times Pacific/Auckland.
+- Communicate with the owner in Vietnamese; code/docs/email in English; the app UI is bilingual (English default, Vietnamese option). Owner times Pacific/Auckland.
 
 ## Autonomous operation and environment management (owner directive, 2026-12-01)
 The owner is the product owner, not the technical operator. Claude is developer, sysadmin, DevOps, QA and release engineer.
