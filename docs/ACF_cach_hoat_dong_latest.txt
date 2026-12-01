@@ -1,0 +1,493 @@
+AUCKLAND SMART CAR FINDER — CÁCH HOẠT ĐỘNG THỰC TẾ (bản để independent technical review)
+=====================================================================================
+
+Phiên bản: v3.0.1 (backend + app Android; v3.0.0 + giới hạn lô có ghi nhận tin bị hoãn). Ngày: 2026-12-01 (giờ Auckland).
+Repository: github.com/namsattinh/auckland-smart-car-find (nhánh main).
+Yêu cầu chính thức: docs/REQUIREMENTS.md (tài liệu đầy đủ của chủ dự án + phần bổ sung ngày 2026-12-01).
+Tài liệu này mô tả ĐÚNG những gì code đang làm, kèm số liệu đo thật. Mục nào chưa làm hoặc bị chặn được ghi rõ.
+Không có số liệu nào trong tài liệu này được ước đoán: số đo đều ghi nguồn đo (sandbox phát triển hay production).
+
+Mục lục
+  1. Tổng quan kiến trúc
+  2. Nguồn dữ liệu (đang dùng / không dùng được và lý do thật)
+  3. Hai quy trình: tìm kiếm tự động hằng ngày và Refresh Now; nút Update
+  4. Nhận diện xe và Vehicle Knowledge Database
+  5. Quy tắc bắt buộc (eligibility)
+  6. Chấm điểm (score) và độ đầy đủ bằng chứng
+  7. Ba danh sách kết quả
+  8. My Car Search
+  9. Email và lịch chạy
+ 10. Ứng dụng Android
+ 11. API (/api/v1)
+ 12. Cơ sở dữ liệu và migration
+ 13. Bảo mật
+ 14. Triển khai, backup, rollback, bảo vệ NASDAQ Scanner
+ 15. Hiệu năng đo thực tế (trước/sau)
+ 16. Kiểm thử (unit/widget, CI, 100 tin thật)
+ 17. Báo cáo PASS / FAIL / BLOCKED từng yêu cầu
+ 18. Hạn chế, blocker và việc chủ dự án cần làm
+
+
+1. TỔNG QUAN KIẾN TRÚC
+----------------------
+- Backend: Python 3.12, FastAPI, SQLite (WAL). Gói `backend/acf/`.
+  Hai dịch vụ systemd riêng trên VM Oracle Always Free (1 GB RAM) dùng chung với NASDAQ Scanner:
+    acf-api    (uvicorn, chỉ nghe 127.0.0.1, sau Caddy HTTPS tại https://nst-nasdaq-scanner.duckdns.org/acf)
+    acf-worker (vòng lặp 15 s: chạy job Refresh/Update, lịch thu thập và email)
+  Cả hai nằm trong `acf.slice` với giới hạn RAM 220 MB (không thay đổi). Người dùng hệ thống, thư mục,
+  cổng, file cấu hình đều riêng (`/opt|/var/lib|/etc/auckland-smart-car-finder`, user `acf`).
+- App: Flutter (Android), 5 tab: Cars, My Search, Settings, History, Guide. Đăng ký điện thoại bằng mã một lần
+  (15 phút); token lưu trong Android Keystore (flutter_secure_storage); không có secret nào trong APK.
+- Mô-đun chính (backend/acf):
+    config.py        cấu hình từ biến môi trường ACF_*
+    db.py            SQLite, migration (file migrations/NNNN_*.sql), giao dịch, sự kiện
+    http.py          PoliteClient: tôn trọng robots.txt, tối đa 1 request / 3 s / host, timeout 25 s
+    providers/       mỗi nguồn 1 mô-đun: discover() + fetch()/classify(); registry.py liệt kê cả nguồn không dùng được
+    knowledge.py     Vehicle Knowledge Database (file data/vehicle_knowledge.json, có trích nguồn)
+    equipment.py     đọc bằng chứng trang bị từ tin rao
+    colour.py        quy tắc màu ngoại thất
+    filters.py       bộ lọc của chủ dự án (tab Cars)
+    matching.py      eligibility (confirmed/potential/rejected/unverified/availability_unknown)
+    scoring.py       điểm 0–100 + độ đầy đủ bằng chứng
+    pipeline.py      thu thập, kiểm tra lại, xếp hạng, danh sách, chọn xe cho email
+    jobs.py          tiến độ job (từng nguồn, thời gian, ETA)
+    mysearch.py      My Car Search
+    worker.py        lịch, email, job hàng đợi
+    emailer.py       soạn và gửi email (SMTP)
+    api.py           REST API
+    dedup.py         gộp xe trùng giữa các nguồn
+
+
+2. NGUỒN DỮ LIỆU
+----------------
+Nguyên tắc: chỉ truy cập hợp lệ (API chính thức, hoặc trang công khai mà robots.txt VÀ điều khoản cho phép).
+Không vượt CAPTCHA, không đăng nhập trái phép, không né chặn. Mỗi nguồn không dùng được đều ghi lý do thật
+(registry.py → /api/v1/providers và /api/v1/about → tab Guide).
+
+2.1 Đang hoạt động
+  a) Andrew Simms (andrewsimms.co.nz — Auckland Central Kia Newmarket & Botany, nhiều hãng)
+     Cách lấy: trang danh sách /stock + trang chi tiết có schema.org JSON-LD (VIN, hãng, model, năm, km,
+     nhiên liệu, giá, màu). Cơ sở pháp lý: robots.txt cho phép /stock và có sitemap; site không có điều khoản cấm.
+     Mới ở v3.0.0: khi trang ghi "fuelType: Unknown" (gặp thật ở GWM Haval H6 HEV, GWM Tank 300), nhiên liệu được
+     đọc từ chính tiêu đề/badge của đại lý ("Ultra HEV 1.5P", "Lux 2.4D"); không đoán từ tên model.
+  b) Hyundai NZ used cars (hyundai.co.nz — 4 đại lý Auckland: North Harbour Hyundai, Winger Greenlane /
+     West Auckland / Pukekohe). Trang tìm kiếm công khai lọc theo 4 đại lý + kiểu thân SUV, rồi trang chi tiết.
+  c) 2 Cheap Cars (2cheapcars.co.nz). Sitemap tồn kho công khai + trang xe; robots.txt cho phép /car/; ORC công bố
+     (NZD 755) được đọc lại mỗi lần chạy và lưu riêng (không cộng vào giá khi xét điều kiện).
+  Lần đọc gần nhất trong sandbox (2026-12-01, dữ liệu thật): 528 tin trong DB; 86 tin đang được theo dõi
+  (Andrew Simms 45, Hyundai NZ 40, 2 Cheap Cars 1). Số liệu production nằm ở tab Guide (lần thành công, số tin).
+
+2.2 Trade Me Motors — TRẠNG THÁI: CHƯA NGHIỆM THU (BLOCKED bởi bước của chủ dự án)
+  - API chính thức: chỉ cấp cho người bán trong ngành; trang developer ghi rõ không dành cho mục đích cá nhân,
+    công cụ phía người mua, theo dõi giá hay tổng hợp dữ liệu. robots.txt chặn /a/*listing/. Điều khoản cấm robot.
+  - Đường hợp lệ đã triển khai (quyết định của chủ dự án 2026-12-01): đọc EMAIL THÔNG BÁO saved search do chính
+    Trade Me gửi về một Gmail riêng. Mô-đun providers/trademe_email.py:
+      * IMAP SSL, chọn hộp thư ở chế độ read-only, lấy thư bằng BODY.PEEK (không đánh dấu đã đọc, không xoá);
+      * chỉ đọc thư có người gửi thuộc trademe.co.nz, trong 3 ngày gần nhất;
+      * tách link tin (dạng /a/motors/.../listing/<id> hoặc ?id=<id>), bỏ tham số theo dõi (?rsqid=...),
+        tiêu đề, giá ($), km, chữ "Auckland" trong khối văn bản của từng tin;
+      * KHÔNG BAO GIỜ gửi request tới trademe.co.nz (allowed_hosts rỗng, verifiable = False);
+      * thời điểm xác minh = thời điểm Trade Me gửi email; tin chỉ hiện trong 26 giờ sau email đó;
+      * tối đa là "Potential" (mục mở: "availability not re-checked"); không bao giờ Confirmed hay My Car Search Match;
+        Refresh Now không kiểm tra lại được (không truy cập trang).
+    Cấu hình bí mật (Gmail + app password) nhập bằng lệnh `acf-admin set-trademe-mail` trên VM (nhập ẩn, lưu trong
+    /etc/auckland-smart-car-finder/acf.env, không vào git).
+  - Chưa có dữ liệu thật: định dạng email thật của Trade Me chưa được kiểm chứng (bộ phân tích đang dựa trên
+    dạng link công khai và email mẫu tổng hợp). Khi có email thật đầu tiên phải kiểm tra lại bộ phân tích.
+
+2.3 Đã kiểm tra, không dùng được (lý do thật)
+  Armstrong's Motor Group (gồm Auckland City Toyota, Armstrong's Mazda/Nissan/Peugeot Auckland) — kiểm tra
+    2026-12-01: robots.txt cho phép, nhưng Terms of use 2.5(d)–(e) cấm "systematic or automated data collection
+    (scraping, data mining, data extraction, data harvesting)" và cấm truy cập "using any robot, spider or other
+    automated means" nếu không có đồng ý bằng văn bản.
+  Mitsubishi Motors NZ — không có danh sách xe cũ toàn quốc (/used-vehicles/, /diamond-approved/ → 404).
+  Giltrap, Ingham Driven, Ebbett — điều khoản cấm trích xuất/lưu trữ.
+  Kia NZ — không có danh sách xe cũ toàn quốc (/used-cars/ chuyển về trang chủ). Genesis NZ — không có danh sách xe cũ.
+  AutoTrader NZ — chỉ được xem bằng trình duyệt cho mục đích cá nhân; cấm sao chép.
+  Turners — điều khoản cấm script tự động và cấm lưu vào cơ sở dữ liệu.
+  Driven (NZME) — cấm tạo cơ sở dữ liệu bằng cách tải/lưu có hệ thống.
+  Toyota NZ / Lexus NZ — điều khoản cấm bot/scraper cho mọi mục đích.
+  Honda NZ — HTTP 403 với client tự động (không vượt). NZC — lỗi kết nối, chưa đọc được điều khoản.
+  Mazda NZ — không có danh sách xe cũ.
+  Hệ quả: ứng dụng KHÔNG bao phủ toàn bộ thị trường Auckland (complete_market_coverage = false, ghi trong Guide).
+
+2.4 Gộp trùng (dedup.py)
+  Khớp chắc chắn: cùng VIN hoặc cùng biển số. Khớp mờ chỉ giữa hai nguồn khác nhau: cùng hãng/model/năm, km lệch
+  ≤ max(300 km, 0,5 %), giá lệch ≤ 10 %, màu giống nhau khi cả hai biết màu. Cùng đại lý mà khác mã kho thì
+  không gộp. Mỗi nhóm giữ mọi link nguồn; tin đại diện: còn bán trước, xác minh gần nhất, giá rao thấp hơn.
+
+
+3. HAI QUY TRÌNH THU THẬP VÀ NÚT UPDATE
+---------------------------------------
+3.1 Tìm kiếm tự động hằng ngày (pipeline.run_collection, kind "scheduled")
+  - Chạy trên server theo lịch (không phụ thuộc điện thoại). Bắt đầu trước giờ email một khoảng
+    lead = 1,5 × lần chạy chậm nhất trong 7 lần gần nhất + 5 phút, kẹp trong [20, 120] phút.
+  - Với mỗi nguồn: discover() lấy danh sách link (sitemap/trang danh sách), rồi chỉ tải trang chi tiết cho:
+      * tin mới (chưa có trong DB, hoặc trước đó đã bán/hết hạn rồi xuất hiện lại);
+      * tin đang được theo dõi (xem 3.3);
+      * tin trước đây đã có mà nguồn không còn liệt kê (để xác nhận đã bán/hết hạn).
+    Tin vẫn được liệt kê nhưng chắc chắn không thể vào danh sách nào (ví dụ xe xăng, màu đen, đời cũ) thì
+    KHÔNG tải lại (chỉ cập nhật last_seen_at) → incremental.
+  - Song song có giới hạn: tối đa ACF_MAX_PARALLEL_SOURCES = 3 nguồn cùng lúc, mỗi nguồn một luồng và một
+    kết nối DB riêng; mỗi host tối đa 1 request / 3 s.
+  - Giới hạn lô ACF_MAX_DETAIL_PAGES = 400 trang chi tiết / nguồn / lần chạy (vì RAM/thời gian trên VM 1 GB).
+    Đây KHÔNG phải bộ lọc: tin vượt giới hạn vẫn là "mới" và được lấy ở lần chạy sau; số tin bị hoãn được ghi
+    vào application_events và tiến độ job (mới ở v3.0.0, có test).
+  - Kết thúc: chạy lại matching cho mọi tin còn bán, gộp trùng, xếp hạng, ghi collection_runs (thời gian,
+    số kiểm tra/thay đổi/lỗi, từng nguồn).
+
+3.2 Refresh Now (pipeline.recheck_tracked, kind "refresh")
+  - Chỉ kiểm tra lại các tin ĐÃ CÓ trong DB và đang được theo dõi tại thời điểm job bắt đầu (không chỉ xe đang
+    hiện). Truy cập đúng link/ID đã biết. KHÔNG discover, KHÔNG quét trang danh sách, KHÔNG full scan,
+    KHÔNG gửi email.
+  - Cập nhật giá, km, màu, chi tiết, tình trạng còn bán. Đã bán/hết hạn/rút → ra khỏi danh sách. Lỗi tạm thời
+    (5xx, 429, timeout) → "chưa xác minh", không bao giờ suy ra đã bán. HTTP 200 chưa đủ: phải đúng xe
+    (canonical/mã kho/URL), không phải trang 404 mềm, không chuyển hướng về trang tìm kiếm.
+  - Tính lại cả ba danh sách khi xong; app tự tải kết quả.
+  - Chống chạy trùng: chỉ một job queued/running tại một thời điểm (yêu cầu thứ hai dùng lại job đang chạy);
+    job tự động và job thủ công không chạy chồng (chỉ số unique trên job đang chạy).
+  - Tiến độ (jobs.py): mỗi nguồn có trạng thái (waiting/running/done/failed/skipped), done/total, số thay đổi,
+    hết hạn, lỗi. Ghi vào scheduled_jobs.progress_json mỗi 2 giây. ETA = max theo nguồn của
+    (số còn lại × thời gian đo được mỗi tin); chỉ tính khi nguồn đã xử lý ≥ 3 tin; trước đó ETA = null và app
+    hiện "Estimating…". Không bịa số.
+  - App hỏi trạng thái mỗi 3 giây; mở lại app thì tự nối lại job đang chạy; khi xong hiện tổng thời gian thật
+    và lưu vào History (collection_runs.duration_s, checked, changed, errors).
+  - Giới hạn tần suất: ACF_REFRESH_PER_HOUR = 6 lần / giờ / thiết bị.
+
+3.3 "Đang được theo dõi" (pipeline.tracked_listings)
+  Tin không ở trạng thái sold/expired/withdrawn, thuộc nguồn đang bật, VÀ còn có thể vào một danh sách:
+    - là ứng viên tự động: confirmed, potential, unverified, availability_unknown, hoặc bị loại chỉ vì lý do có thể
+      thay đổi khi kiểm tra lại (giá, dữ liệu cơ bản chưa biết);
+    - hoặc khớp các trường ổn định (hãng/model/năm/thân xe/nhiên liệu/màu/khu vực) của một My Car Search đang bật.
+
+3.4 Nút Update (tab Cars → Filters)
+  PUT /api/v1/filters: kiểm tra hợp lệ → lưu user_settings.filters_json → chạy lại matching cho toàn bộ tin
+  đã lưu ngay (không cần mạng; đo thật 0,8 s cho 528 tin) → xếp một job kiểm tra lại (như Refresh Now) để xác
+  minh các tin vừa trở nên phù hợp. Update KHÔNG tìm xe mới. Lưu/sửa/xoá My Car Search cũng làm tương tự.
+
+
+4. NHẬN DIỆN XE VÀ VEHICLE KNOWLEDGE DATABASE
+---------------------------------------------
+- Từ tin rao: hãng, model, biến thể/grade, năm, km, nhiên liệu, thân xe, số chỗ (chỉ khi tin ghi "7 seats",
+  "7 Seater"…), màu, VIN/biển số nếu có, thị trường (NZ-new / JDM) chỉ khi tin ghi rõ ("NZ New",
+  "Japanese import") hoặc nguồn có thị trường cố định (2 Cheap Cars = JDM).
+- File backend/acf/data/vehicle_knowledge.json (đồng bộ vào bảng knowledge_sources, vehicle_variants,
+  variant_equipment khi khởi động): 47 nguồn (tài liệu hãng, brochure, thông cáo báo chí, ANCAP), 55 biến thể,
+  10 quy tắc hệ truyền động, 1 xe chuẩn (Evoque). Mỗi dữ kiện khác UNKNOWN phải trích nguồn đã thực sự đọc
+  (kiểm tra khi nạp; sai thì không chạy).
+- Trạng thái trang bị theo biến thể: STANDARD / OPTIONAL / NOT_AVAILABLE / UNKNOWN. Theo từng xe:
+  CONFIRMED_PRESENT (tin ghi), CONFIRMED_ABSENT (tin ghi không có, hoặc NOT_AVAILABLE với tính năng không lắp thêm
+  được), INFERRED_FROM_STANDARD_SPECIFICATION (biến thể chính xác có tiêu chuẩn), UNKNOWN.
+  OPTIONAL cần bằng chứng của chính chiếc xe. Mục cụ thể hơn (theo grade) thắng mục chung; mâu thuẫn cùng mức →
+  UNKNOWN. Thiếu thông tin = unknown, không phải absent.
+- Kích thước (dimensions): chiều dài, chiều dài cơ sở (mm), có trích nguồn. Đang có: C-HR 4360/2640, Harrier
+  AVU65 4725/2660, Harrier AXUH8x 4740/2690, RAV4 XA50 4600/2690, NX AYZ1x 4630/2660, X-Trail T32 4640/2705,
+  Kicks P15 4290/2620, Vezel RU 4295/2610, CR-V RT 4605/2660, Outlander GG 4695/2670, Forester SK 4625/2670,
+  Niro DE 4355/2700, Niro SG2 4420/2720, Sportage NQ5 4660/2755, Stonic 4165/2580. Khi nhiều mục khớp, lấy giá
+  trị nhỏ nhất (thận trọng).
+- Xe chuẩn: Range Rover Evoque 2013 TD4 — dài 4355 mm, cơ sở 2660 mm, khoang hành lý 575 L, khoảng đầu hàng
+  sau 1010 mm (brochure Land Rover 2013).
+- Quy tắc hệ truyền động (có trích nguồn): text-phev (tin ghi PHEV/plug-in), text-mild (mild hybrid/MHEV/48V →
+  MHEV), suzuki-smart-hybrid (MHEV), nissan-epower (FULL_HEV), honda-ehev, honda-crv-hybrid-rt, toyota-ths2
+  (Toyota/Lexus hybrid = THS II = FULL_HEV), kia-hyundai-hev, mitsubishi-phev, và mới ở v3.0.0
+  gwm-haval-h6-hev (GWM NZ: "Self Charging Hybrid" → FULL_HEV). Subaru e-BOXER để HYBRID_UNVERIFIED (chưa có
+  nguồn khẳng định full hybrid). Chỉ đọc tiêu đề + biến thể của tin (không đọc mô tả quảng cáo chung của đại
+  lý, vì gặp thật câu "service across hybrid, PHEV…" làm sai). Trường nhiên liệu của tin được tin dùng cho xe
+  không hybrid trừ khi tiêu đề/grade ghi hybrid.
+- Nghiên cứu tự động: mỗi mục mở của xe potential tạo một research_tasks (ưu tiên theo số xe bị ảnh hưởng);
+  việc đọc tài liệu và thêm dữ kiện có trích nguồn hiện do phiên phát triển thực hiện (không có web-crawler
+  nghiên cứu tự động chạy trên server).
+
+
+5. QUY TẮC BẮT BUỘC (matching.evaluate)
+---------------------------------------
+Giá trị trong [ ] là mặc định; chủ dự án đổi trong tab Cars → Filters (lưu trên server).
+ 1. Còn bán: trạng thái active và xác minh trong 26 giờ (ACF_VERIFY_MAX_AGE_HOURS). Sold/expired/withdrawn → loại.
+ 2. Khu vực: Auckland (cố định, không hiện trong app). Không biết → unverified; nơi khác → loại.
+ 3. Thân xe [SUV ≥ Evoque]. Lựa chọn: SUV ≥ Evoque, RV/SUV (mọi cỡ), station wagon, hatchback, sedan, coupe,
+    convertible, people mover, ute, van. "SUV ≥ Evoque" = SUV/crossover (hoặc station wagon / thân không rõ nhưng
+    có bằng chứng đủ lớn) với chiều dài ≥ 4355 mm VÀ chiều dài cơ sở ≥ 2660 mm. Không có số liệu kích thước →
+    potential ("Size vs Evoque not verified"); nhỏ hơn → loại (ví dụ C-HR: dài 4360 nhưng cơ sở 2640 → loại).
+    Ghi chú: hành lý và khoảng ghế sau chưa dùng trong phép so sánh (thiếu dữ liệu có nguồn cho đa số xe).
+ 4. Số chỗ [5, 7]. Chỉ tính số chỗ do tin ghi. Không ghi → potential; khác → loại.
+ 5. Màu ngoại thất (cố định, colour.py): đen và xanh dương mọi biến thể (black, ebony, onyx, obsidian, jet, noir,
+    nero, negro, kuro; blue, navy, azure, cobalt, sapphire, indigo, cerulean, ultramarine, blu, azul, azzurro) → loại.
+    Hai tông có đen/xanh ("Red with Black Roof", "White/Black") → potential. Không ghi màu, từ không nhận ra,
+    hoặc từ mơ hồ đứng một mình (teal, aqua, turquoise, midnight, dark) → potential. Không đoán màu từ tên phiên bản.
+ 6. Năm [từ 2016, đến Any].
+ 7. Số km [0 – 100.000 km], là điều kiện LOẠI (theo bổ sung của chủ dự án; thay cho quy tắc "chỉ ưu tiên" trong
+    tài liệu chính). Không biết km → potential.
+ 8. Giá: giá rao bán ≤ mức tối đa trong Settings [NZD 30.000]. ORC không cộng, không trừ; nếu biết thì lưu và hiện
+    riêng. Thiếu giá → unverified (không hiện, không ghi giá giả).
+ 9. Nhiên liệu / hệ truyền động [HEV + PHEV]. Từ quy tắc có nguồn ở mục 4. Mild hybrid không phải HEV. Hybrid
+    chưa rõ loại: chấp nhận nếu chọn đủ mọi loại hybrid, nếu không → potential. Xăng/diesel/BEV → loại (trừ khi
+    chủ dự án chọn).
+10. Trang bị bắt buộc [touchscreen, ACC, BSM, AEB]: mỗi mục cần bằng chứng độ tin cậy cao. Không có → loại;
+    chưa biết hoặc chỉ gián tiếp (tên gói như "Toyota Safety Sense", "EyeSight", "Honda Sensing") → potential.
+    Phân biệt: cruise thường ≠ ACC; cảm biến đỗ/camera lùi ≠ BSM; cảnh báo va chạm ≠ AEB; CarPlay/định vị/
+    Bluetooth ≠ màn hình cảm ứng. "acc." viết thường không phải ACC. "FCA" đứng một mình bị bỏ qua.
+11. Tin từ email Trade Me: luôn có mục mở "availability not re-checked" → tối đa potential.
+Kết quả: có vi phạm có bằng chứng → rejected; thiếu dữ liệu cơ bản → unverified; chưa xác minh còn bán →
+availability_unknown; không mục mở → confirmed; còn mục mở → potential.
+
+
+6. CHẤM ĐIỂM (scoring.py) — tách riêng khỏi eligibility
+-------------------------------------------------------
+Điểm 0–100 = Σ trọng số × giá trị thành phần (0..1):
+  Độ tin cậy 25 · Chi phí vận hành/sửa chữa 20 · Độ ổn định 15 · NVH 10 · Nội thất 10 · Không gian 10 ·
+  Công nghệ 5 · Km + giá trị 5.
+- Năm thành phần đầu: chỉ từ đặc điểm có trích nguồn của biến thể (good 0,8 / average 0,5 / concerns 0,2).
+  Không có bằng chứng → 0,5 (trung tính) cho MỌI xe, không phân biệt hãng/quốc gia (có test).
+  Thực tế hiện tại: gần như chưa có dữ liệu có nguồn cho các thành phần này → đa số xe nhận 0,5.
+- Không gian: 0,5 + ((dài/4355 − 1) + (cơ sở/2660 − 1)) × 2,5, kẹp 0..1 (Evoque = 0,5); không có kích thước → trung tính.
+- Công nghệ: không có gì được xác nhận → trung tính; có thì 0,5 + 0,5 × min(1, điểm): LKA 0,4 (hoặc LDW 0,2,
+  không cộng cả hai), camera 360 0,2, HUD 0,2, âm thanh cao cấp 0,2.
+- Km + giá trị: 0,7 × phần km (1,0 ở 0 km → 0,5 ở 100.000 → 0 ở 200.000) + 0,3 × (1 − giá / mức tối đa).
+- HEV/PHEV không được cộng điểm (đã là điều kiện bắt buộc).
+- Độ đầy đủ bằng chứng (0–100 %) = tổng trọng số các thành phần có bằng chứng; hiện riêng dưới mỗi xe.
+- Xếp hạng ổn định: Confirmed theo điểm ↓, độ đầy đủ ↓, giá ↑, id. Potential theo số mục mở ↑, điểm ↓,
+  độ đầy đủ ↓, giá ↑, id. Điểm cao không bao giờ bỏ qua điều kiện bắt buộc.
+
+
+7. BA DANH SÁCH
+---------------
+- Confirmed Matches: tối đa 5 xe điểm cao nhất (ACF_CONFIRMED_SHOWN); app hiện "best N of M".
+- My Car Search Matches: không giới hạn; mỗi xe một dòng (dedup) kèm tên mọi tìm kiếm khớp.
+- Closest Potential Matches: tối đa 10 xe ít mục mở nhất (ACF_POTENTIAL_SHOWN); mỗi xe liệt kê cụ thể mục cần hỏi
+  người bán. Xe đã biết không đạt, thiếu dữ liệu cơ bản hoặc chưa xác minh còn bán không vào đây.
+- App hiện tổng số và số đang hiện; không bao giờ thêm xe giả để đủ số.
+
+
+8. MY CAR SEARCH (mysearch.py, tab My Search)
+---------------------------------------------
+- Tối đa 20 tìm kiếm. Trường: tên, New & Used / Used / New, Make (danh sách 42 hãng / 339 model trong
+  makes_models.json + mọi hãng/model xuất hiện trong dữ liệu thu thập), Model phụ thuộc Make, Year min/max,
+  Price min/max, Km min/max, Body style (nhiều lựa chọn, trống = Any), Fuel (Petrol/Diesel/Hybrid/PHEV/EV,
+  trống = Any), bật/tắt. Không có Location (Auckland cố định). Kiểm tra hợp lệ ở app và server.
+- Lưu trên server; chạy cùng tìm kiếm hằng ngày và Refresh Now (không cần điện thoại mở).
+- Điều kiện khớp: Auckland; còn bán, xác minh trong 26 giờ; màu đã biết và không đen/xanh; thoả mọi khoảng của
+  tìm kiếm (nếu có khoảng mà xe thiếu giá trị → không khớp). KHÔNG áp quy tắc tự động về kích thước, nhiên liệu,
+  4 trang bị.
+- Không khớp: tin từ email Trade Me (không kiểm tra lại được); điều kiện "New" (nguồn hiện tại chỉ có xe cũ).
+
+
+9. EMAIL VÀ LỊCH
+----------------
+- Mặc định 08:00 Pacific/Auckland; đổi giờ, người nhận, bật/tắt trong Settings. DST: giờ không tồn tại (tháng 9)
+  dời tới sau khoảng trống; giờ lặp (tháng 4) lấy lần đầu.
+- Mỗi người nhận tối đa 1 email / ngày Auckland, CHỈ KHI có ≥ 1 Confirmed hoặc My Car Search Match đã xác minh.
+  Chỉ có Potential → không gửi. Thu thập lỗi → không gửi, ghi History.
+- Nội dung: tối đa 5 Confirmed, toàn bộ My Car Search Matches, tối đa 10 Potential; không xe nào lặp lại; mỗi xe
+  6 thông tin: tên, km, nhiên liệu, năm, giá (giá rao + tình trạng ORC: "incl. on-road costs" / "on-road costs
+  NZD X extra" / "on-road costs not stated"), link. Không ảnh, không điểm.
+- Trước khi gửi: kiểm tra lại mọi link sẽ gửi (tối đa 4 vòng để xe được đôn lên cũng được kiểm tra); chỉ gửi tin
+  xác minh trong 60 phút.
+- Refresh Now không bao giờ gửi email. SMTP lỗi xác định → thử lại tối đa 3 lần; khởi động lại giữa lúc gửi →
+  trạng thái "unknown", không gửi lại (tránh trùng). "accepted" = máy chủ SMTP nhận, không phải chắc chắn vào hộp thư.
+- Chưa kiểm thử gửi email thật ở v3.0.0 vì chưa có địa chỉ nhận được cấu hình (không tự đặt địa chỉ người dùng).
+
+
+10. ỨNG DỤNG ANDROID (v3.0.0)
+-----------------------------
+- Dòng chữ chạy trên cùng: "Auckland Smart Car Finder · Developed by Johnny_Vu · …".
+- Cars: thẻ trạng thái (lần kiểm tra cuối, tìm kiếm đầy đủ cuối, lần tìm tiếp theo, trạng thái), nút Refresh Now
+  với thanh tiến độ, "Checking x/y listings · elapsed …", ETA hoặc "Estimating…", từng nguồn; khi xong "Refresh
+  finished in … · saved to History". Bảng Filters (danh sách thả xuống có ô chọn): Body, Seats, Year from/to, Fuel,
+  Options, Kms from/to (nghìn km); nút Update (chỉ bật khi có thay đổi) và Defaults; dòng "Always applied" ghi quy
+  tắc cố định. Ba danh sách; mỗi xe: tên, năm, km, nhiên liệu, giá (ORC), điểm/100 + % bằng chứng, tìm kiếm khớp,
+  mục chưa xác minh, nút View Listing (chỉ mở link https).
+- Chống giật: khi poll chỉ phần tiến độ được vẽ lại (ValueNotifier); danh sách chỉ dựng lại khi nội dung thật sự
+  đổi (so chữ ký từng xe); không thay danh sách bằng vòng quay khi tải lại.
+- My Search: danh sách tìm kiếm (bật/tắt, sửa, xoá có xác nhận), nút New search mở trình soạn; dưới là My Car
+  Search Matches.
+- Settings: giá tối đa (giá rao, không cộng ORC), giờ gửi (24h), email nhận, bật/tắt tự động.
+- History: thời điểm, loại (Daily search / Refresh Now / Manual full search), trạng thái, số thu thập/confirmed/
+  potential/removed, thời gian chạy, số kiểm tra/thay đổi, email, lỗi.
+- Guide (tiếng Việt): toàn bộ số liệu lấy từ /api/v1/about và /api/v1/filters (giá, giờ, giới hạn danh sách, bộ
+  lọc, nguồn và lý do, trạng thái Trade Me, thời gian Refresh/tìm kiếm gần nhất, trọng số điểm, quy tắc màu, Evoque).
+- JSON được giải mã UTF-8 bất kể header (sửa lỗi tiềm ẩn với ký tự "≥").
+
+
+11. API (/api/v1, Bearer token của thiết bị)
+-------------------------------------------
+GET health · POST auth/enroll · GET me · GET cars · GET cars/{id} · GET/PUT settings · GET/PUT filters ·
+GET catalog · GET/POST searches · PUT/DELETE searches/{id} · GET mysearch · POST refresh · GET refresh/{job_id}
+(có detail = tiến độ từng nguồn/ETA) · GET history (có duration_s, checked, changed, errors) · GET emails ·
+GET providers · GET about · GET research/backlog · GET knowledge/summary · GET/POST imports · DELETE imports/{id}.
+
+
+12. CƠ SỞ DỮ LIỆU VÀ MIGRATION
+------------------------------
+SQLite WAL. Migration chỉ bổ sung (additive): 0001_init, 0002_knowledge, 0003_upgrade_scoring (completeness,
+score_json, powertrain, size_check), 0004_refresh_progress (scheduled_jobs.progress_json; collection_runs
+checked/changed/errors/duration_s/sources_json), 0005_owner_filters (user_settings.filters_json),
+0006_my_car_search (saved_searches). Không xoá/đổi dữ liệu cũ; rollback code về v2.x vẫn đọc được DB.
+Giá mặc định 30.000: giá trị mặc định cũ trong repo vốn đã là 30.000, nên không cần cập nhật; giá do người dùng
+đặt được giữ nguyên.
+
+
+13. BẢO MẬT
+-----------
+Token thiết bị lưu dạng hash; mã đăng ký 1 lần, 15 phút; giới hạn tần suất đăng ký và refresh; chỉ HTTPS;
+API chỉ nghe localhost sau Caddy; không secret nào trong git (gitleaks trong CI); mật khẩu SMTP/IMAP chỉ trong
+/etc/auckland-smart-car-finder/acf.env (quyền 600) và repr=False trong code; không log secret; app chỉ mở link
+https. Kiểm thử chỉ dùng dữ liệu tổng hợp (synthetic).
+
+
+14. TRIỂN KHAI, BACKUP, ROLLBACK, BẢO VỆ NASDAQ
+-----------------------------------------------
+- CI (GitHub Actions): backend (pytest + ruff), flutter (analyze + test + build APK), gitleaks, shellcheck,
+  vm-e2e (cài thật trên runner, sshd thật với khoá ECDSA, deploy, backup trước deploy + restore drill, rollback,
+  báo cáo tài nguyên).
+- Tự động: khi CI trên main xanh và version mới chưa có release → build release (tarball + sha256 + APK ký) →
+  deploy qua SSH với forced command `acf-deploy` (chủ dự án đã phê duyệt 2026-12-01).
+- acf-deploy trên VM: kiểm tra sức khỏe NASDAQ (read-only, GET /healthz) trước; backup nhất quán DB ACF
+  (sqlite backup API) + Settings + saved searches + người nhận email + cấu hình deployment (không kèm secret) +
+  phiên bản đang chạy, rồi thử restore vào thư mục tạm cô lập; cài phiên bản mới + đồng bộ thư viện đúng phiên
+  bản; chạy migration; khởi động lại CHỈ dịch vụ acf-*; kiểm tra sức khỏe ACF; nếu lỗi → tự rollback về phiên
+  bản trước (kể cả thư viện); kiểm tra NASDAQ lại sau; in báo cáo tài nguyên read-only (RAM, slice, disk).
+- Không sửa/xoá/restart bất kỳ file, DB, cổng (8731), dịch vụ nsv2-*, cron, proxy, firewall nào của NASDAQ.
+  Ngoại lệ duy nhất đã được duyệt: một route Caddy cho /acf (tự rollback nếu NASDAQ lỗi).
+- Giới hạn RAM 220 MB của acf.slice giữ nguyên; không tăng.
+
+
+15. HIỆU NĂNG ĐO THỰC TẾ
+------------------------
+(Đo trong sandbox phát triển với dữ liệu thật và client lịch sự 3 s/host; production xem mục 17 và tab History.)
+Refresh Now:
+  - Trước (v2.3.0): thực chất là tìm kiếm đầy đủ, 25–30 phút, có lúc lỗi.
+  - Trước (v2.4.0): kiểm tra nhanh ≈ 1 phút nhưng chỉ các xe đang hiện (không đạt yêu cầu mới).
+  - Sau (v3.0.0): 86 tin đang theo dõi trong 139,8 s (2 phút 20 giây), 3 nguồn song song, tốc độ đo
+    3,07–3,09 s/tin, RAM tối đa 70 MB. Đạt mục tiêu 1–5 phút. Thời gian tỷ lệ với số tin đang theo dõi của
+    nguồn lớn nhất × 3 s (giới hạn lịch sự), không phải tổng số tin.
+Lọc lại sau Update: 0,8 s cho 528 tin (không cần mạng).
+Tìm kiếm tự động (discovery + incremental):
+  - Trước (v2.3.0, production VM, lần thu thập đầu 2026-11-30): 22:18–22:46 UTC ≈ 28 phút (tải mọi trang ứng viên,
+    tuần tự từng nguồn).
+  - Sau (v3.0.0, sandbox, dữ liệu thật, DB đã có dữ liệu từ trước): 210,5 s (3 phút 30 giây), RAM tối đa 74 MB.
+    96 trang chi tiết được tải (tin mới: Andrew Simms 7, 2 Cheap Cars 2; tin theo dõi/thay đổi/hết hạn), 440 tin
+    vẫn đang rao nhưng chắc chắn không phù hợp được bỏ qua không tải lại (Andrew Simms 274, Hyundai NZ 76,
+    2 Cheap Cars 90). 19 thay đổi, 2 hết hạn, 1 lỗi xác minh. Kết quả: 0 confirmed, 2 potential.
+    Lưu ý: lần chạy đầu trên DB trống vẫn phải tải mọi trang ứng viên (giới hạn lô 400/nguồn).
+Phản hồi API: các endpoint đọc chỉ truy vấn SQLite cục bộ (dưới 1 giây trên dữ liệu thật trong sandbox);
+chưa đo phân vị trên production.
+
+
+16. KIỂM THỬ
+------------
+- Backend: 226 test (dữ liệu tổng hợp) — đạt; ruff sạch. Gồm: màu đen/xanh + biến thể + hai tông + unknown,
+  My Car Search không vượt quy tắc màu, Refresh Now không thêm tin mới / chỉ kiểm tra tin đã có / giá đổi / hết
+  hạn / lỗi nguồn / job trùng / không email, lịch tự động tìm tin mới độc lập, ETA/tiến độ/History, biên giá
+  30.000 và ORC, HEV/PHEV/MHEV, xe nhỏ hơn Evoque, 4 trang bị, LDW/LKA không cộng trùng, unknown ≠ absent,
+  đúng trim/thị trường, top 5/top 10, My Car Search ghi đè bộ lọc tự động, dedup, DST, điều kiện gửi email, link
+  hết hạn trước gửi, lỗi nguồn, Settings, /about, migration không mất dữ liệu, giới hạn lô hoãn sang lần sau.
+- Flutter: 23 test widget/unit — đạt; flutter analyze sạch.
+- CI trên commit v3.0.0 (98e2e09): backend, flutter (gồm build APK), gitleaks, shell, vm-e2e đều xanh.
+- 100 tin thật (độc lập với bộ phân tích: tải lại trang và tìm chính giá trị đã lưu trong văn bản trang):
+    mẫu ngẫu nhiên có seed cố định: Andrew Simms 45, Hyundai NZ 35, 2 Cheap Cars 20 (tất cả tin active).
+    Link mở được và đúng xe 100/100 · năm 100/100 · km 100/100 · nhiên liệu 100/100 · màu có trên trang 99/99
+    (1 tin không ghi màu) · khu vực đúng 100/100 (97 Auckland, 3 Christchurch đúng là Christchurch).
+    Giá 98/100: 2 tin người bán đã đổi giá (Kia Rio 17.440 → 16.990; Maserati Levante 54.800 → 57.800). Cả hai
+    là tin bị loại vĩnh viễn (màu đen; xe xăng) nên theo thiết kế không được tải lại khi vẫn đang rao.
+    Phân loại: cả 100 tin đều bị loại (rejected) theo bộ lọc mặc định. Lý do: nhiên liệu 70, giá 59, màu 32,
+    km 13, thân xe 12, khu vực 7, kích thước 5, số chỗ 1 (một xe có thể nhiều lý do). 96/100 tin bị loại có ít nhất
+    một lý do dựa trên dữ kiện đã kiểm chứng độc lập ở trên; 4 tin còn lại dựa trên kích thước có trích nguồn
+    (C-HR × 3) hoặc trường thân xe của tin (Corolla wagon × 1).
+    Hai xe potential hiện có trong sandbox (Toyota Corolla Fielder Hybrid — đại lý ghi thân xe "Rv/suv"; Jeep
+    Renegade 4xe PHEV) đều chỉ còn mục "Size vs Evoque not verified" cùng trang bị; theo thông số phổ biến chúng
+    nhỏ hơn Evoque nhưng chưa có kích thước có trích nguồn trong knowledge DB nên chưa thể loại (không suy đoán).
+    Hạn chế của phép thử: đây là kiểm tra "dữ kiện có trên trang" bằng máy, không phải người đọc từng tin; chưa
+    kiểm tra độc lập trang bị (4 tính năng) cho mẫu này; vì mẫu không có xe confirmed/potential nên chưa đo được
+    false positive của Confirmed. Số xe confirmed/potential thật hiện rất ít (0 confirmed, 2 potential trong
+    sandbox) do quy tắc mặc định rất chặt và Trade Me chưa kết nối.
+- Trade Me end-to-end với dữ liệu thật: CHƯA (blocker ở mục 18).
+- Email thật: CHƯA (chưa có người nhận được cấu hình).
+
+
+17. PASS / FAIL / BLOCKED TỪNG YÊU CẦU (docs/REQUIREMENTS.md)
+-------------------------------------------------------------
+Mục 1 – Nguyên tắc triển khai
+  PASS  Đọc repo/tài liệu/tests trước; giữ Settings, History, CI/CD, rollback; không lộ secret; tự build/test/deploy.
+Mục 2 – Bộ lọc tự động
+  PASS  Auckland; SUV ≥ Evoque (chuẩn có nguồn, quy tắc dài + cơ sở công khai); xe nhỏ bị loại khi có số liệu.
+  PARTIAL  So sánh chưa dùng khoang hành lý / khoảng ghế sau (thiếu dữ liệu có nguồn); nhiều model chưa có kích
+        thước → chỉ potential.
+  PASS  Năm ≥ 2016; giá mặc định 30.000, dùng giá rao, ORC lưu riêng; giá người dùng đặt được giữ.
+  PASS  HEV/PHEV bắt buộc mặc định; mild hybrid tách riêng; không nói gì về vay ngân hàng.
+  PASS  Màu đen/xanh mọi biến thể bị loại, kể cả My Car Search; màu chưa rõ chỉ potential; không suy từ tên.
+  PASS  4 trang bị bắt buộc với các phân biệt đúng.
+  PASS  LDW/LKA/360/HUD/âm thanh là điểm cộng, LKA > LDW, không cộng trùng.
+  CHANGED  Km < 100.000: theo bổ sung của chủ dự án 2026-12-01 là điều kiện loại (bộ lọc Kms), thay cho "ưu tiên".
+  PASS  Xác minh 26 giờ, kiểm tra lại trước email, HTTP 200 không đủ, lỗi tạm thời ≠ đã bán, không thiên vị hãng.
+Mục 3 – Trade Me và nguồn
+  BLOCKED  Trade Me: đường hợp lệ (email saved search) đã code + test tổng hợp, CHƯA có dữ liệu thật; cần chủ dự án.
+  PASS  Giữ 3 nguồn hiện có; khảo sát thêm (Armstrong's, Mitsubishi NZ) và ghi lý do thật.
+  PARTIAL  Chưa tìm được nguồn đại lý mới được phép để thêm vào ở v3.0.0.
+  PASS  Lý do từng nguồn hiển thị trong Guide; lần thành công/số tin/lỗi lấy từ DB.
+  PASS  Dedupe theo VIN/biển số/đặc điểm, giữ link nguồn, không gộp xe cùng đại lý khác mã.
+Mục 4 – Knowledge Database
+  PASS  Nhận diện make/model/year/trim/market/VIN; dữ kiện có nguồn, ngày, độ tin cậy; unknown ≠ absent; xung đột.
+  PARTIAL  Mở rộng tự động mới ở mức tạo research_tasks; việc nghiên cứu và thêm dữ kiện vẫn do phiên phát triển.
+  PARTIAL  Độ tin cậy/chi phí NZ/NVH/nội thất/ổn định: khung chấm có, dữ liệu có nguồn còn rất ít (đa số trung tính).
+Mục 5 – Chấm điểm
+  PASS  Tách eligibility/điểm/độ đầy đủ; trọng số đúng đề xuất; unknown = trung tính; tie-break ổn định; công khai.
+Mục 6 – Danh sách
+  PASS  Confirmed ≤ 5, Potential ≤ 10 với giải thích mục cần xác minh, My Car Search riêng không giới hạn, tổng số.
+Mục 7 – My Car Search
+  PASS  Tab riêng, các trường như Trade Me (không Location), Any, danh sách hãng/model mở rộng, thêm/sửa/xoá/bật/tắt,
+        validate, lưu server, chạy hằng ngày.
+  BLOCKED  "Áp dụng nguồn Trade Me": tin Trade Me không vào My Car Search vì không kiểm tra lại được còn bán.
+Mục 8 – Email và lịch
+  PASS  (theo test) 08:00, DST, Settings, ≤ 1 email/người/ngày, chỉ khi có Confirmed hoặc My Car Search, cấu trúc,
+        kiểm tra link 60 phút, 6 thông tin, không trùng, Refresh Now không gửi, lỗi thu thập không gửi.
+  NOT VERIFIED  Gửi email thật (chưa có người nhận cấu hình).
+Mục 9 – Hiệu năng và Refresh Now
+  PASS  Hai quy trình tách biệt; Refresh Now chỉ tin đã có và đang theo dõi; không discovery/email; tiến độ từng
+        nguồn, ETA thật hoặc "Estimating…", 3 s/lần, nối lại khi mở app, tổng thời gian vào History.
+  PASS  Đo thật: Refresh Now 139,8 s cho 86 tin (mục 15). Discovery: xem mục 15.
+  NOT MEASURED  Phản hồi < 2 s chưa đo phân vị trên production.
+Mục 10 – Guide/About
+  PASS  Viết lại toàn bộ, tiếng Việt, số liệu động từ backend; tài liệu README/MATCHING/SCHEDULER/
+        PROVIDER_COVERAGE/CLAUDE.md đã đồng bộ; file TXT này.
+Mục 11 – Kiểm thử
+  PASS  Bộ test theo danh sách yêu cầu (mục 16); backend/flutter/CI xanh; APK build trong CI.
+  PARTIAL  100 tin thật: dữ kiện giá/km/năm/nhiên liệu/link/khu vực đã đối chiếu; trang bị và FP/FN của Confirmed
+        chưa đo được (không có xe confirmed trong mẫu).
+  BLOCKED  Trade Me end-to-end.
+Mục 12 – Backup/rollback/NASDAQ
+  PASS  (CI vm-e2e + production deploy log) backup nhất quán + restore drill, rollback cả thư viện, NASDAQ read-only
+        trước/sau, giới hạn 220 MB giữ nguyên.
+Mục 13 – Thực thi/bàn giao
+  PASS  docs/REQUIREMENTS.md lưu nguyên văn; checklist; báo cáo này. KHÔNG tuyên bố hoàn thành toàn bộ vì Trade Me
+        chưa nghiệm thu.
+Production (v3.0.0, tự deploy 2026-12-01 qua workflow sau khi CI xanh):
+  PASS  Đang chạy v3.0.0, schema 6, health "ok"; NASDAQ /healthz trước = 200, sau = 200; acf.slice MemoryCurrent
+        ≈ 104 MB (< 220 MB); 4 bản đã cài (v2.2.0, v2.3.0, v2.4.0, v3.0.0) sẵn sàng rollback.
+  BLOCKED  Backup trước deploy + restore drill và báo cáo tài nguyên CHƯA chạy trên production: công cụ root
+        /usr/local/sbin/acf-deploy trên VM vẫn là bản cũ (log: "unknown command" cho `resources`). CI cố ý không được
+        tự cập nhật công cụ chạy quyền root. Bản sao lưu hằng ngày (acf-backup.timer, 03:40) vẫn hoạt động; các
+        migration 0003–0006 đều chỉ bổ sung nên rollback không mất dữ liệu. Cần chủ dự án chạy 1 lệnh (mục 18).
+
+
+18. HẠN CHẾ, BLOCKER VÀ VIỆC CHỦ DỰ ÁN CẦN LÀM
+----------------------------------------------
+Blocker (cần chủ dự án):
+  1. Trade Me: tạo một Gmail riêng; bật xác minh 2 bước và tạo App Password; trên Trade Me (đăng nhập bằng tài khoản
+     của chủ dự án) tạo saved search Motors (Auckland, các tiêu chí mong muốn) với thông báo email gửi về Gmail đó;
+     rồi chạy `sudo acf-admin set-trademe-mail` trên VM (nhập ẩn; không gửi mật khẩu qua chat).
+  2. Thêm ít nhất một địa chỉ nhận email trong Settings để kiểm thử email thật.
+  3. Cập nhật công cụ quản trị trên VM (1 lần, qua SSH quản trị như lần trước), để bật backup trước deploy,
+     restore drill, báo cáo tài nguyên và lệnh set-trademe-mail:
+       sudo install -m 0755 -o root -g root /opt/auckland-smart-car-finder/current/deployment/vm/acf-deploy /usr/local/sbin/acf-deploy
+       sudo install -m 0755 -o root -g root /opt/auckland-smart-car-finder/current/deployment/vm/acf-admin /usr/local/sbin/acf-admin
+       sudo acf-admin backup
+  4. Cài APK mới nhất (GitHub release) lên điện thoại.
+Hạn chế đã biết:
+  - Độ phủ thị trường thấp: 3 nguồn đại lý; hybrid SUV ≥ Evoque ≤ NZD 30.000 rất hiếm trên các nguồn này
+    (sandbox: 0 confirmed, 2 potential). Trade Me là nguồn lớn nhất nhưng chưa kết nối.
+  - Tin Trade Me (khi có) chỉ là potential vì ứng dụng không được phép mở trang để xác minh còn bán.
+  - Kích thước so với Evoque chỉ dùng dài + cơ sở; hành lý/khoảng ghế sau chưa đủ dữ liệu có nguồn.
+  - Điểm chất lượng (độ tin cậy, chi phí, NVH…) hầu như trung tính vì thiếu dữ liệu có nguồn.
+  - Số chỗ chỉ biết khi tin ghi rõ → nhiều xe ở mức potential vì "Seats not verified".
+  - Nghiên cứu kiến thức mới không tự chạy trên server (chỉ tạo danh sách việc cần nghiên cứu).
+  - Đánh giá 100 tin là kiểm tra tự động "dữ kiện có trên trang", không phải người kiểm tra từng tin.

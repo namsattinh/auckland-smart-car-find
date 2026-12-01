@@ -120,3 +120,18 @@ def test_market_detection_from_explicit_listing_text():
     assert detect_market("unknown", "", "Japanese import, low km") == "JDM"
     assert detect_market("unknown", "", "NZ new? no - Japanese import") == "unknown"  # conflicting -> unknown
     assert detect_market("unknown", "", "") == "unknown"
+
+
+def test_batch_bound_defers_new_listings_to_the_next_run_and_records_it(conn, settings, clock):
+    """ACF_MAX_DETAIL_PAGES is a per-run batch bound (1 GB VM), never a filter: the rest come on the next run."""
+    from dataclasses import replace
+
+    site = SyntheticSite([good_car("30001"), good_car("30002"), good_car("30003")])
+    s = replace(settings, max_detail_pages_per_run=2)
+    run(conn, s, [FixtureProvider(site)], clock)
+    assert conn.execute("SELECT count(*) FROM vehicle_listings").fetchone()[0] == 2
+    ev = conn.execute("SELECT message FROM application_events WHERE message LIKE '%deferred to the next run%'").fetchone()
+    assert ev is not None and "1 listing(s)" in ev[0]
+    # next run (bound now covers the tracked + the deferred listing): the deferred listing is collected
+    run(conn, replace(s, max_detail_pages_per_run=3), [FixtureProvider(site)], clock)
+    assert conn.execute("SELECT count(*) FROM vehicle_listings").fetchone()[0] == 3

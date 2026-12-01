@@ -10,7 +10,8 @@ _Last updated: 2026-12-01 NZDT (v3.0.0). Owner times Pacific/Auckland; technical
 | Android | v3.0.0: tabs Cars (filters + Update, progress/ETA, three lists) · My Search · Settings · History · Guide (Vietnamese, live data); author marquee; 23 tests |
 | Live data | Under the new default rules few cars qualify (hybrid SUV ≥ Evoque ≤ NZD 30,000 is rare on the 3 working sources); see PROVIDER_COVERAGE.md. Trade Me (largest market) awaits the owner's Gmail setup |
 | Trade Me | Provider ready (owner's own saved-search alert e-mails via IMAP); **blocked on owner**: dedicated Gmail + app password + saved searches + `acf-admin set-trademe-mail` |
-| Deploy | Automatic on version bump when CI is green (owner approval 2026-12-01): release → deploy (pre-deploy backup + restore drill, health, NASDAQ before/after, auto-rollback) |
+| Deploy | Automatic on version bump when CI is green (owner approval 2026-12-01). **v3.0.0 live** (2026-12-01; schema 6; NASDAQ 200 before/after; slice ≈ 104 MB). The VM's root tool `/usr/local/sbin/acf-deploy` is still the old version, so the pre-deploy backup/restore drill and resource report do not yet run in production — owner must reinstall acf-deploy/acf-admin from `current/deployment/vm/` once (docs/ACF_cach_hoat_dong_latest.txt §18). CI deliberately cannot update root-run tools. |
+| Measurements | Real data (sandbox): Refresh Now 86 listings in 139.8 s (70 MB); daily search 210.5 s (74 MB), 440 unchanged irrelevant listings skipped; 100-listing independent check: link/year/km/fuel/region 100 %, price 98 % (2 untracked listings repriced) |
 | NASDAQ Scanner | Not touched (read-only health checks only) |
 
 ## Owner rules (current)

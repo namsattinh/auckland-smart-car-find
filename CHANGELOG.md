@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.0.1 — 2026-12-01
+- Daily search: the per-run detail-page bound (`ACF_MAX_DETAIL_PAGES`, 400 per source) now records how many listings
+  were deferred to the next run (application event + job progress); tracked listings are re-verified first.
+- docs/ACF_cach_hoat_dong_latest.txt: full description of the implementation, real measurements and the
+  PASS/FAIL/BLOCKED report for independent review.
+
 ## v3.0.0 — 2026-12-01 (owner's complete requirements + amendment; docs/REQUIREMENTS.md)
 - **Eligibility:** full hybrid (HEV) or plug-in hybrid (PHEV) by default (cited powertrain rules; mild hybrid ≠ HEV);
   SUV at least the size of a Range Rover Evoque 2013 TD4 (length ≥ 4355 mm and wheelbase ≥ 2660 mm, cited

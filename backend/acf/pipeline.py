@@ -603,7 +603,17 @@ def run_collection(
                 break  # cannot be re-checked at the source; the listing simply ages out of the 26 h window
             if sid not in listed and r["status"] not in ("sold", "expired", "withdrawn"):
                 todo.append(ListingRef(sid, r["url"]))
-        prog.source(p.id, skipped_unchanged=len(skipped))
+        # Batch bound (memory/time on the 1 GB VM), not a filter: listings over the bound stay "new" and are fetched by
+        # the next run; the number deferred is recorded so nothing is silently dropped.
+        deferred = max(0, len(todo) - s.max_detail_pages_per_run)
+        prog.source(p.id, skipped_unchanged=len(skipped), deferred=deferred)
+        if deferred:
+            with db.tx(c):
+                db.event(
+                    c,
+                    "collection",
+                    f"{p.id}: {deferred} listing(s) deferred to the next run (batch bound {s.max_detail_pages_per_run})",
+                )
         return todo[: s.max_detail_pages_per_run]
 
     results, errors = _run_sources(conn, s, providers, run_id, now_fn, prog, plan)
