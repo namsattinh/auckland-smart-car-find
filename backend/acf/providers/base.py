@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 
 from acf.http import PoliteClient
@@ -53,6 +54,7 @@ class ParsedListing:
     features: list[str] = field(default_factory=list)
     description: str = ""
     sold_flag: bool = False
+    observed_at: datetime | None = None  # when the source itself stated the listing (e-mail alerts); None = fetched now
 
 
 @dataclass
@@ -73,6 +75,7 @@ class Provider(ABC):
     permission_basis: str
     coverage_note: str
     synthetic: bool = False
+    verifiable: bool = True  # False: listings cannot be re-checked at the source (e.g. e-mail alerts)
 
     @abstractmethod
     def discover(self, client: PoliteClient) -> list[ListingRef]:

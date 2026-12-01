@@ -57,12 +57,37 @@ install_release() { # <tarball> <sha256>
   switch_to "$ver"
 }
 
+sync_deps() { # <version>: the shared venv always matches the release that is about to run (also on rollback)
+  UV_CACHE_DIR=$OPT/.uv-cache VIRTUAL_ENV=$OPT/venv "$OPT/bin/uv" pip sync -q --require-hashes \
+    "$OPT/releases/$1/backend/requirements.txt" || die "dependency sync for $1 failed"
+}
+
+predeploy_backup() { # <from> <to>: consistent DB backup + restore drill with the RUNNING code, plus metadata
+  local from=$1 to=$2 stamp meta
+  [ -n "$from" ] && [ -e "$OPT/current" ] || return 0
+  [ -f /var/lib/$APP/acf.db ] || return 0
+  /usr/local/sbin/acf-admin backup || die "pre-deploy backup/restore drill failed: not switching to $to"
+  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+  meta=/var/lib/$APP/backups/predeploy-$stamp.meta
+  { # deployment state needed to roll back (no secrets: acf.env is NOT copied)
+    echo "time_utc=$stamp"; echo "running=$from"; echo "target=$to"
+    echo "installed=$(ls "$OPT/releases" | paste -sd' ')"
+    cat "$ETC/port.env"
+    sha256sum /etc/systemd/system/acf-*.service /etc/systemd/system/acf.slice 2>/dev/null || true
+    echo "schema_files=$(find "$OPT/releases/$from/backend/acf/migrations" -name '*.sql' | wc -l)"
+  } > "$meta"
+  chown acf:acf "$meta" && chmod 0640 "$meta"
+  log "pre-deploy backup done (running=$from); metadata $meta"
+}
+
 switch_to() { # <version>
   local ver=$1 prev
   [ -d "$OPT/releases/$ver" ] || die "$ver not installed"
   prev=$(readlink "$OPT/current" 2>/dev/null | xargs -r basename || true)
   local before
   before=$(nsv2_health)
+  [ "$prev" != "$ver" ] && predeploy_backup "$prev" "$ver"
+  sync_deps "$ver"
   ln -sfn "$OPT/releases/$ver" "$OPT/current.new" && mv -T "$OPT/current.new" "$OPT/current"
   [ -n "$prev" ] && echo "$prev" > "$OPT/previous"
   # migrations run on start (additive); stop worker first so no job runs mid-switch
@@ -76,12 +101,15 @@ switch_to() { # <version>
   if [ "$ok" != 1 ]; then
     log "health check failed for $ver (not serving the expected version)"
     if [ -n "$prev" ] && [ "$prev" != "$ver" ]; then
+      sync_deps "$prev"
       ln -sfn "$OPT/releases/$prev" "$OPT/current.new" && mv -T "$OPT/current.new" "$OPT/current"
       systemctl restart acf-worker.service acf-api.service || true
       die "rolled back to $prev"
     fi
     die "no previous release to roll back to"
   fi
+  # the admin tool ships with each release (ACF files only)
+  [ -f "$OPT/releases/$ver/deployment/vm/acf-admin" ] && install -m 0755 "$OPT/releases/$ver/deployment/vm/acf-admin" /usr/local/sbin/acf-admin
   log "now running $ver; NASDAQ Scanner /healthz before=$before after=$(nsv2_health)"
 }
 
@@ -107,6 +135,16 @@ case "$action" in
     echo "installed: $(ls "$OPT/releases" | paste -sd' ')"
     systemctl is-active acf-api acf-worker acf-backup.timer | paste -sd' '
     systemctl show acf.slice -p MemoryCurrent
+    ;;
+  resources)
+    # read-only resource report (ACF slice only) + read-only NASDAQ health
+    for p in MemoryCurrent MemoryPeak MemoryMax CPUUsageNSec TasksCurrent; do systemctl show acf.slice -p "$p"; done
+    echo "disk_var_lib: $(df -h /var/lib | awk 'NR==2{print $4" free of "$2}')"
+    echo "acf_db_bytes: $(stat -c %s /var/lib/$APP/acf.db 2>/dev/null || echo 0)"
+    echo "backups: $(find /var/lib/$APP/backups -name '*.db.gz' 2>/dev/null | wc -l) ($(du -sh /var/lib/$APP/backups 2>/dev/null | cut -f1))"
+    echo "mem_available_mb: $(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)"
+    echo "loadavg: $(cut -d' ' -f1-3 /proc/loadavg)"
+    echo "nsv2 /healthz: $(nsv2_health)"
     ;;
   health)
     acf_health; echo

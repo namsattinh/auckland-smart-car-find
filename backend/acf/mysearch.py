@@ -181,8 +181,8 @@ def matches_search(r, q: dict, now: datetime, s: Settings) -> bool:
         return False  # unknown location is never a match
     if colour.classify(r["colour"])[0] != colour.ACCEPTED:
         return False  # unverified colour: never a My Car Search Match
-    if r["status"] != "active":
-        return False
+    if r["status"] != "active" or r["source_id"] in ("trademe_email",):
+        return False  # unverifiable sources never make a My Car Search Match
     v = db.parse_iso(r["verified_at"])
     if v is None or (now - v).total_seconds() > s.verify_max_age_hours * 3600:
         return False

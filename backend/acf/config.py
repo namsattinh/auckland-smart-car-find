@@ -76,6 +76,10 @@ class Settings:
     enroll_code_ttl_minutes: int = field(default_factory=lambda: _int("ACF_ENROLL_TTL_MIN", 15))
     retention_days: int = field(default_factory=lambda: _int("ACF_RETENTION_DAYS", 180))
     providers_enabled: str = field(default_factory=lambda: _env("ACF_PROVIDERS", "twocheapcars,hyundainz,andrewsimms"))  # type: ignore[arg-type]
+    # Trade Me saved-search alert e-mails (dedicated Gmail mailbox, IMAP, read-only). Password is a secret: acf.env only.
+    trademe_imap_host: str = field(default_factory=lambda: _env("ACF_TRADEME_IMAP_HOST", "imap.gmail.com"))  # type: ignore[arg-type]
+    trademe_imap_user: str | None = field(default_factory=lambda: _env("ACF_TRADEME_IMAP_USER"))
+    trademe_imap_password: str | None = field(default_factory=lambda: _env("ACF_TRADEME_IMAP_PASSWORD"), repr=False)
     allow_fixture_provider: bool = field(default_factory=lambda: _bool("ACF_ALLOW_FIXTURE_PROVIDER", False))
 
     @property

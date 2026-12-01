@@ -76,3 +76,6 @@ jobs:
           esac
           $SSH status
           $SSH health
+          # resource report as annotations (readable through the check-run API): RAM peak, CPU, disk, NASDAQ health
+          $SSH resources | tee resources.txt
+          while IFS= read -r line; do echo "::notice title=VM resources::$line"; done < resources.txt

@@ -34,7 +34,23 @@ case "${1:-}" in
     systemctl restart acf-worker acf-api
     echo "Sender saved; services restarted. (The password is never printed.)"
     ;;
+  set-trademe-mail)
+    # Trade Me saved-search alerts are delivered to a DEDICATED Gmail mailbox; the app reads it over IMAP (read-only).
+    read -r -p "Gmail address that receives the Trade Me alerts: " user
+    read -r -s -p "Gmail App Password of that mailbox (hidden): " pw; echo
+    [ -n "$user" ] && [ -n "$pw" ] || { echo "aborted"; exit 1; }
+    tmp=$(mktemp)
+    grep -v -E '^ACF_TRADEME_IMAP_(USER|PASSWORD|HOST)=' "$ETC/acf.env" > "$tmp" || true
+    {
+      echo "ACF_TRADEME_IMAP_HOST=imap.gmail.com"
+      echo "ACF_TRADEME_IMAP_USER=\"$user\""
+      echo "ACF_TRADEME_IMAP_PASSWORD=\"${pw// /}\""
+    } >> "$tmp"
+    install -m 0640 -o root -g acf "$tmp" "$ETC/acf.env" && rm -f "$tmp"
+    systemctl restart acf-worker acf-api
+    echo "Trade Me alert mailbox saved; services restarted. (The password is never printed.)"
+    ;;
   logs) journalctl -u acf-api -u acf-worker -u acf-backup --since "-1 day" --no-pager | tail -200 ;;
-  "") echo "usage: acf-admin enroll|status|devices|revoke <id>|collect|backup|restore-check <f>|set-email|logs" ;;
+  "") echo "usage: acf-admin enroll|status|devices|revoke <id>|collect|backup|restore-check <f>|set-email|set-trademe-mail|logs" ;;
   *) run_cli "$@" ;;
 esac

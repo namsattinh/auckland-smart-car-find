@@ -153,6 +153,10 @@ def build_providers(settings: Settings) -> list[Provider]:
         out.append(AndrewSimms(min_year=settings.min_year))
     if "hyundainz" in wanted:
         out.append(HyundaiNZ(min_year=settings.min_year))
+    if settings.trademe_imap_user and settings.trademe_imap_password:
+        from acf.providers.trademe_email import TradeMeEmail
+
+        out.append(TradeMeEmail(settings.trademe_imap_host, settings.trademe_imap_user, settings.trademe_imap_password))
     if "fixture" in wanted:
         if not settings.allow_fixture_provider:
             raise RuntimeError("fixture provider requested but ACF_ALLOW_FIXTURE_PROVIDER is not set")

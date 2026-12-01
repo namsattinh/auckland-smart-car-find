@@ -143,6 +143,8 @@ def apply_result(conn: sqlite3.Connection, p: Provider, ref: ListingRef, res: Pa
     else:
         return None  # never-seen listing that is already gone: nothing to record
     verified = now_s if res.outcome in CONFIRMED_STATES else None
+    if verified and lst is not None and lst.observed_at is not None:
+        verified = db.iso(lst.observed_at)  # e-mail alert: availability evidence is the e-mail's own time
     conn.execute(
         "UPDATE vehicle_listings SET status=?, status_reason=?, last_checked_at=?, verified_at=COALESCE(?, verified_at) WHERE id=?",
         (res.outcome.value, res.reason, now_s, verified, lid),
@@ -163,6 +165,9 @@ def apply_result(conn: sqlite3.Connection, p: Provider, ref: ListingRef, res: Pa
     if "price_nzd" in changes:
         db.event(conn, "price_change", f"listing {lid}: price {changes['price_nzd'][0]} -> {changes['price_nzd'][1]}")
     return prev_status
+
+
+UNVERIFIABLE_SOURCES = {"trademe_email"}
 
 
 def evaluate_listing(
@@ -234,6 +239,8 @@ def evaluate_listing(
     mi.size, mi.size_note = knowledge.size_vs_reference(mi.dims)
     mi.reference = knowledge.reference_vehicle()
     mi.characteristics = knowledge.characteristics(vm)
+    if r["source_id"] in UNVERIFIABLE_SOURCES:
+        mi.availability_note = "Trade Me: availability not re-checked (seen in an alert e-mail; open the link to confirm)"
     res = matching.evaluate(mi)
     conn.execute(
         """INSERT INTO vehicle_matching_results(listing_id, run_id, classification, reasons_json, score, evaluated_at,
@@ -592,6 +599,8 @@ def run_collection(
                 )
         # previously published listings the source no longer lists: re-check (they may be sold)
         for sid, r in known_rows.items():
+            if not p.verifiable:
+                break  # cannot be re-checked at the source; the listing simply ages out of the 26 h window
             if sid not in listed and r["status"] not in ("sold", "expired", "withdrawn"):
                 todo.append(ListingRef(sid, r["url"]))
         prog.source(p.id, skipped_unchanged=len(skipped))
@@ -637,6 +646,8 @@ def recheck_tracked(
     prog.phase("checking tracked listings")
 
     def plan(p: Provider, _c) -> list[ListingRef]:
+        if not p.verifiable:
+            return []  # e.g. Trade Me e-mail alerts: never re-checked at the source
         return [ListingRef(r["source_listing_id"], r["url"]) for r in by_src.get(p.id, [])]
 
     results, errors = _run_sources(conn, s, providers, run_id, now_fn, prog, plan)
@@ -663,7 +674,7 @@ def revalidate_listings(
 
     def one(src: str) -> int:
         p = by_id.get(src)
-        if p is None:
+        if p is None or not p.verifiable:
             return 0
         c = db.connect(s.db_path, cross_thread=True)
         try:

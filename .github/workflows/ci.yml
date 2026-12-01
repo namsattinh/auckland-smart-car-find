@@ -132,6 +132,10 @@ jobs:
           DEPLOY "rollback v$cur"
           DEPLOY "health" > h.txt; grep -q "\"version\":\"$cur\"" h.txt
           DEPLOY "status"
+          DEPLOY "resources" | tee res.txt; grep -q "^MemoryMax=" res.txt
+          sudo ls /var/lib/auckland-smart-car-finder/backups/ | tee b.txt
+          grep -q "predeploy-.*\.meta" b.txt  # the deploy above made a pre-deploy backup + metadata
+          sudo test -x /usr/local/sbin/acf-admin && sudo grep -q set-trademe-mail /usr/local/sbin/acf-admin
       - name: Isolation and limits
         run: |
           systemctl show acf.slice -p MemoryMax | grep -q 'MemoryMax=230686720'

@@ -195,6 +195,7 @@ class MatchInput:
     colour: str | None = None  # the listing's own exterior colour text (acf/colour.py)
     seats: int | None = None  # seat count stated by the listing (acf/filters.py)
     filters: dict | None = None  # owner filter (acf/filters.py); None = defaults
+    availability_note: str | None = None  # set for sources that cannot be re-checked: never confirmed
 
 
 @dataclass
@@ -335,6 +336,8 @@ def evaluate(mi: MatchInput) -> MatchResult:
     elif mi.price_nzd > mi.max_price_nzd:
         hard.append(f"price {mi.price_nzd} above maximum {mi.max_price_nzd}")
     _fuel_rule(mi, flt, hard, unc)
+    if mi.availability_note:
+        unc.append(mi.availability_note)
     for f in flt["options"]:
         ev = mi.evidence.get(f)
         label = LABELS.get(f) or filters_mod.OPTIONS.get(f, f)
