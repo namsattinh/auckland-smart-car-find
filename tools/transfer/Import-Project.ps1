@@ -22,7 +22,7 @@ param(
   [switch]$Push,                 # push the import branch to GitHub after a successful import
   [switch]$DryRun,               # validate and report only; change nothing
   [switch]$SkipTests,            # do not run the project tests (not recommended)
-  [switch]$AllowProtected,       # accept changes to protected paths (CI, deployment) — only when the owner asked
+  [switch]$AllowProtected,       # accept changes to protected paths (CI, deployment) - only when the owner asked
   [switch]$AllowUnknownBase,     # accept packages without base hashes / base commit (no conflict detection possible)
   [switch]$Stay,                 # stay on the import branch afterwards (default: return to the previous branch)
   [string]$Rollback              # import id to undo

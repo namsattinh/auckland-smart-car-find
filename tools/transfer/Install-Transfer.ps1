@@ -89,11 +89,11 @@ $giText = if (Test-Path -LiteralPath $gi) { Read-Utf8File $gi } else { '' }
 if ($giText -notmatch '(?m)^\.transfer/') { Write-Utf8File $gi ($giText.TrimEnd() + "`n# Dual AI transfer kit (local state and packages; never committed)`n.transfer/`ntransfer-out/`n!transfer/inbox/*.zip`n") }
 New-Item -ItemType Directory -Force -Path (Join-Path $Target 'transfer/inbox') | Out-Null
 $keep = Join-Path $Target 'transfer/inbox/README.md'
-if (-not (Test-Path -LiteralPath $keep)) { Write-Utf8File $keep "Upload CHATGPT_UPDATE.zip here (GitHub: Add file → Upload files). The Transfer workflow imports it into a chatgpt/import-* branch and removes it from this folder.`n" }
+if (-not (Test-Path -LiteralPath $keep)) { Write-Utf8File $keep "Upload CHATGPT_UPDATE.zip here (GitHub: Add file -> Upload files). The Transfer workflow imports it into a chatgpt/import-* branch and removes it from this folder.`n" }
 
 # 5. managed documents (CLAUDE.md gets the protocol block; existing text is kept)
 $claude = Join-Path $Target 'CLAUDE.md'
-if (-not (Test-Path -LiteralPath $claude)) { Write-Utf8File $claude "# CLAUDE.md — instructions for Claude Code on $Project`n" }
+if (-not (Test-Path -LiteralPath $claude)) { Write-Utf8File $claude "# CLAUDE.md - instructions for Claude Code on $Project`n" }
 Update-ProjectDocs $Target $cfgObj 'kit installed' | Out-Null
 
 if ($Commit -and (Test-GitRepo $Target)) {

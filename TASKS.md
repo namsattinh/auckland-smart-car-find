@@ -4,7 +4,7 @@ The single task list shared by Claude Code and ChatGPT. `- [ ]` = open, `- [x]` 
 with enough detail to continue without the previous conversation. Newest priorities first.
 
 <!-- AUTO:BEGIN summary -->
-Open: 10 · Done: 4 · Updated: 2026-12-01 23:44 UTC
+Open: 10 | Done: 4 | Updated: 2026-12-01 23:56 UTC
 <!-- AUTO:END summary -->
 
 ## Open

@@ -73,6 +73,11 @@ try {
   Write-Utf8File (Join-Path $repo 'app.py') "print('v1 + unfinished')`n"
   Write-Utf8File (Join-Path $repo 'wip_new.py') "x = 1`n"
 
+  Write-Host 'Kit scripts are ASCII (Windows PowerShell 5.1 reads BOM-less scripts as ANSI)'
+  foreach ($f in Get-ChildItem -LiteralPath $kit -Recurse -Include *.ps1, *.psm1) {
+    $nonAscii = @([IO.File]::ReadAllBytes($f.FullName) | Where-Object { $_ -gt 127 }).Count
+    Check ($nonAscii -eq 0) "$($f.Name) is ASCII"
+  }
   Write-Host 'Export'
   $zipPath = Join-Path $out 'PROJECT_TRANSFER.zip'
   $r = Run-Kit 'Export-Project.ps1' @('-Root', $repo, '-OutFile', $zipPath, '-RunTests')

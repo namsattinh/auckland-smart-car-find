@@ -9,22 +9,24 @@ section.
 |---|---|
 | Project | Auckland Smart Car Finder |
 | Version | 3.2.0 |
-| Branch / commit | `main` / `b03acb82f10d` |
-| Working tree | 15 uncommitted change(s) (unfinished work is included in exports) |
+| Branch / commit | `main` / `54eb00b8e2c0` |
+| Working tree | 6 uncommitted change(s) (unfinished work is included in exports) |
 | Open tasks | 10 (done: 4) |
-| Updated | 2026-12-01 23:44 UTC — kit installed |
+| Updated | 2026-12-01 23:56 UTC - kit tests ascii |
 <!-- AUTO:END snapshot -->
 
 ## Tests
 <!-- AUTO:BEGIN tests -->
 Recorded 12/01/2026 23:42:55 (local run (Unix)):
-- **backend (pytest)**: passed — ........................................................................ [ 94%] | ............                                                             [100%] | 228 passed in 6.55s
-- **app (flutter test)**: passed — 00:09 +24: offline shows an error and retry, never fake data | 00:09 +25: revoked token returns to enrollment | 00:09 +26: All tests passed!
+- **backend (pytest)**: passed - ........................................................................ [ 94%] | ............                                                             [100%] | 228 passed in 6.55s
+- **app (flutter test)**: passed - 00:09 +24: offline shows an error and retry, never fake data | 00:09 +25: revoked token returns to enrollment | 00:09 +26: All tests passed!
 <!-- AUTO:END tests -->
 
 ## Recent commits
 <!-- AUTO:BEGIN commits -->
 ```
+54eb00b 2026-12-01 Transfer workflow: no expression in 'shell' (GitHub rejected the file); explicit PowerShell 7 / 5.1 steps
+8f84233 2026-12-01 Dual AI Project Transfer kit (Claude Code <-> ChatGPT): export/import/save-progress/install, managed docs, Transfer workflow
 b03acb8 2026-12-01 App: braces for analyzer (flutter analyze clean)
 d54e6da 2026-12-01 v3.2.0: app language English/Vietnamese (default English); Body label no longer clipped; km filter Min:/Max: entered in a dialog
 fab9d9f 2026-12-01 v3.1.0: Cars-tab filters for country of origin (brand home region, default Europe/Japan/Korea) and engine size (single choice, at least; default 2.0 L)
@@ -35,8 +37,6 @@ cd91be5 2026-12-01 App: Cars filter check-box lists + Update, live progress/ETA 
 c3ff78f 2026-12-01 Guide data: /about returns live filters, fixed rules, source reasons, Trade Me status and timings
 c26431e 2026-12-01 Trade Me e-mail alerts provider; pre-deploy backup + restore drill; version-matched rollback; resource report
 5c22f85 2026-12-01 My Car Search backend: saved searches, catalogue, matches, email section, pre-send re-check of emailed cars
-6f714dc 2026-12-01 Owner filter (amendment 2026-12-01): body/seats/year/fuel/options/kms, persisted on the server, Update re-applies
-0d3a7d3 2026-12-01 docs/REQUIREMENTS.md: owner amendment 2026-12-01 (filter checkboxes on Cars, km hard filter, Update button, Guide tab, smooth refresh, author marquee) with clarifications
 ```
 <!-- AUTO:END commits -->
 

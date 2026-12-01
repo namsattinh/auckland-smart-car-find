@@ -48,10 +48,10 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
 |---|---|
 | Project | Auckland Smart Car Finder |
 | Version | 3.2.0 |
-| Branch / commit | `main` / `b03acb82f10d` |
-| Working tree | 15 uncommitted change(s) (unfinished work is included in exports) |
+| Branch / commit | `main` / `54eb00b8e2c0` |
+| Working tree | 6 uncommitted change(s) (unfinished work is included in exports) |
 | Open tasks | 10 (done: 4) |
-| Updated | 2026-12-01 23:44 UTC — kit installed |
+| Updated | 2026-12-01 23:56 UTC - kit tests ascii |
 
 **Open tasks (from TASKS.md):**
 - [ ] Find and fix the cause of the failed production daily collection on 2026-12-02 07:13 NZDT (18:13 UTC); needs the error text from the app's History tab or `sudo acf-admin status`.
@@ -67,6 +67,6 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
 
 **Tests:**
 Recorded 12/01/2026 23:42:55 (local run (Unix)):
-- **backend (pytest)**: passed — ........................................................................ [ 94%] | ............                                                             [100%] | 228 passed in 6.55s
-- **app (flutter test)**: passed — 00:09 +24: offline shows an error and retry, never fake data | 00:09 +25: revoked token returns to enrollment | 00:09 +26: All tests passed!
+- **backend (pytest)**: passed - ........................................................................ [ 94%] | ............                                                             [100%] | 228 passed in 6.55s
+- **app (flutter test)**: passed - 00:09 +24: offline shows an error and retry, never fake data | 00:09 +25: revoked token returns to enrollment | 00:09 +26: All tests passed!
 <!-- AUTO:END snapshot -->
