@@ -245,3 +245,33 @@ def test_korean_knowledge_respects_market_and_year_windows():
     # Niro 'HEV Light' without 'Plus' may be the all-new SG2 -> no inference
     assert _states("Kia", "Niro", 2023, "HEV Light 1.6PH 6A") == {}
     assert _states("Kia", "Niro", 2023, "Plus HEV Light")["touchscreen"] == "STANDARD"
+
+
+def test_powertrain_ignores_dealer_boilerplate_and_trusts_fuel_unless_title_names_a_hybrid():
+    from acf import knowledge
+
+    def c(make, model, title, fuel):
+        return knowledge.classify_powertrain(make, model, 2020, title, fuel)[0]
+
+    assert c("Mitsubishi", "ASX", "VRX 2.0P 2WD CVT", "Petrol") == "NOT_HYBRID"
+    assert c("Jeep", "Grand Cherokee", "Summit 4xe 2.0T 8A PHEV", "Petrol") == "PHEV"  # title beats a wrong fuel field
+    assert c("Jeep", "Grand Cherokee", "Summit 4xe 2.0T 8A", "Petrol") == "HYBRID_UNVERIFIED"  # never wrongly rejected
+    assert c("Toyota", "Harrier", "Hybrid Premium", "Hybrid") == "FULL_HEV"
+    assert c("Lexus", "NX", "NX300h Version L", "Hybrid") == "FULL_HEV"
+    assert c("Suzuki", "Escudo", "1.4T Hybrid", "Hybrid") == "MHEV"
+    assert c("Nissan", "Kicks", "X e-POWER", "Hybrid") == "FULL_HEV"
+    assert c("Subaru", "XV", "Advance e-BOXER", None) == "HYBRID_UNVERIFIED"  # mild vs full not evidenced
+    assert c("Kia", "Sorento", "2.2D", "Diesel") == "NOT_HYBRID"
+    assert c("Tesla", "Model Y", "Long Range", "Electric") == "NOT_HYBRID"  # BEV is not accepted
+
+
+def test_size_rule_uses_sourced_dimensions_against_the_evoque():
+    from acf import knowledge
+
+    assert knowledge.size_vs_reference(knowledge.dimensions("Toyota", "Harrier", 2018, "Hybrid"))[0] == "pass"
+    assert knowledge.size_vs_reference(knowledge.dimensions("Toyota", "C-HR", 2018, "Hybrid G"))[0] == "fail"  # 2640 < 2660
+    assert knowledge.size_vs_reference(knowledge.dimensions("Kia", "Stonic", 2022, "GT Line"))[0] == "fail"
+    assert knowledge.size_vs_reference(knowledge.dimensions("Kia", "Niro", 2019, "Ltd HEV"))[0] == "pass"  # 4355 = reference
+    assert knowledge.size_vs_reference(knowledge.dimensions("Ford", "Escape", 2020, "Hybrid"))[0] == "unknown"
+    ref = knowledge.reference_vehicle()
+    assert (ref["length_mm"], ref["wheelbase_mm"]) == (4355, 2660)

@@ -38,7 +38,7 @@ def test_exactly_six_fields_no_score_no_images():
         "Odometer: 68,000 km",
         "Fuel: Hybrid",
         "Year: 2019",
-        "Price: NZD $26,990 (incl. on-road costs)",
+        "Price: NZD $26,990 (advertised; on-road costs not stated)",
         "Link: https://synthetic.acf.test/car/1/x",
     ]
     assert "99.9" not in text + html and "<img" not in html and "score" not in (text + html).lower()
@@ -103,14 +103,14 @@ def test_two_sections_and_unknown_orc_in_price_field():
     text, html = emailer.render(emailer.Report("list", [CAR], potential=[POT]))
     assert text.index("CONFIRMED MATCHES") < text.index("POTENTIAL MATCHES - NOT FULLY VERIFIED")
     pot_block = text[text.index("POTENTIAL MATCHES") :]
-    assert "Price: NZD $24,990 + on-road costs (unknown)" in pot_block
+    assert "Price: NZD $24,990 (advertised; on-road costs not stated)" in pot_block
     lines = [ln for ln in pot_block.split("\n") if ln and not ln.startswith(("POTENTIAL", "These listings"))]
     assert lines == [
         "Mazda CX-5 20S Proactive",
         "Odometer: 68,000 km",
         "Fuel: Hybrid",
         "Year: 2019",
-        "Price: NZD $24,990 + on-road costs (unknown)",
+        "Price: NZD $24,990 (advertised; on-road costs not stated)",
         "Link: https://synthetic.acf.test/car/2/y",
     ]
     assert "POTENTIAL MATCHES - NOT FULLY VERIFIED" in html and 'href="https://synthetic.acf.test/car/2/y"' in html
@@ -119,3 +119,8 @@ def test_two_sections_and_unknown_orc_in_price_field():
 def test_only_potential_says_no_confirmed():
     text, _ = emailer.render(emailer.Report("list", [], potential=[POT]))
     assert "No confirmed matches today." in text and "POTENTIAL MATCHES" in text
+
+
+def test_price_field_shows_the_advertised_price_and_describes_orc():
+    assert emailer._price(dict(CAR, price_includes_orc=True)) == "NZD $26,990 (advertised; incl. on-road costs)"
+    assert emailer._price(dict(CAR, orc_nzd=995)) == "NZD $26,990 (advertised; on-road costs NZD $995 extra)"

@@ -274,7 +274,15 @@ def _quick_site():
     from tests.conftest import good_car
 
     cars = [good_car("1")] + [
-        good_car(str(i), make="Honda", model="Vezel", km=40000 + i * 7000, features=["Cruise Control"], description="")
+        good_car(
+            str(i),
+            make="Mitsubishi",
+            model="Outlander",
+            fuel="PHEV",
+            km=40000 + i * 7000,
+            features=["Cruise Control"],
+            description="",
+        )
         for i in range(2, 6)
     ]  # 1 confirmed + 4 potential (distinct odometers -> distinct vehicles)
     site = SyntheticSite(cars)
@@ -290,6 +298,7 @@ def _refresh(conn, w):
 def test_refresh_now_rechecks_only_the_shown_cars(conn, settings, clock):
     from acf import pipeline
 
+    settings = replace(settings, potential_shown=2)
     site, provider = _quick_site()
     w = mk(conn, settings, provider, clock)
     first = _refresh(conn, w)  # no full search yet -> full search
@@ -309,6 +318,7 @@ def test_refresh_now_rechecks_only_the_shown_cars(conn, settings, clock):
 def test_refresh_now_checks_the_next_car_when_a_shown_one_is_gone(conn, settings, clock):
     from acf import pipeline
 
+    settings = replace(settings, potential_shown=2)
     site, provider = _quick_site()
     w = mk(conn, settings, provider, clock)
     _refresh(conn, w)

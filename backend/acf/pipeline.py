@@ -221,15 +221,37 @@ def evaluate_listing(
         evidence=evs,
         reliability=(knowledge.characteristics(vm).get(("reliability", "assessment")) or {}).get("value"),
     )
+    # Title + grade only: dealer descriptions carry boilerplate such as "service across hybrid, PHEV, SUV ... vehicles".
+    text = " ".join(x for x in (r["title"], r["variant"]) if x)
+    mi.powertrain, mi.powertrain_note, _src = knowledge.classify_powertrain(r["make"], r["model"], r["year"], text, r["fuel"])
+    mi.dims = knowledge.dimensions(r["make"], r["model"], r["year"], r["variant"])
+    mi.size, mi.size_note = knowledge.size_vs_reference(mi.dims)
+    mi.reference = knowledge.reference_vehicle()
+    mi.characteristics = knowledge.characteristics(vm)
     res = matching.evaluate(mi)
     conn.execute(
-        """INSERT INTO vehicle_matching_results(listing_id, run_id, classification, reasons_json, score, evaluated_at, uncertainties_json)
-           VALUES (?,?,?,?,?,?,?) ON CONFLICT(listing_id) DO UPDATE SET run_id=excluded.run_id,
+        """INSERT INTO vehicle_matching_results(listing_id, run_id, classification, reasons_json, score, evaluated_at,
+           uncertainties_json, completeness, score_json, powertrain, size_check)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(listing_id) DO UPDATE SET run_id=excluded.run_id,
            classification=excluded.classification, reasons_json=excluded.reasons_json, score=excluded.score,
-           evaluated_at=excluded.evaluated_at, uncertainties_json=excluded.uncertainties_json""",
-        (lid, run_id, res.classification, json.dumps(res.reasons), res.score, now_s, json.dumps(res.uncertainties)),
+           evaluated_at=excluded.evaluated_at, uncertainties_json=excluded.uncertainties_json,
+           completeness=excluded.completeness, score_json=excluded.score_json, powertrain=excluded.powertrain,
+           size_check=excluded.size_check""",
+        (
+            lid,
+            run_id,
+            res.classification,
+            json.dumps(res.reasons),
+            res.score,
+            now_s,
+            json.dumps(res.uncertainties),
+            res.completeness,
+            json.dumps(res.score_parts),
+            mi.powertrain,
+            json.dumps({"result": mi.size, "note": mi.size_note}),
+        ),
     )
-    # Stored/displayed drive-away price = advertised price + ORC; the fee allowance only pads the budget check.
+    # Advertised price + ORC when ORC is known: stored for display only (eligibility uses the advertised price).
     shown = matching.total_price(r["price_nzd"], r["orc_nzd"], mi.orc_included, 0)
     conn.execute("UPDATE vehicle_listings SET total_price_nzd=? WHERE id=?", (shown, lid))
     if tasks is not None and res.classification == "potential" and r["make"] and r["model"]:
@@ -243,7 +265,7 @@ def _collect_research_tasks(tasks: dict, r, market: str, evs: dict, vm, facts: d
         ev = evs[f]
         if ev.status == "confirmed" and ev.confidence == "high":
             continue
-        if not vm.variants:
+        if not any(v.get("equipment") for v in vm.variants):  # dimension-only entries are not equipment knowledge
             reason = "no_variant_knowledge"
         elif f in facts and facts[f].state == "OPTIONAL":
             reason = "optional_needs_listing_evidence"
@@ -492,7 +514,7 @@ def quick_check(
     errors: list[str] = []
     for _round in range(QUICK_MAX_ROUNDS):
         lists = current_lists(conn, s, now_fn(), include_synthetic=synthetic)
-        shown = lists["confirmed"] + lists["potential"][: s.potential_shown]
+        shown = lists["confirmed"][: s.confirmed_shown] + lists["potential"][: s.potential_shown]
         todo = [c for c in shown if c["id"] not in checked]
         if not todo:
             break
@@ -571,7 +593,8 @@ def current_lists(
     A vehicle is listed once (dedup runs across both classes before splitting)."""
     max_age_h = (max_age_minutes / 60) if max_age_minutes is not None else s.verify_max_age_hours
     rows = conn.execute(
-        """SELECT l.*, m.score, m.classification, m.uncertainties_json FROM vehicle_listings l
+        """SELECT l.*, m.score, m.classification, m.uncertainties_json, m.completeness, m.score_json, m.powertrain
+           FROM vehicle_listings l
            JOIN vehicle_matching_results m ON m.listing_id=l.id
            WHERE m.classification IN ('confirmed','potential') AND l.status='active' AND (? OR l.is_synthetic=0)""",
         (int(include_synthetic),),
@@ -610,13 +633,21 @@ def current_lists(
             rep = dedup.representative(items)
             picked.append(next(r for r in conf if r["id"] == rep.listing_id))
         out = picked
+    # Stable ranking (docs/MATCHING.md): confirmed by suitability, then evidence completeness, then price, then id;
+    # potential by the number of unverified mandatory items first, then the same keys.
     confirmed = sorted(
         (r for r in out if r["classification"] == "confirmed"),
-        key=lambda r: (-(r["score"] or 0), r["total_price_nzd"] or 0, r["id"]),
+        key=lambda r: (-(r["score"] or 0), -(r["completeness"] or 0), r["price_nzd"] or 0, r["id"]),
     )
     potential = sorted(
         (r for r in out if r["classification"] == "potential"),
-        key=lambda r: (len(json.loads(r["uncertainties_json"] or "[]")), -(r["score"] or 0), r["id"]),
+        key=lambda r: (
+            len(json.loads(r["uncertainties_json"] or "[]")),
+            -(r["score"] or 0),
+            -(r["completeness"] or 0),
+            r["price_nzd"] or 0,
+            r["id"],
+        ),
     )
     return {"confirmed": confirmed, "potential": potential}
 
@@ -638,16 +669,22 @@ def current_cars(
 def car_public(r: dict) -> dict:
     """The six owner-facing fields (+ ids, timestamps, classification and uncertainty list for the app). No score."""
     name = " ".join(x for x in (r.get("make"), r.get("model"), r.get("variant")) if x) or r["title"]
-    total = r.get("total_price_nzd")
+    orc_known = r.get("orc_included") is not None or r.get("orc_nzd") is not None
     return {
         "id": r["id"],
         "name": name,
         "year": r["year"],
         "odometer_km": r["odometer_km"],
         "fuel": r["fuel"],
-        "price_nzd": total if total is not None else r["price_nzd"],
-        "price_includes_orc": total is not None,
+        # Upgrade 2026-12-01: the advertised price is what counts (ORC never added or subtracted for eligibility)
+        "price_nzd": r["price_nzd"],
+        "price_includes_orc": bool(r.get("orc_included")),
+        "orc_nzd": r.get("orc_nzd") if orc_known and not r.get("orc_included") else None,
+        "orc_known": orc_known,
         "advertised_price_nzd": r["price_nzd"],
+        "score": r.get("score"),
+        "evidence_completeness": r.get("completeness"),
+        "powertrain": r.get("powertrain"),
         "url": r["url"],
         "source": r["source_id"],
         "verified_at": r["verified_at"],

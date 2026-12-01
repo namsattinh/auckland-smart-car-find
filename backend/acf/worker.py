@@ -277,7 +277,7 @@ class Worker:
             include_synthetic=self.include_synthetic,
             max_age_minutes=self.s.pre_send_verify_max_age_minutes,
         )
-        cars = [pipeline.car_public(c) for c in lists["confirmed"]]
+        cars = [pipeline.car_public(c) for c in lists["confirmed"][: self.s.confirmed_shown]]
         potential = [pipeline.car_public(c) for c in lists["potential"][: self.s.potential_shown]]
         if self.s.email_only_when_confirmed and (run["status"] == "failed" or not cars):
             why = "collection failed" if run["status"] == "failed" else "no confirmed matches"

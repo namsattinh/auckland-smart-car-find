@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from acf.equipment import LABELS, MANDATORY, OPTIONAL, Evidence
+from acf.equipment import LABELS, MANDATORY, Evidence
 
 # Body-type evidence: dealer body field first; these model names are SUVs/crossovers even when a dealer
 # labels a 7-seat variant "People Mover" (classification of the vehicle type, not of equipment).
@@ -155,71 +155,7 @@ SUV_MODELS = {
     "h6",
 }
 
-# Reliability / ownership-cost component: EVIDENCE-BASED per variant (Vehicle Knowledge Database,
-# variant_characteristics category "reliability", key "assessment"), never by brand or country of origin.
-# Without evidence every vehicle gets the same neutral value; missing evidence is not proof of poor quality.
-RELIABILITY_ASSESSMENT = {"good": 0.8, "average": 0.5, "concerns": 0.2}
-RELIABILITY_NEUTRAL = 0.5
-# Estimated cabin size / comfort class by model (0..1). Documented estimate; larger, quieter = higher.
-COMFORT_CLASS = {
-    "rx450h": 1.0,
-    "rx350": 1.0,
-    "rx": 1.0,
-    "harrier": 0.9,
-    "highlander": 0.95,
-    "kluger": 0.95,
-    "cx-8": 0.9,
-    "cx-60": 0.9,
-    "nx300h": 0.85,
-    "nx350h": 0.85,
-    "nx": 0.85,
-    "santa fe": 0.85,
-    "sorento": 0.85,
-    "outlander": 0.75,
-    "rav4": 0.75,
-    "cr-v": 0.8,
-    "cx-5": 0.8,
-    "x-trail": 0.7,
-    "forester": 0.75,
-    "tucson": 0.75,
-    "sportage": 0.75,
-    "zr-v": 0.7,
-    "eclipse cross": 0.65,
-    "c-hr": 0.5,
-    "vezel": 0.5,
-    "hr-v": 0.5,
-    "cx-30": 0.55,
-    "cx-3": 0.4,
-    "xv": 0.5,
-    "kicks": 0.4,
-    # Korean SUVs (same physical-size basis; no brand adjustment)
-    "santa fe hybrid": 0.85,
-    "sorento hybrid": 0.85,
-    "palisade": 0.95,
-    "gv80": 1.0,
-    "gv70": 0.9,
-    "gv60": 0.75,
-    "tucson hybrid": 0.75,
-    "sportage hybrid": 0.75,
-    "ix35": 0.6,
-    "kona": 0.45,
-    "kona hybrid": 0.45,
-    "niro": 0.5,
-    "niro hybrid": 0.5,
-    "niro phev": 0.5,
-    "seltos": 0.45,
-}
-POWERTRAIN = {"PHEV": 1.0, "Hybrid": 1.0, "Petrol": 0.7, "Electric": 0.6, "Diesel": 0.5}
-
-WEIGHTS = {
-    "reliability": 25,
-    "powertrain": 15,
-    "year": 15,
-    "odometer": 15,
-    "price": 10,
-    "optional": 10,
-    "comfort": 10,
-}
+# Suitability scoring lives in acf/scoring.py (evidence-only rubric; no brand, origin or model-name estimates).
 
 
 @dataclass
@@ -243,16 +179,28 @@ class MatchInput:
     min_year: int
     preferred_max_km: int
     evidence: dict[str, Evidence]
-    reliability: str | None = None  # good | average | concerns (cited variant evidence) or None
+    reliability: str | None = None  # kept for compatibility; scoring reads `characteristics`
+    # upgrade 2026-12-01
+    powertrain: str = (
+        "UNKNOWN"  # FULL_HEV | PHEV | MHEV | NOT_HYBRID | HYBRID_UNVERIFIED | UNKNOWN (knowledge.classify_powertrain)
+    )
+    powertrain_note: str = ""
+    size: str = "unknown"  # pass | fail | unknown (knowledge.size_vs_reference)
+    size_note: str = ""
+    dims: dict | None = None
+    reference: dict | None = None
+    characteristics: dict = field(default_factory=dict)
 
 
 @dataclass
 class MatchResult:
     classification: str  # confirmed | potential | rejected | unverified (basic facts unknown) | availability_unknown
     reasons: list[str] = field(default_factory=list)  # why rejected / why not shown
-    total_price_nzd: int | None = None
-    score: float | None = None
+    total_price_nzd: int | None = None  # advertised price + ORC when ORC is known (display only, never eligibility)
+    score: float | None = None  # suitability (0..100), unknown dimensions at the neutral midpoint
     uncertainties: list[str] = field(default_factory=list)  # what keeps a potential match from being confirmed
+    completeness: float | None = None  # evidence completeness of the score (0..100)
+    score_parts: dict = field(default_factory=dict)
 
 
 def total_price(price: int | None, orc: int | None, orc_included: bool | None, extra: int) -> int | None:
@@ -322,14 +270,24 @@ def is_suv(body: str | None, model: str | None) -> bool | None:
     return None  # e.g. "Station Wagon" with a model we do not know: unknown, not rejected
 
 
+HYBRID_OK = ("FULL_HEV", "PHEV")
+POWERTRAIN_LABEL = {
+    "MHEV": "mild hybrid (not accepted)",
+    "NOT_HYBRID": "not a hybrid",
+    "HYBRID_UNVERIFIED": "hybrid type (full/plug-in vs mild) not verified",
+    "UNKNOWN": "powertrain (HEV/PHEV) not verified",
+}
+
+
 def evaluate(mi: MatchInput) -> MatchResult:
-    """Three-level classification (docs/MATCHING.md):
-    confirmed - basics met, verified active, drive-away price known and within budget, all mandatory equipment evidenced;
-    potential - basics met, verified active, advertised price within budget, no confirmed mandatory failure,
-                but equipment and/or on-road costs remain uncertain after research (listed separately, never as confirmed);
-    rejected  - a confirmed mandatory failure (incl. sold/expired/withdrawn, confirmed missing equipment).
-    Listings whose basic facts or availability are unverified are neither confirmed nor potential.
-    """
+    """Eligibility (docs/MATCHING.md, upgrade 2026-12-01). Mandatory: Auckland; SUV/crossover at least the size of a
+    Range Rover Evoque 2013 TD4 (length and wheelbase); year >= min; advertised price <= max (ORC not added or
+    subtracted); full hybrid (HEV) or plug-in hybrid (PHEV); touchscreen, ACC, BSM and AEB each evidenced; verified
+    currently advertised.
+    confirmed - every mandatory rule evidenced;
+    potential - no evidenced failure, basics known, verified active, but some mandatory item not yet evidenced;
+    rejected  - an evidenced failure of a mandatory rule (incl. sold/expired/withdrawn).
+    Listings whose basic facts or availability are unverified are neither confirmed nor potential."""
     hard: list[str] = []
     basic_unknown: list[str] = []
     availability: list[str] = []
@@ -347,21 +305,24 @@ def evaluate(mi: MatchInput) -> MatchResult:
     suv = is_suv(mi.body, mi.model)
     if suv is False:
         hard.append(f"not an SUV/crossover ({mi.body})")
-    elif suv is None:
+    elif suv is None and mi.size != "pass":
         basic_unknown.append("body type unknown")
+    if mi.size == "fail":
+        hard.append(f"smaller than a Range Rover Evoque 2013 TD4 ({mi.size_note})")
+    elif mi.size != "pass":
+        unc.append("Size vs Evoque not verified")
     if mi.year is None:
         basic_unknown.append("manufacturing year unknown")
     elif mi.year < mi.min_year:
         hard.append(f"year {mi.year} older than {mi.min_year}")
-    total = total_price(mi.price_nzd, mi.orc_nzd, mi.orc_included, mi.extra_fee_allowance_nzd)
     if mi.price_nzd is None:
         basic_unknown.append("price unknown")
     elif mi.price_nzd > mi.max_price_nzd:
-        hard.append(f"price {mi.price_nzd} above budget {mi.max_price_nzd}")
-    elif total is None:
-        unc.append("on-road costs unknown")
-    elif total > mi.max_price_nzd:
-        hard.append(f"drive-away {total} above budget {mi.max_price_nzd}")
+        hard.append(f"price {mi.price_nzd} above maximum {mi.max_price_nzd}")
+    if mi.powertrain in ("MHEV", "NOT_HYBRID"):
+        hard.append(f"not HEV/PHEV: {POWERTRAIN_LABEL[mi.powertrain]} ({mi.powertrain_note[:80]})")
+    elif mi.powertrain not in HYBRID_OK:
+        unc.append(POWERTRAIN_LABEL.get(mi.powertrain, "powertrain not verified").capitalize())
     for f in MANDATORY:
         ev = mi.evidence[f]
         if ev.status == "absent":
@@ -370,38 +331,37 @@ def evaluate(mi: MatchInput) -> MatchResult:
             unc.append(f"{LABELS[f]} not verified")
         elif ev.confidence != "high":
             unc.append(f"{LABELS[f]} only indirectly evidenced")
+    total = total_price(mi.price_nzd, mi.orc_nzd, mi.orc_included, 0)
     if hard:
         return MatchResult("rejected", hard + basic_unknown + availability, total, uncertainties=unc)
     if basic_unknown:
         return MatchResult("unverified", basic_unknown + availability, total, uncertainties=unc)
     if availability:
         return MatchResult("availability_unknown", availability, total, uncertainties=unc)
-    if unc:
-        return MatchResult("potential", [], total, score(mi, total), unc)
-    return MatchResult("confirmed", [], total, score(mi, total))
+    sr = _score(mi)
+    cls = "potential" if unc else "confirmed"
+    return MatchResult(cls, [], total, sr.fit, unc, sr.completeness, sr.parts)
 
 
-def score(mi: MatchInput, total: int | None) -> float:
-    s = 0.0
-    s += WEIGHTS["reliability"] * RELIABILITY_ASSESSMENT.get(mi.reliability or "", RELIABILITY_NEUTRAL)
-    s += WEIGHTS["powertrain"] * POWERTRAIN.get(mi.fuel or "", 0.5)
-    span = max(1, mi.now.year - mi.min_year)
-    s += WEIGHTS["year"] * max(0.0, min(1.0, ((mi.year or mi.min_year) - mi.min_year) / span))
-    if mi.odometer_km is not None:
-        km = mi.odometer_km
-        odo = (
-            1.0 - min(km, mi.preferred_max_km) / mi.preferred_max_km * 0.6
-            if km <= mi.preferred_max_km
-            else max(0.0, 0.4 - (km - mi.preferred_max_km) / 100_000 * 0.4)
-        )
-        s += WEIGHTS["odometer"] * odo
-    if total is not None and mi.max_price_nzd:
-        # 2x the fraction of budget left over, capped at 1 (a car at <=50 % of budget gets full marks)
-        s += WEIGHTS["price"] * min(1.0, max(0.0, (1.0 - total / mi.max_price_nzd) * 2))
-    opt = sum(1 for f in OPTIONAL if mi.evidence.get(f) and mi.evidence[f].status == "confirmed")
-    s += WEIGHTS["optional"] * min(1.0, opt / 6)
-    s += WEIGHTS["comfort"] * COMFORT_CLASS.get((mi.model or "").lower(), 0.5)
-    return round(max(0.0, min(100.0, s)), 2)
+def _score(mi: MatchInput):
+    from acf import scoring
+
+    confirmed = {f for f, ev in mi.evidence.items() if ev.status == "confirmed"}
+    return scoring.score(
+        characteristics=mi.characteristics,
+        dims=mi.dims,
+        reference=mi.reference or {"length_mm": 4355, "wheelbase_mm": 2660},
+        confirmed_features=confirmed,
+        odometer_km=mi.odometer_km,
+        price_nzd=mi.price_nzd,
+        max_price_nzd=mi.max_price_nzd,
+        preferred_max_km=mi.preferred_max_km,
+    )
+
+
+def score(mi: MatchInput, total: int | None = None) -> float:
+    """Suitability score (kept as a function for callers/tests); see acf/scoring.py."""
+    return _score(mi).fit
 
 
 __all__ = ["MANDATORY", "MatchInput", "MatchResult", "evaluate", "total_price", "is_suv", "score"]

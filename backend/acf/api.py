@@ -202,7 +202,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def cars(dev: Device, conn: Conn):
         now = db.utcnow()
         lists = pipeline.current_lists(conn, s, now, include_synthetic=include_syn)
-        rows = lists["confirmed"]
+        rows = lists["confirmed"][: s.confirmed_shown]
         last_ok = conn.execute(
             "SELECT finished_at FROM collection_runs WHERE status IN ('succeeded','partial') ORDER BY id DESC LIMIT 1"
         ).fetchone()
@@ -211,6 +211,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ).fetchone()
         return {
             "count": len(rows),
+            "confirmed_total": len(lists["confirmed"]),  # all confirmed matches; the best confirmed_shown are listed
             "cars": [pipeline.car_public(r) for r in rows],  # confirmed matches (kept as 'cars' for compatibility)
             "potential_count": min(len(lists["potential"]), s.potential_shown),
             "potential_total": len(lists["potential"]),  # all potential matches; only the closest are shown

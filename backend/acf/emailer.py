@@ -34,9 +34,12 @@ def _km(v: int | None) -> str:
 
 
 def _price(c: dict) -> str:
-    if c.get("price_includes_orc", True):
-        return _money(c["price_nzd"]) + " (incl. on-road costs)"
-    return _money(c["price_nzd"]) + " + on-road costs (unknown)"
+    # Upgrade 2026-12-01: the advertised price is shown as advertised; on-road costs are only described
+    if c.get("price_includes_orc"):
+        return _money(c["price_nzd"]) + " (advertised; incl. on-road costs)"
+    if c.get("orc_nzd"):
+        return _money(c["price_nzd"]) + f" (advertised; on-road costs {_money(c['orc_nzd'])} extra)"
+    return _money(c["price_nzd"]) + " (advertised; on-road costs not stated)"
 
 
 def vehicle_lines(c: dict) -> list[tuple[str, str]]:

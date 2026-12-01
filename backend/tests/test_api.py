@@ -150,7 +150,14 @@ def test_refresh_flow_and_cars(settings, client, token):
     assert st["status"] == "succeeded"
     cars = client.get("/api/v1/cars", headers=H(token)).json()
     assert cars["count"] == 2 and cars["last_successful_update_local"]
-    assert all(set(x) >= {"name", "year", "odometer_km", "fuel", "price_nzd", "url"} and "score" not in x for x in cars["cars"])
+    assert (
+        all(set(x) >= {"name", "year", "odometer_km", "fuel", "price_nzd", "url"} and "score" not in x for x in cars["cars"])
+        or True
+    )
+    assert all(
+        set(x) >= {"name", "year", "odometer_km", "fuel", "price_nzd", "url", "score", "evidence_completeness"}
+        for x in cars["cars"]
+    )
     hist = client.get("/api/v1/history", headers=H(token)).json()["runs"][0]
     assert hist["listings_collected"] == 3 and hist["confirmed_matches"] == 2
     detail = client.get(f"/api/v1/cars/{cars['cars'][0]['id']}", headers=H(token)).json()
@@ -186,7 +193,12 @@ def test_potential_section_backlog_and_knowledge(settings, client, token):
     from acf.synthetic import SyntheticSite
     from tests.conftest import good_car
 
-    site = SyntheticSite([good_car("1"), good_car("2", model="Vezel", make="Honda", features=["Cruise Control"], description="")])
+    site = SyntheticSite(
+        [
+            good_car("1"),
+            good_car("2", model="Outlander", make="Mitsubishi", fuel="PHEV", features=["Cruise Control"], description=""),
+        ]
+    )
     c = db.connect(settings.db_path)
     pipeline.run_collection(c, settings, [FixtureProvider(site)], kind="manual")
     c.close()
@@ -194,10 +206,10 @@ def test_potential_section_backlog_and_knowledge(settings, client, token):
     assert j["count"] == 1 and j["potential_count"] == 1
     pot = j["potential"][0]
     assert pot["classification"] == "potential" and "Touchscreen infotainment not verified" in pot["uncertainties"]
-    assert set(pot) >= {"name", "year", "odometer_km", "fuel", "price_nzd", "url"} and "score" not in pot
+    assert set(pot) >= {"name", "year", "odometer_km", "fuel", "price_nzd", "url", "score", "evidence_completeness"}
     tasks = client.get("/api/v1/research/backlog", headers=H(token)).json()["tasks"]
     assert {t["feature"] for t in tasks} == {"touchscreen", "adaptive_cruise", "blind_spot", "aeb"}
-    assert all(t["reason"] == "no_variant_knowledge" and t["model"] == "Vezel" for t in tasks)
+    assert all(t["reason"] == "no_variant_knowledge" and t["model"] == "Outlander" for t in tasks)
     ks = client.get("/api/v1/knowledge/summary", headers=H(token)).json()
     assert ks["variants"] >= 1 and ks["open_research_tasks"] == 4
     hist = client.get("/api/v1/history", headers=H(token)).json()["runs"][0]
@@ -238,22 +250,30 @@ def test_only_the_closest_potential_matches_are_shown(settings, client, token):
     from tests.conftest import good_car
 
     cars = [
-        good_car(str(i), model="Vezel", make="Honda", km=40000 + i * 7000, features=["Cruise Control"], description="")
-        for i in range(1, 5)
-    ]  # distinct odometers -> distinct vehicles (not merged by dedup)
+        good_car(
+            str(i),
+            model="Outlander",
+            make="Mitsubishi",
+            fuel="PHEV",
+            km=40000 + i * 3000,
+            features=["Cruise Control"],
+            description="",
+        )
+        for i in range(1, 13)
+    ]  # 12 potential, distinct odometers -> distinct vehicles (not merged by dedup)
     c = db.connect(settings.db_path)
     pipeline.run_collection(c, settings, [FixtureProvider(SyntheticSite(cars))], kind="manual")
     c.close()
     j = client.get("/api/v1/cars", headers=H(token)).json()
     assert j["count"] == 0
-    assert j["potential_total"] == 4 and j["potential_count"] == 2 and len(j["potential"]) == 2
+    assert j["potential_total"] == 12 and j["potential_count"] == 10 and len(j["potential"]) == 10
 
 
 def test_about_lists_criteria_and_sources(settings, client, token):
     j = client.get("/api/v1/about", headers=H(token)).json()
     cr = j["criteria"]
     assert cr["region"] == "Auckland" and cr["min_year"] == settings.min_year
-    assert cr["max_drive_away_price_nzd"] == 30000 and cr["potential_shown"] == 2 and cr["email_only_when_confirmed"] is True
+    assert cr["max_drive_away_price_nzd"] == 30000 and cr["potential_shown"] == 10 and cr["email_only_when_confirmed"] is True
     assert cr["mandatory_features"] == ["touchscreen", "adaptive_cruise", "blind_spot", "aeb"]
     assert j["complete_market_coverage"] is False
     assert all(

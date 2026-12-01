@@ -19,8 +19,13 @@ def test_collect_confirm_and_public_fields(conn, settings, provider, clock):
     r = conn.execute("SELECT * FROM collection_runs WHERE id=?", (rid,)).fetchone()
     assert r["status"] == "succeeded" and r["listings_collected"] == 1 and r["confirmed_matches"] == 1
     pub = pipeline.car_public(cars(conn, settings, clock)[0])
-    assert set(pub) >= {"name", "year", "odometer_km", "fuel", "price_nzd", "url"} and "score" not in pub
-    assert pub["price_nzd"] == 27000 + 755  # drive-away; tyre-fee allowance applied only to the budget check
+    assert (
+        set(pub) >= {"name", "year", "odometer_km", "fuel", "price_nzd", "url"}
+        and "score" in pub
+        and "evidence_completeness" in pub
+    )
+    # upgrade 2026-12-01: the advertised price is shown and used; the known ORC is reported separately
+    assert pub["price_nzd"] == 27000 and pub["orc_nzd"] == 755 and pub["price_includes_orc"] is False
 
 
 def test_sold_listing_removed_on_next_run(conn, settings, site, provider, clock):

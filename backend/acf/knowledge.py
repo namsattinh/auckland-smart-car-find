@@ -24,7 +24,10 @@ SOURCE_TYPES = (
     "professional_review",
     "owner_experience",
     "unverified",
+    "internal_definition",
 )
+POWERTRAIN_CLASSES = ("FULL_HEV", "PHEV", "MHEV")
+HYBRID_HINT = r"hybrid|\bhev\b|\bphev\b|plug[\s-]?in|e[\s-]?power|e:\s?hev|\b4xe\b|\d{3}h\b|e-?boxer"
 
 
 class KnowledgeError(ValueError):
@@ -60,11 +63,24 @@ def validate(data: dict) -> None:
                 raise KnowledgeError(f"{v['id']}.{f}: state {e['state']} must cite a known source")
             if not e.get("evidence"):
                 raise KnowledgeError(f"{v['id']}.{f}: evidence text required")
+        dims = v.get("dimensions")
+        if dims:
+            if dims.get("source") not in sources or not dims.get("evidence"):
+                raise KnowledgeError(f"{v['id']}: dimensions need a known source and evidence")
+            if not (3000 <= int(dims.get("length_mm", 0)) <= 6000 and 2000 <= int(dims.get("wheelbase_mm", 0)) <= 3500):
+                raise KnowledgeError(f"{v['id']}: implausible dimensions")
         for c in v.get("characteristics", []):
             if c.get("source") not in sources or not c.get("value") or c.get("confidence") not in ("high", "medium", "low"):
                 raise KnowledgeError(f"{v['id']}: characteristic {c.get('key')} needs a known source, value and confidence")
             if c["category"] == "reliability" and c["key"] == "assessment" and c["value"] not in ("good", "average", "concerns"):
                 raise KnowledgeError(f"{v['id']}: reliability assessment must be good|average|concerns")
+    ref = data.get("reference_vehicle")
+    if ref is not None and (ref.get("source") not in sources or not ref.get("length_mm") or not ref.get("wheelbase_mm")):
+        raise KnowledgeError("reference_vehicle needs a known source, length_mm and wheelbase_mm")
+    for r in data.get("powertrain_rules", []):
+        if r.get("class") not in POWERTRAIN_CLASSES or r.get("source") not in sources or not r.get("evidence"):
+            raise KnowledgeError(f"powertrain rule {r.get('id')}: needs class, known source and evidence")
+        re.compile(r["pattern"])
 
 
 @dataclass
@@ -93,7 +109,7 @@ def match(
         return VariantMatch([], "none", "insufficient identification (make/model/year)")
     out = []
     for v in data["variants"]:
-        if v["make"].lower() != make.lower() or v["model"].lower() != model.lower() or v["market"] != market:
+        if v["make"].lower() != make.lower() or v["model"].lower() != model.lower() or v["market"] not in (market, "any"):
             continue
         if not (v["year_from"] <= year <= v["year_to"]):
             continue
@@ -134,6 +150,68 @@ def equipment(vm: VariantMatch, data: dict | None = None) -> dict[str, Equipment
                     "none",
                 )
     return facts
+
+
+def reference_vehicle(data: dict | None = None) -> dict:
+    return (data or load())["reference_vehicle"]
+
+
+def dimensions(
+    make: str | None, model: str | None, year: int | None, grade_text: str | None, data: dict | None = None
+) -> dict | None:
+    """Sourced body dimensions of the model generation (market-independent entries), or None if not researched."""
+    data = data or load()
+    if not (make and model and year):
+        return None
+    vm = match(make, model, year, grade_text, "any", data)
+    found = [v["dimensions"] | {"variant_id": v["id"]} for v in vm.variants if v.get("dimensions")]
+    if not found:
+        return None
+    # several entries (e.g. grade-specific): the smallest figures are used, never an optimistic one
+    return min(found, key=lambda x: (x["wheelbase_mm"], x["length_mm"]))
+
+
+def size_vs_reference(dims: dict | None, data: dict | None = None) -> tuple[str, str]:
+    """('pass'|'fail'|'unknown', explanation). Rule (docs/MATCHING.md): length AND wheelbase >= the reference
+    (Range Rover Evoque 2013 TD4 five-door). Luggage volume is not used for eligibility (methods differ)."""
+    ref = reference_vehicle(data)
+    if not dims:
+        return "unknown", "body size not yet sourced for this model"
+    length, wb = dims["length_mm"], dims["wheelbase_mm"]
+    ok = length >= ref["length_mm"] and wb >= ref["wheelbase_mm"]
+    msg = f"length {length} mm vs {ref['length_mm']}, wheelbase {wb} mm vs {ref['wheelbase_mm']} (Evoque 2013 TD4)"
+    return ("pass" if ok else "fail"), msg
+
+
+def classify_powertrain(
+    make: str | None, model: str | None, year: int | None, text: str, fuel: str | None, data: dict | None = None
+) -> tuple[str, str, str | None]:
+    """Returns (class, explanation, source_id). Classes: FULL_HEV | PHEV | MHEV (from cited rules),
+    NOT_HYBRID (listing says petrol/diesel/electric), HYBRID_UNVERIFIED (hybrid of unknown type), UNKNOWN (no fuel info)."""
+    data = data or load()
+    blob = " ".join(x for x in (model, text, fuel) if x)
+    mk, md = (make or "").lower(), (model or "").lower()
+    f = (fuel or "").lower()
+    hint = re.search(HYBRID_HINT, " ".join(x for x in (model, text) if x), re.I)
+    # The listing's structured fuel field decides unless the title/grade itself names a hybrid powertrain
+    # (dealer fuel fields are sometimes wrong, e.g. "Grand Cherokee 4xe ... PHEV" listed as Petrol).
+    if f in ("petrol", "diesel", "electric") and not hint:
+        return "NOT_HYBRID", f"listed fuel type: {fuel}", None
+    for r in data.get("powertrain_rules", []):
+        if r.get("make") and not re.fullmatch(r["make"], mk):
+            continue
+        if r.get("model") and r["model"] != md:
+            continue
+        if r.get("year_from") and (year is None or year < r["year_from"]):
+            continue
+        if not re.search(r["pattern"], blob, re.I):
+            continue
+        if r.get("exclude") and re.search(r["exclude"], blob, re.I):
+            continue
+        return r["class"], r["evidence"], r["source"]
+    if f in ("hybrid", "phev") or hint:
+        return "HYBRID_UNVERIFIED", "hybrid, but full/plug-in vs mild hybrid not yet evidenced for this model", None
+    return "UNKNOWN", "fuel/powertrain not stated", None
 
 
 def characteristics(vm: VariantMatch) -> dict[tuple[str, str], dict]:

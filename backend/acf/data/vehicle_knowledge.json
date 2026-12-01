@@ -175,6 +175,153 @@
    "type": "manufacturer",
    "publisher": "Hyundai New Zealand",
    "retrieved": "2026-11-30"
+  },
+  "landrover-2013-evoque-brochure": {
+   "url": "https://cdn.dealereprocess.org/cdn/brochures/landrover/ca/2013-rangeroverevoque.pdf",
+   "title": "Land Rover, Range Rover Evoque 2013 brochure (Canada), 'Dimensions and capabilities' (* Coupé, ** Range Rover Evoque five-door, † Dynamic)",
+   "type": "manufacturer",
+   "publisher": "Land Rover",
+   "retrieved": "2026-12-01"
+  },
+  "toyota-jp-chr-zyx10-201805": {
+   "url": "https://toyota.jp/ucar/catalog/brand-TOYOTA/car-CHR/201805/10115533/",
+   "title": "toyota.jp catalog: C-HR (2018-05 to 2019-09) G, DAA-ZYX10",
+   "type": "manufacturer",
+   "publisher": "Toyota",
+   "retrieved": "2026-12-01"
+  },
+  "toyota-jp-harrier-hv-avu65-201706": {
+   "url": "https://toyota.jp/ucar/catalog/brand-TOYOTA/car-HARRIER_HYBRID/201706/10110201/",
+   "title": "toyota.jp catalog: Harrier Hybrid (2017-06 to 2019-09) Premium, DAA-AVU65W",
+   "type": "manufacturer",
+   "publisher": "Toyota",
+   "retrieved": "2026-12-01"
+  },
+  "toyota-jp-harrier-hv-axuh85-202006": {
+   "url": "https://toyota.jp/ucar/catalog/brand-TOYOTA/car-HARRIER_HYBRID/202006/10130092/",
+   "title": "toyota.jp catalog: Harrier Hybrid (2020-06 to 2022-10) S, 6AA-AXUH85",
+   "type": "manufacturer",
+   "publisher": "Toyota",
+   "retrieved": "2026-12-01"
+  },
+  "toyota-jp-rav4-hv-axah54-202112": {
+   "url": "https://toyota.jp/ucar/catalog/brand-TOYOTA/car-RAV4/202112/10141165/",
+   "title": "toyota.jp catalog: RAV4 (2021-12 to 2022-10) Hybrid Adventure, 6AA-AXAH54",
+   "type": "manufacturer",
+   "publisher": "Toyota",
+   "retrieved": "2026-12-01"
+  },
+  "toyota-jp-nx300h-ayz10-201608": {
+   "url": "https://toyota.jp/ucar/catalog/brand-LEXUS/car-NX/201608/10105776/",
+   "title": "toyota.jp catalog: Lexus NX (2016-08 to 2017-09) NX300h I package, DAA-AYZ10",
+   "type": "manufacturer",
+   "publisher": "Toyota",
+   "retrieved": "2026-12-01"
+  },
+  "toyota-jp-nx300h-ayz10-201709": {
+   "url": "https://toyota.jp/ucar/catalog/brand-LEXUS/car-NX/201709/10111775/",
+   "title": "toyota.jp catalog: Lexus NX (2017-09 to 2018-08) NX300h I package, DAA-AYZ10",
+   "type": "manufacturer",
+   "publisher": "Toyota",
+   "retrieved": "2026-12-01"
+  },
+  "nissan-jp-xtrail-t32-hybrid-grade": {
+   "url": "https://history.nissan.co.jp/X-TRAIL/T32/1312/t321312g04.html?gradeID=G04&model=X-TRAIL",
+   "title": "Nissan Japan archive: X-Trail T32 grade detail (hybrid grade)",
+   "type": "manufacturer",
+   "publisher": "Nissan",
+   "retrieved": "2026-12-01"
+  },
+  "nissan-jp-kicks-p15-specsheet-2021": {
+   "url": "https://history.nissan.co.jp/ARCHIVES/PDF/KICKS/P15/20210115/kicks_specsheet.pdf",
+   "title": "Nissan Japan archive: Kicks (P15, e-POWER) spec sheet 2021-01-15",
+   "type": "manufacturer",
+   "publisher": "Nissan",
+   "retrieved": "2026-12-01"
+  },
+  "honda-jp-vezel-2016-spec": {
+   "url": "https://www.honda.co.jp/auto-archive/vezel/2016/webcatalog/performance/spec/pdf/vezel_spec_list.pdf",
+   "title": "Honda Japan archive: Vezel 2016 main specifications (HYBRID DAA-RU3/RU4)",
+   "type": "manufacturer",
+   "publisher": "Honda",
+   "retrieved": "2026-12-01"
+  },
+  "honda-jp-crv-2020-spec": {
+   "url": "https://www.honda.co.jp/auto-archive/cr-v/2020/common/pdf/crv_spec_list.pdf",
+   "title": "Honda Japan archive: CR-V 2020 main specifications (HYBRID 6AA-RT5/RT6)",
+   "type": "manufacturer",
+   "publisher": "Honda",
+   "retrieved": "2026-12-01"
+  },
+  "mitsubishi-jp-faq-outlander-phev-gg": {
+   "url": "https://faq.mitsubishi-motors.co.jp/faq/show/291?category_id=140&site_domain=default",
+   "title": "Mitsubishi Motors Japan FAQ: vehicle dimensions, Outlander PHEV (GG*W)",
+   "type": "manufacturer",
+   "publisher": "Mitsubishi",
+   "retrieved": "2026-12-01"
+  },
+  "subaru-jp-2018-forester-press": {
+   "url": "https://www.subaru.co.jp/press/news/2018_05_18_5842/",
+   "title": "Subaru press release 2018-05-18: new Forester (SK) pre-orders, incl. Advance (e-BOXER)",
+   "type": "manufacturer",
+   "publisher": "Subaru",
+   "retrieved": "2026-12-01"
+  },
+  "toyota-2016-estima-hybrid-ths2": {
+   "url": "https://global.toyota/en/detail/273845",
+   "title": "Toyota: Completely redesigned Estima Hybrid (THS II; 'EV Drive Mode allows ... to run on motor power alone')",
+   "type": "manufacturer",
+   "publisher": "Toyota",
+   "retrieved": "2026-12-01"
+  },
+  "honda-ehev-tech": {
+   "url": "https://global.honda/en/tech/two_motor_hybrid_system_honda_eHEV/",
+   "title": "Honda Global: e:HEV two-motor hybrid system",
+   "type": "manufacturer",
+   "publisher": "Honda",
+   "retrieved": "2026-12-01"
+  },
+  "nissan-epower-tech": {
+   "url": "https://www.nissan-global.com/EN/INNOVATION/TECHNOLOGY/ARCHIVE/E_POWER/",
+   "title": "Nissan Global: e-POWER system (series hybrid)",
+   "type": "manufacturer",
+   "publisher": "Nissan",
+   "retrieved": "2026-12-01"
+  },
+  "suzuki-nz-smart-hybrid": {
+   "url": "https://www.suzuki.co.nz/cars/why-suzuki/fuel-economy/smart-hybrid-technology",
+   "title": "Suzuki NZ: Smart Hybrid technology (mild hybrid)",
+   "type": "manufacturer",
+   "publisher": "Suzuki",
+   "retrieved": "2026-12-01"
+  },
+  "acf-definitions": {
+   "url": "https://github.com/namsattinh/auckland-smart-car-find/blob/main/docs/MATCHING.md",
+   "title": "Auckland Smart Car Finder: definitions used by the matching rules (PHEV = plug-in hybrid; MHEV/48V/'mild hybrid' wording)",
+   "type": "internal_definition",
+   "publisher": "Auckland Smart Car Finder",
+   "retrieved": "2026-12-01"
+  },
+  "kia-nz-niro-brochure-sep25": {
+   "url": "https://kia.co.nz/assets/Uploads/Kia-Niro-Brochure-Sep25.pdf",
+   "title": "Kia NZ Niro brochure Sep 2025 (SG2: Light, Earth, Earth+, Water, GT-Line)",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-12-01"
+  },
+  "kia-nz-sportage-brochure-my22": {
+   "url": "https://kia.co.nz/assets/Uploads/2022-Kia-Sportage-Brochure-web-3.pdf",
+   "title": "Kia NZ Sportage brochure, 'Specifications apply to 2022 (MY22) Sportage models'",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-12-01"
+  },
+  "kia-nz-stonic-facelift-v14": {
+   "url": "https://kia.co.nz/assets/Uploads/KIA0145-Stonic-Facelift-Brochure-V1.4.pdf",
+   "title": "Kia NZ Stonic facelift brochure V1.4 (MY25)",
+   "type": "manufacturer",
+   "publisher": "Kia New Zealand",
+   "retrieved": "2026-12-01"
   }
  },
  "variants": [
@@ -1176,6 +1323,376 @@
      "evidence": "Entry key specifications list 'Cruise control'; the full specification table lists only 'Steering wheel mounted audio and cruise controls' and no smart/adaptive cruise on any of the five models."
     }
    }
+  },
+  {
+   "id": "dims-toyota-chr-zyx10",
+   "make": "Toyota",
+   "model": "C-HR",
+   "generation": "ZYX10 hybrid (2016-12 to 2019)",
+   "market": "any",
+   "year_from": 2016,
+   "year_to": 2019,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {},
+   "dimensions": {
+    "length_mm": 4360,
+    "wheelbase_mm": 2640,
+    "source": "toyota-jp-chr-zyx10-201805",
+    "evidence": "型式 DAA-ZYX10 全長×全幅×全高 4360×1795×1550mm ホイールベース 2640mm"
+   }
+  },
+  {
+   "id": "dims-toyota-harrier-avu65",
+   "make": "Toyota",
+   "model": "Harrier",
+   "generation": "XU60 hybrid AVU65W (2014-2020)",
+   "market": "any",
+   "year_from": 2014,
+   "year_to": 2020,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {},
+   "dimensions": {
+    "length_mm": 4725,
+    "wheelbase_mm": 2660,
+    "source": "toyota-jp-harrier-hv-avu65-201706",
+    "evidence": "型式 DAA-AVU65W 全長×全幅×全高 4725×1835×1690mm ホイールベース 2660mm"
+   },
+   "notes": "Pre-2017-06 cars: 4720 mm length per Toyota's catalogue; the smaller length still passes"
+  },
+  {
+   "id": "dims-toyota-harrier-axuh8x",
+   "make": "Toyota",
+   "model": "Harrier",
+   "generation": "XU80 hybrid AXUH80/85 (2020-)",
+   "market": "any",
+   "year_from": 2020,
+   "year_to": 2026,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {},
+   "dimensions": {
+    "length_mm": 4740,
+    "wheelbase_mm": 2690,
+    "source": "toyota-jp-harrier-hv-axuh85-202006",
+    "evidence": "型式 6AA-AXUH85 全長×全幅×全高 4740×1855×1660mm ホイールベース 2690mm"
+   }
+  },
+  {
+   "id": "dims-toyota-rav4-xa50",
+   "make": "Toyota",
+   "model": "RAV4",
+   "generation": "XA50 (2019-)",
+   "market": "any",
+   "year_from": 2019,
+   "year_to": 2026,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {},
+   "dimensions": {
+    "length_mm": 4600,
+    "wheelbase_mm": 2690,
+    "source": "toyota-jp-rav4-hv-axah54-202112",
+    "evidence": "型式 6AA-AXAH54 全長×全幅×全高 4610×1865×1690mm ホイールベース 2690mm"
+   },
+   "notes": "Lengths 4,600-4,610 mm by grade; 4,600 used (smallest)"
+  },
+  {
+   "id": "dims-lexus-nx-ayz1x",
+   "make": "Lexus",
+   "model": "NX",
+   "generation": "NX300h AYZ10/15 (2014-2021)",
+   "market": "any",
+   "year_from": 2014,
+   "year_to": 2021,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {},
+   "dimensions": {
+    "length_mm": 4630,
+    "wheelbase_mm": 2660,
+    "source": "toyota-jp-nx300h-ayz10-201608",
+    "evidence": "型式 DAA-AYZ10 全長×全幅×全高 4630×1845×1645mm ホイールベース 2660mm (2017-09+: 4640mm, toyota-jp-nx300h-ayz10-201709)"
+   }
+  },
+  {
+   "id": "dims-nissan-xtrail-t32",
+   "make": "Nissan",
+   "model": "X-Trail",
+   "generation": "T32 (2013-2022)",
+   "market": "any",
+   "year_from": 2014,
+   "year_to": 2022,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {},
+   "dimensions": {
+    "length_mm": 4640,
+    "wheelbase_mm": 2705,
+    "source": "nissan-jp-xtrail-t32-hybrid-grade",
+    "evidence": "全長/全幅/全高 4640mm／1820mm／1715mm ホイールベース 2705mm"
+   }
+  },
+  {
+   "id": "dims-nissan-kicks-p15",
+   "make": "Nissan",
+   "model": "Kicks",
+   "generation": "P15 e-POWER (2020-)",
+   "market": "any",
+   "year_from": 2020,
+   "year_to": 2024,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {},
+   "dimensions": {
+    "length_mm": 4290,
+    "wheelbase_mm": 2620,
+    "source": "nissan-jp-kicks-p15-specsheet-2021",
+    "evidence": "全長 4290mm ... ホイールベース 2620"
+   }
+  },
+  {
+   "id": "dims-honda-vezel-ru",
+   "make": "Honda",
+   "model": "Vezel",
+   "generation": "RU1-4 (2013-2021)",
+   "market": "any",
+   "year_from": 2013,
+   "year_to": 2021,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {},
+   "dimensions": {
+    "length_mm": 4295,
+    "wheelbase_mm": 2610,
+    "source": "honda-jp-vezel-2016-spec",
+    "evidence": "全長（m）/全幅（m）/全高（m） 4.295/1.770/1.605; ホイールベース（m） 2.610"
+   },
+   "notes": "Later RU lengths 4,330-4,340 mm; wheelbase 2,610 mm throughout, below the reference"
+  },
+  {
+   "id": "dims-honda-crv-rt",
+   "make": "Honda",
+   "model": "CR-V",
+   "generation": "RT5/RT6 hybrid (2020 spec)",
+   "market": "any",
+   "year_from": 2020,
+   "year_to": 2022,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {},
+   "dimensions": {
+    "length_mm": 4605,
+    "wheelbase_mm": 2660,
+    "source": "honda-jp-crv-2020-spec",
+    "evidence": "全長（m）/全幅（m）/全高（m） 4.605/1.855/1.680; ホイールベース（m） 2.660 (HYBRID 6AA-RT5/RT6)"
+   },
+   "notes": "2018-2019 hybrid not covered by the source read (left unknown)"
+  },
+  {
+   "id": "dims-mitsubishi-outlander-gg",
+   "make": "Mitsubishi",
+   "model": "Outlander",
+   "generation": "GG PHEV (2013-2021)",
+   "market": "any",
+   "year_from": 2013,
+   "year_to": 2021,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {},
+   "dimensions": {
+    "length_mm": 4695,
+    "wheelbase_mm": 2670,
+    "source": "mitsubishi-jp-faq-outlander-phev-gg",
+    "evidence": "アウトランダーPHEV(GG*W): 全長 4695mm; ホイールベース 2670mm"
+   }
+  },
+  {
+   "id": "dims-subaru-forester-sk",
+   "make": "Subaru",
+   "model": "Forester",
+   "generation": "SK (2018-)",
+   "market": "any",
+   "year_from": 2018,
+   "year_to": 2024,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {},
+   "dimensions": {
+    "length_mm": 4625,
+    "wheelbase_mm": 2670,
+    "source": "subaru-jp-2018-forester-press",
+    "evidence": "全長×全幅（mm） 4625×1815 ... ホイールベース（mm） 2670"
+   }
+  },
+  {
+   "id": "dims-kia-niro-de",
+   "make": "Kia",
+   "model": "Niro",
+   "generation": "DE (2017-2022)",
+   "market": "any",
+   "year_from": 2017,
+   "year_to": 2022,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {},
+   "dimensions": {
+    "length_mm": 4355,
+    "wheelbase_mm": 2700,
+    "source": "kia-nz-niro-brochure-2018",
+    "evidence": "Overall length 4,355 mm; Wheelbase 2,700 mm; Luggage capacity (VDA) 401L rear seats up",
+    "luggage_l": 401,
+    "luggage_basis": "VDA"
+   },
+   "notes": "2021 facelift HEV: 4,355/4,375 mm (kia-nz-niro-brochure-2021 not separately cited); length equals the reference"
+  },
+  {
+   "id": "dims-kia-niro-sg2",
+   "make": "Kia",
+   "model": "Niro",
+   "generation": "SG2 (2022-)",
+   "market": "any",
+   "year_from": 2022,
+   "year_to": 2026,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {},
+   "dimensions": {
+    "length_mm": 4420,
+    "wheelbase_mm": 2720,
+    "source": "kia-nz-niro-brochure-sep25",
+    "evidence": "Overall Length 4,420 mm; Wheelbase 2,720 mm; Luggage (VDA) 425L/451L",
+    "luggage_l": 425,
+    "luggage_basis": "VDA"
+   },
+   "notes": "Source is the Sep 2025 brochure; SG2 dimensions unchanged since launch is not separately evidenced"
+  },
+  {
+   "id": "dims-kia-sportage-nq5",
+   "make": "Kia",
+   "model": "Sportage",
+   "generation": "NQ5 (2022-)",
+   "market": "any",
+   "year_from": 2022,
+   "year_to": 2026,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {},
+   "dimensions": {
+    "length_mm": 4660,
+    "wheelbase_mm": 2755,
+    "source": "kia-nz-sportage-brochure-my22",
+    "evidence": "Overall Length 4,660 mm; Wheelbase 2,755 mm; Cargo (VDA) 543 L",
+    "luggage_l": 543,
+    "luggage_basis": "VDA"
+   }
+  },
+  {
+   "id": "dims-kia-stonic",
+   "make": "Kia",
+   "model": "Stonic",
+   "generation": "YB",
+   "market": "any",
+   "year_from": 2021,
+   "year_to": 2026,
+   "match_regex": null,
+   "body": "SUV",
+   "equipment": {},
+   "dimensions": {
+    "length_mm": 4165,
+    "wheelbase_mm": 2580,
+    "source": "kia-nz-stonic-facelift-v14",
+    "evidence": "Overall Length 4,165 mm; Wheelbase 2,580 mm"
+   }
+  }
+ ],
+ "reference_vehicle": {
+  "id": "range-rover-evoque-2013-td4-5door",
+  "name": "Range Rover Evoque 2013 TD4 (five-door, L538)",
+  "length_mm": 4355,
+  "length_note": "4,365 mm for Dynamic; the smaller (4,355 mm) is used",
+  "wheelbase_mm": 2660,
+  "luggage_l": 575,
+  "luggage_basis": "Land Rover figure, rear seats upright (method not stated; not comparable with VDA figures)",
+  "rear_headroom_mm": 1010,
+  "source": "landrover-2013-evoque-brochure",
+  "evidence": "Wheelbase 104.8 inches (2,660mm); Overall length 171.5 inches (4,355mm)/171.9 inches (4,365mm)† (†Dynamic); Loadspace volume ... 20.3 cubic feet (575 litres)** (**Range Rover Evoque five-door); Rear headroom ... 39.7 inches (1,010mm)**"
+ },
+ "powertrain_rules": [
+  {
+   "id": "text-phev",
+   "pattern": "\\bplug[\\s-]?in\\b|\\bphev\\b",
+   "class": "PHEV",
+   "source": "acf-definitions",
+   "evidence": "The listing itself states plug-in hybrid (PHEV)."
+  },
+  {
+   "id": "text-mild",
+   "pattern": "mild[\\s-]?hybrid|\\bmhev\\b|\\b48\\s?v\\b|\\bm[\\s-]hybrid\\b",
+   "class": "MHEV",
+   "source": "acf-definitions",
+   "evidence": "The listing itself states a mild hybrid (MHEV / 48V / M Hybrid)."
+  },
+  {
+   "id": "suzuki-smart-hybrid",
+   "make": "suzuki",
+   "pattern": "hybrid|shvs",
+   "exclude": "strong\\s+hybrid",
+   "class": "MHEV",
+   "source": "suzuki-nz-smart-hybrid",
+   "evidence": "Suzuki NZ: 'Unlike a full hybrid or plug-in hybrid, a Suzuki Smart Hybrid does not drive on electric power alone.'"
+  },
+  {
+   "id": "nissan-epower",
+   "make": "nissan",
+   "pattern": "e[\\s-]?power",
+   "class": "FULL_HEV",
+   "source": "nissan-epower-tech",
+   "evidence": "Nissan: 'e-POWER system, classified as a series hybrid, the wheels are exclusively driven by a high-output electric motor'."
+  },
+  {
+   "id": "honda-ehev",
+   "make": "honda",
+   "pattern": "e:?\\s?hev|i-?mmd",
+   "class": "FULL_HEV",
+   "source": "honda-ehev-tech",
+   "evidence": "Honda: 'EV drive mode: During startup acceleration and city driving, the vehicle runs on the motor alone'."
+  },
+  {
+   "id": "honda-crv-hybrid-rt",
+   "make": "honda",
+   "model": "cr-v",
+   "pattern": "hybrid",
+   "year_from": 2018,
+   "class": "FULL_HEV",
+   "source": "honda-jp-crv-2020-spec",
+   "evidence": "CR-V HYBRID 6AA-RT5/RT6: motor type H4 AC synchronous + engine LFB (two-motor i-MMD/e:HEV, see honda-ehev-tech)."
+  },
+  {
+   "id": "toyota-ths2",
+   "make": "toyota|lexus",
+   "pattern": "hybrid|\\bhv\\b|\\d{3}h\\b",
+   "class": "FULL_HEV",
+   "source": "toyota-2016-estima-hybrid-ths2",
+   "evidence": "Toyota/Lexus hybrids use THS II (e.g. C-HR and RAV4 launch releases: 'THS II Toyota Hybrid System II'); THS II: 'EV Drive Mode allows ... to run on motor power alone'."
+  },
+  {
+   "id": "kia-hyundai-hev",
+   "make": "kia|hyundai",
+   "pattern": "\\bhev\\b|hybrid",
+   "exclude": "mild|48\\s?v",
+   "class": "FULL_HEV",
+   "source": "kia-nz-niro-brochure-2018",
+   "evidence": "Kia NZ Niro: 'Hybrid type: Parallel (Transmission Mounted Electric Device)', 1.56 kWh battery, 32 kW motor (full parallel hybrid)."
+  },
+  {
+   "id": "mitsubishi-phev",
+   "make": "mitsubishi",
+   "pattern": "phev|plug",
+   "class": "PHEV",
+   "source": "mitsubishi-jp-faq-outlander-phev-gg",
+   "evidence": "Outlander PHEV / Eclipse Cross PHEV are plug-in hybrids (model name)."
   }
  ]
 }

@@ -30,6 +30,10 @@ def mi(**kw):
         evidence=equipment.evaluate(
             title="", features=feats, description="", make=None, model=None, year=None, variant=None, market="JDM"
         ),
+        powertrain="FULL_HEV",
+        size="pass",
+        dims={"length_mm": 4600, "wheelbase_mm": 2690},
+        reference={"length_mm": 4355, "wheelbase_mm": 2660},
     )
     base.update(kw)
     return matching.MatchInput(**base)
@@ -37,26 +41,32 @@ def mi(**kw):
 
 def test_confirmed_baseline_and_default_budget():
     r = matching.evaluate(mi())
-    assert r.classification == "confirmed" and r.total_price_nzd == 25795 and 0 <= r.score <= 100
+    assert r.classification == "confirmed" and 0 <= r.score <= 100 and 0 <= r.completeness <= 100
+    assert r.total_price_nzd == 25755  # advertised + ORC, stored for display only
 
 
-def test_budget_includes_on_road_costs():
-    assert matching.evaluate(mi(price_nzd=29300)).classification == "rejected"  # 29300+755+40 > 30000
-    assert matching.evaluate(mi(price_nzd=29200)).classification == "confirmed"  # 29995
+def test_advertised_price_decides_orc_never_added_or_subtracted():
+    # upgrade 2026-12-01: the advertised price is compared with the maximum; ORC (755) is not added
+    assert matching.evaluate(mi(price_nzd=30000)).classification == "confirmed"  # boundary: equal is allowed
+    assert matching.evaluate(mi(price_nzd=30001)).classification == "rejected"
+    # a drive-away (ORC-included) price is not reduced either
+    assert matching.evaluate(mi(price_nzd=30001, orc_nzd=0, orc_included=True)).classification == "rejected"
 
 
 def test_changed_budget_applies():
     assert matching.evaluate(mi(price_nzd=33000)).classification == "rejected"
     assert matching.evaluate(mi(price_nzd=33000, max_price_nzd=35000)).classification == "confirmed"
+    assert matching.evaluate(mi(price_nzd=35000, max_price_nzd=35000)).classification == "confirmed"
+    assert matching.evaluate(mi(price_nzd=35001, max_price_nzd=35000)).classification == "rejected"
 
 
-def test_unknown_orc_is_not_confirmed():
+def test_unknown_orc_does_not_block_confirmation():
     r = matching.evaluate(mi(orc_nzd=None, orc_included=None))
-    assert r.classification == "potential" and "on-road costs unknown" in r.uncertainties
+    assert r.classification == "confirmed" and not any("on-road" in u for u in r.uncertainties)
 
 
-def test_orc_included_price():
-    assert matching.evaluate(mi(price_nzd=29950, orc_nzd=0, orc_included=True)).classification == "confirmed"
+def test_unknown_price_is_not_shown():
+    assert matching.evaluate(mi(price_nzd=None)).classification == "unverified"
 
 
 def test_older_than_2016_rejected():
@@ -70,7 +80,7 @@ def test_location_filter():
 
 def test_not_suv_rejected_but_7_seat_suv_model_accepted():
     assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius")).classification == "rejected"
-    assert matching.evaluate(mi(body="People Mover", model="X-Trail")).classification == "confirmed"
+    assert matching.evaluate(mi(body="People Mover", model="X-Trail")).classification == "confirmed"  # size evidenced
 
 
 def test_missing_mandatory_equipment_unverified_and_absent_rejected():
@@ -100,11 +110,24 @@ def test_over_100k_km_allowed_but_ranked_lower():
     assert hi.classification == "confirmed" and hi.score < lo.score
 
 
-def test_hybrid_preferred_petrol_accepted():
-    h = matching.evaluate(mi(fuel="Hybrid"))
-    p = matching.evaluate(mi(fuel="Petrol"))
-    ph = matching.evaluate(mi(fuel="PHEV"))
-    assert p.classification == "confirmed" and h.score > p.score and ph.score == h.score
+def test_hev_or_phev_mandatory_mild_hybrid_and_petrol_rejected():
+    h = matching.evaluate(mi(powertrain="FULL_HEV"))
+    ph = matching.evaluate(mi(powertrain="PHEV", fuel="PHEV"))
+    assert h.classification == ph.classification == "confirmed" and h.score == ph.score  # no bonus for HEV/PHEV
+    assert matching.evaluate(mi(powertrain="NOT_HYBRID", fuel="Petrol")).classification == "rejected"
+    assert matching.evaluate(mi(powertrain="NOT_HYBRID", fuel="Electric")).classification == "rejected"  # BEV
+    assert matching.evaluate(mi(powertrain="MHEV")).classification == "rejected"
+    unv = matching.evaluate(mi(powertrain="HYBRID_UNVERIFIED"))
+    assert unv.classification == "potential" and any("mild" in u for u in unv.uncertainties)
+    assert matching.evaluate(mi(powertrain="UNKNOWN", fuel=None)).classification == "potential"
+
+
+def test_size_vs_evoque():
+    assert matching.evaluate(mi(size="fail", size_note="wheelbase 2630")).classification == "rejected"
+    r = matching.evaluate(mi(size="unknown", dims=None))
+    assert r.classification == "potential" and "Size vs Evoque not verified" in r.uncertainties
+    # "crossover"/"station wagon" labels never reject on their own when the size is evidenced
+    assert matching.evaluate(mi(body="Station Wagon", model="Somemodel", size="pass")).classification == "confirmed"
 
 
 def test_inactive_or_stale_not_confirmed():
@@ -121,10 +144,13 @@ def test_potential_requires_basics_and_advertised_price_within_budget():
     assert matching.evaluate(mi(features=unknown_eq, region="Hamilton")).classification == "rejected"
     assert matching.evaluate(mi(features=unknown_eq, year=2015)).classification == "rejected"
     assert matching.evaluate(mi(features=unknown_eq, region=None)).classification == "unverified"
-    assert matching.evaluate(mi(features=unknown_eq, body=None, model="Unknownmobile")).classification == "unverified"
+    assert (
+        matching.evaluate(mi(features=unknown_eq, body=None, model="Unknownmobile", size="unknown", dims=None)).classification
+        == "unverified"
+    )
 
 
-def test_unknown_orc_with_advertised_price_over_budget_rejected():
+def test_advertised_price_over_budget_rejected_whatever_the_orc():
     assert matching.evaluate(mi(price_nzd=30500, orc_nzd=None, orc_included=None)).classification == "rejected"
 
 
@@ -155,16 +181,32 @@ def test_no_brand_or_country_bias_without_evidence():
     toyota = matching.evaluate(mi(make="Toyota", model="RAV4"))
     kia = matching.evaluate(mi(make="Kia", model="Sportage"))
     hyundai = matching.evaluate(mi(make="Hyundai", model="Tucson"))
-    nissan = matching.evaluate(mi(make="Nissan", model="X-Trail", fuel="Hybrid"))
-    assert toyota.score == kia.score == hyundai.score  # same size class, same facts -> same score
-    assert nissan.classification == kia.classification == "confirmed"
+    assert toyota.score == kia.score == hyundai.score  # same facts -> same score
+    assert toyota.completeness == kia.completeness
 
 
-def test_reliability_uses_cited_variant_evidence_only():
-    base = matching.evaluate(mi(make="Kia", model="Sorento")).score
-    good = matching.evaluate(mi(make="Kia", model="Sorento", reliability="good")).score
-    concerns = matching.evaluate(mi(make="Toyota", model="RAV4", reliability="concerns")).score
-    assert good > base and concerns < matching.evaluate(mi(make="Toyota", model="RAV4")).score
+def test_score_uses_cited_evidence_only_and_completeness_is_separate():
+    base = matching.evaluate(mi())
+    good = matching.evaluate(mi(characteristics={("reliability", "assessment"): {"value": "good", "source": "s"}}))
+    bad = matching.evaluate(mi(characteristics={("reliability", "assessment"): {"value": "concerns", "source": "s"}}))
+    assert good.score > base.score > bad.score
+    assert good.completeness == bad.completeness == base.completeness + 25  # reliability weight now evidenced
+    # unknown is neutral: neither poor nor good
+    assert base.score_parts["reliability"]["value"] is None
+
+
+def test_lane_bonus_lka_over_ldw_never_double_counted():
+    ldw = matching.evaluate(mi(features=FULL + ["Lane Departure Warning"]))
+    lka = matching.evaluate(mi(features=FULL + ["Lane Keep Assist"]))
+    both = matching.evaluate(mi(features=FULL + ["Lane Keep Assist", "Lane Departure Warning"]))
+    none = matching.evaluate(mi())
+    assert none.score < ldw.score < lka.score == both.score
+    assert ldw.classification == lka.classification == none.classification == "confirmed"  # bonuses never required
+
+
+def test_high_score_never_overrides_a_mandatory_rule():
+    rich = dict(characteristics={(d, "assessment"): {"value": "good", "source": "s"} for d in ("reliability",)})
+    assert matching.evaluate(mi(powertrain="MHEV", **rich)).classification == "rejected"
 
 
 def test_korean_suv_models_recognised():
