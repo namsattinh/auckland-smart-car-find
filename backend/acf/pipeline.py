@@ -9,6 +9,7 @@ import json
 import logging
 import re
 import sqlite3
+import time
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime
@@ -359,6 +360,179 @@ def assign_vehicles(conn: sqlite3.Connection) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------
+# ---- tracked listings (Refresh Now scope; scheduled incremental skip) -------------------------------
+STABLE_FAIL = "stable_fail"
+
+
+def auto_candidate(r, s: Settings) -> bool:
+    """False only when a STABLE fact (one a re-check cannot change in practice) rules the car out of the automatic
+    lists: not Auckland, too old, not an SUV, too small, mild hybrid/non-hybrid, black/blue paint, or a mandatory
+    feature evidenced as absent. Price, availability, odometer and unknowns never untrack a car (they can change)."""
+    from acf import colour
+
+    if r["region"] and r["region"].strip().lower() != "auckland":
+        return False
+    if r["year"] is not None and r["year"] < s.min_year:
+        return False
+    if matching.is_suv(r["body"], r["model"]) is False:
+        return False
+    if colour.classify(r["colour"])[0] == colour.EXCLUDED:
+        return False
+    text = " ".join(x for x in (r["title"], r["variant"]) if x)
+    if knowledge.classify_powertrain(r["make"], r["model"], r["year"], text, r["fuel"])[0] in ("MHEV", "NOT_HYBRID"):
+        return False
+    if knowledge.size_vs_reference(knowledge.dimensions(r["make"], r["model"], r["year"], r["variant"]))[0] == "fail":
+        return False
+    reasons = r["reasons_json"] if "reasons_json" in r.keys() else None
+    if reasons and ": not fitted" in reasons:
+        return False
+    return True
+
+
+def tracked_listings(conn: sqlite3.Connection, s: Settings, providers: list[Provider], extra=None) -> list[dict]:
+    """Listings still followed at the start of a job: not sold/expired/withdrawn, from an enabled source, and still
+    able to appear in a list (automatic candidate, or matching an enabled My Car Search on stable fields)."""
+    ids = {p.id for p in providers}
+    rows = conn.execute(
+        """SELECT l.*, m.reasons_json FROM vehicle_listings l LEFT JOIN vehicle_matching_results m ON m.listing_id=l.id
+           WHERE l.status NOT IN ('sold','expired','withdrawn')"""
+    ).fetchall()
+    out = []
+    for r in rows:
+        if r["source_id"] not in ids:
+            continue
+        if auto_candidate(r, s) or (extra is not None and extra(r)):
+            out.append(dict(r))
+    return out
+
+
+def _snapshot(conn, source_id: str, sid: str) -> tuple | None:
+    r = conn.execute(
+        "SELECT status, price_nzd, odometer_km, colour, title FROM vehicle_listings WHERE source_id=? AND source_listing_id=?",
+        (source_id, sid),
+    ).fetchone()
+    return tuple(r) if r else None
+
+
+def _check_refs(s: Settings, p: Provider, refs: list[ListingRef], now_fn, prog, conn) -> dict:
+    """Fetch and apply each ref (in the calling thread, own client and own DB connection)."""
+    st = {"active": 0, "removed": 0, "changed": 0, "errors": 0, "new": 0}
+    client = make_client(p, s)
+    try:
+        for ref in refs:
+            before = _snapshot(conn, p.id, ref.source_listing_id)
+            try:
+                res = p.fetch(client, ref)
+            except RobotsDisallowed as e:
+                res = PageResult(PageOutcome.VERIFICATION_FAILED, f"robots.txt: {e}", None, ref.url)
+            except Exception as e:  # network/provider error on one item: record, never treated as sold
+                res = PageResult(PageOutcome.TEMPORARILY_UNAVAILABLE, f"{type(e).__name__}: {e}"[:200], None, ref.url)
+            with db.tx(conn):
+                prev = apply_result(conn, p, ref, res, now_fn())
+            after = _snapshot(conn, p.id, ref.source_listing_id)
+            if res.outcome == PageOutcome.ACTIVE:
+                st["active"] += 1
+            if res.outcome in (PageOutcome.TEMPORARILY_UNAVAILABLE, PageOutcome.VERIFICATION_FAILED):
+                st["errors"] += 1
+                prog.source(p.id, errors="+1")
+            if prev == "active" and res.outcome in (PageOutcome.SOLD, PageOutcome.EXPIRED, PageOutcome.WITHDRAWN):
+                st["removed"] += 1
+                prog.source(p.id, expired="+1")
+            if before is None and after is not None:
+                st["new"] += 1
+                prog.source(p.id, new="+1")
+            elif before is not None and after is not None and before[:4] != after[:4]:
+                st["changed"] += 1
+                prog.source(p.id, changed="+1")
+            prog.source(p.id, done="+1")
+    finally:
+        client.close()
+    return st
+
+
+def _run_sources(conn, s: Settings, providers: list[Provider], run_id: int, now_fn, prog, plan) -> tuple[list, list]:
+    """Run plan(p, conn_p) -> refs for each provider in parallel (bounded), each on its own DB connection."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    results, errors = [], []
+
+    def one(p: Provider):
+        started = db.iso(now_fn())
+        c = db.connect(s.db_path, cross_thread=True)
+        try:
+            prog.source(p.id, status="planning")
+            refs = plan(p, c)
+            prog.source(p.id, status="running", total=len(refs))
+            st = _check_refs(s, p, refs, now_fn, prog, c)
+            prog.source(p.id, status="done")
+            return p, "succeeded", None, st, started
+        except Exception as e:  # provider-level failure: isolate, record, continue with the others
+            log.warning("provider %s failed: %s", p.id, e)
+            err = f"{type(e).__name__}: {e}"[:500]
+            prog.source(p.id, status="failed", error=err)
+            return p, "failed", err, {"active": 0, "removed": 0, "changed": 0, "errors": 1, "new": 0}, started
+        finally:
+            c.close()
+
+    workers = max(1, min(s.max_parallel_sources, len(providers)))
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for p, status, err, st, started in ex.map(one, providers):
+            results.append((p, status, err, st))
+            if err:
+                errors.append(f"{p.name}: {err}")
+            with db.tx(conn):
+                conn.execute(
+                    "INSERT INTO provider_runs(run_id, source_id, status, started_at, finished_at, listings, error) VALUES (?,?,?,?,?,?,?)",
+                    (run_id, p.id, status, started, db.iso(now_fn()), st["active"], err),
+                )
+    return results, errors
+
+
+def _finish_run(conn, s, providers, run_id, now_fn, prog, results, errors, t0, kind_label) -> None:
+    prog.phase("evaluating")
+    counts = reevaluate_all(conn, s, providers, now_fn(), run_id)
+    lists = current_lists(conn, s, now_fn(), include_synthetic=any(p.synthetic for p in providers))
+    ok = sum(1 for _p, st, _e, _x in results if st == "succeeded")
+    failed = len(results) - ok
+    overall = "failed" if ok == 0 else ("partial" if failed else "succeeded")
+    tot = {k: sum(x[3][k] for x in results) for k in ("active", "removed", "changed", "errors", "new")}
+    checked = sum(prog.data["sources"][p.id]["done"] for p, *_ in results)
+    prog.phase("finished")
+    with db.tx(conn):
+        conn.execute(
+            "UPDATE collection_runs SET status=?, finished_at=?, listings_collected=?, confirmed_matches=?, potential_matches=?, "
+            "removed_listings=?, providers_ok=?, providers_failed=?, error=?, checked=?, changed=?, errors=?, duration_s=?, "
+            "sources_json=? WHERE id=?",
+            (
+                overall,
+                db.iso(now_fn()),
+                tot["active"],
+                len(lists["confirmed"]),
+                len(lists["potential"]),
+                tot["removed"],
+                ok,
+                failed,
+                "; ".join(errors) or None,
+                checked,
+                tot["changed"] + tot["new"],
+                tot["errors"],
+                round(time.monotonic() - t0, 1),
+                json.dumps(prog.snapshot()["sources"]),
+                run_id,
+            ),
+        )
+        db.event(conn, "collection", f"{kind_label} {run_id} {overall}: {checked} checked, {tot}, {counts}")
+
+
+def _new_run(conn, s, providers, kind, report_date, now_fn) -> int:
+    with db.tx(conn):
+        sync_sources(conn, providers)
+        return conn.execute(
+            "INSERT INTO collection_runs(kind, report_date, status, started_at, settings_json) VALUES (?,?,?,?,?)",
+            (kind, report_date, "running", db.iso(now_fn()), json.dumps(user_settings(conn))),
+        ).lastrowid
+
+
 def run_collection(
     conn: sqlite3.Connection,
     s: Settings,
@@ -368,84 +542,102 @@ def run_collection(
     report_date: str | None = None,
     now_fn: Callable[[], datetime] = db.utcnow,
     progress: Progress | None = None,
+    job_progress=None,
+    extra_tracked=None,
 ) -> int:
-    progress = progress or (lambda _m: None)
-    us = user_settings(conn)
-    with db.tx(conn):
-        sync_sources(conn, providers)
-        run_id = conn.execute(
-            "INSERT INTO collection_runs(kind, report_date, status, started_at, settings_json) VALUES (?,?,?,?,?)",
-            (kind, report_date, "running", db.iso(now_fn()), json.dumps(us)),
-        ).lastrowid
-    ok = failed = collected = removed = 0
-    errors: list[str] = []
-    for p in providers:
-        started = db.iso(now_fn())
+    """Automatic collection (daily schedule, or the first run on an empty database): DISCOVER listings on every
+    enabled source, then fetch detail pages for new listings and for every tracked listing (verification within
+    26 h); known listings that can no longer appear in any list are not re-fetched while they stay listed
+    (incremental discovery). Listings that disappeared from a source's list are re-checked (sold vs still live).
+    Sources run in parallel (bounded), each within its own rate limit."""
+    from acf.jobs import JobProgress
+
+    t0 = time.monotonic()
+    prog = job_progress or JobProgress(None, None, kind, {p.id: p.name for p in providers})
+    run_id = _new_run(conn, s, providers, kind, report_date, now_fn)
+    prog.phase("discovering and checking")
+
+    def plan(p: Provider, c) -> list[ListingRef]:
         client = make_client(p, s)
-        n = 0
         try:
-            progress(f"{p.name}: discovering listings")
             refs = p.discover(client)
-            known = {ref.source_listing_id for ref in refs}
-            # Listings we published before but the source no longer lists: revalidate (they may be sold).
-            for r in conn.execute(
-                "SELECT source_listing_id, url FROM vehicle_listings WHERE source_id=? AND status NOT IN ('sold','expired','withdrawn')",
-                (p.id,),
-            ):
-                if r[0] not in known:
-                    refs.append(ListingRef(r[0], r[1]))
-            refs = refs[: s.max_detail_pages_per_run]
-            for i, ref in enumerate(refs, 1):
-                if i % 10 == 1:
-                    progress(f"{p.name}: checking listing {i}/{len(refs)}")
-                try:
-                    res = p.fetch(client, ref)
-                except RobotsDisallowed as e:
-                    res = PageResult(PageOutcome.VERIFICATION_FAILED, f"robots.txt: {e}", None, ref.url)
-                with db.tx(conn):
-                    prev = apply_result(conn, p, ref, res, now_fn())
-                if res.outcome == PageOutcome.ACTIVE:
-                    n += 1
-                if prev == "active" and res.outcome in (PageOutcome.SOLD, PageOutcome.EXPIRED, PageOutcome.WITHDRAWN):
-                    removed += 1
-            status, err = "succeeded", None
-            ok += 1
-        except Exception as e:  # provider-level failure: isolate, record, continue with other providers
-            log.warning("provider %s failed: %s", p.id, e)
-            status, err = "failed", f"{type(e).__name__}: {e}"[:500]
-            failed += 1
-            errors.append(f"{p.name}: {err}")
         finally:
             client.close()
-        collected += n
-        with db.tx(conn):
-            conn.execute(
-                "INSERT INTO provider_runs(run_id, source_id, status, started_at, finished_at, listings, error) VALUES (?,?,?,?,?,?,?)",
-                (run_id, p.id, status, started, db.iso(now_fn()), n, err),
+        known_rows = {
+            r["source_listing_id"]: r
+            for r in c.execute(
+                "SELECT l.*, m.reasons_json FROM vehicle_listings l LEFT JOIN vehicle_matching_results m ON m.listing_id=l.id "
+                "WHERE l.source_id=?",
+                (p.id,),
             )
+        }
+        listed = {ref.source_listing_id for ref in refs}
+        todo, skipped = [], []
+        for ref in refs:
+            r = known_rows.get(ref.source_listing_id)
+            if r is None or r["status"] in ("sold", "expired", "withdrawn"):
+                todo.append(ref)  # new (or relisted) -> full detail
+            elif auto_candidate(r, s) or (extra_tracked is not None and extra_tracked(r)):
+                todo.append(ref)  # tracked -> re-verify
+            else:
+                skipped.append(ref.source_listing_id)  # still listed, permanently out of every list
+        if skipped:
+            with db.tx(c):
+                c.executemany(
+                    "UPDATE vehicle_listings SET last_seen_at=? WHERE source_id=? AND source_listing_id=?",
+                    [(db.iso(now_fn()), p.id, sid) for sid in skipped],
+                )
+        # previously published listings the source no longer lists: re-check (they may be sold)
+        for sid, r in known_rows.items():
+            if sid not in listed and r["status"] not in ("sold", "expired", "withdrawn"):
+                todo.append(ListingRef(sid, r["url"]))
+        prog.source(p.id, skipped_unchanged=len(skipped))
+        return todo[: s.max_detail_pages_per_run]
+
+    results, errors = _run_sources(conn, s, providers, run_id, now_fn, prog, plan)
+    with db.tx(conn):
+        for p, status, err, st in results:
             if status == "succeeded":
                 conn.execute(
-                    "UPDATE listing_sources SET last_success_at=?, last_listing_count=? WHERE id=?", (db.iso(now_fn()), n, p.id)
+                    "UPDATE listing_sources SET last_success_at=?, last_listing_count=? WHERE id=?",
+                    (db.iso(now_fn()), st["active"] + prog.data["sources"][p.id].get("skipped_unchanged", 0), p.id),
                 )
             else:
                 conn.execute("UPDATE listing_sources SET last_error=?, last_error_at=? WHERE id=?", (err, db.iso(now_fn()), p.id))
-    progress("Evaluating and filtering vehicles")
-    counts = reevaluate_all(conn, s, providers, now_fn(), run_id)
-    lists = current_lists(conn, s, now_fn(), include_synthetic=any(p.synthetic for p in providers))
-    confirmed, potential = len(lists["confirmed"]), len(lists["potential"])
-    overall = "failed" if ok == 0 else ("partial" if failed else "succeeded")
-    with db.tx(conn):
-        conn.execute(
-            "UPDATE collection_runs SET status=?, finished_at=?, listings_collected=?, confirmed_matches=?, potential_matches=?, removed_listings=?, "
-            "providers_ok=?, providers_failed=?, error=? WHERE id=?",
-            (overall, db.iso(now_fn()), collected, confirmed, potential, removed, ok, failed, "; ".join(errors) or None, run_id),
-        )
-        db.event(
-            conn,
-            "collection",
-            f"run {run_id} {overall}: {collected} active, {confirmed} confirmed, {potential} potential, {counts}",
-        )
-    progress("Finished")
+    _finish_run(conn, s, providers, run_id, now_fn, prog, results, errors, t0, "collection")
+    if progress:
+        progress("Finished")
+    return run_id
+
+
+def recheck_tracked(
+    conn: sqlite3.Connection,
+    s: Settings,
+    providers: list[Provider],
+    *,
+    now_fn: Callable[[], datetime] = db.utcnow,
+    job_progress=None,
+    extra_tracked=None,
+) -> int:
+    """Refresh Now (docs/REQUIREMENTS.md §9): re-check every listing already in the database that is still tracked
+    when the job starts (not only the cars on screen), through its known link/ID. No discovery, no list/search
+    pages, never a full scan, never an email. Prices, odometer, colour, details and availability are updated; sold or
+    expired listings leave the lists; temporary errors only mark the listing as not verified. All three lists are
+    re-ranked at the end. Records a collection_runs row with kind='refresh'."""
+    from acf.jobs import JobProgress
+
+    t0 = time.monotonic()
+    tracked = tracked_listings(conn, s, providers, extra_tracked)
+    by_src = _group_by(tracked, "source_id")
+    prog = job_progress or JobProgress(None, None, "refresh", {p.id: p.name for p in providers})
+    run_id = _new_run(conn, s, providers, "refresh", None, now_fn)
+    prog.phase("checking tracked listings")
+
+    def plan(p: Provider, _c) -> list[ListingRef]:
+        return [ListingRef(r["source_listing_id"], r["url"]) for r in by_src.get(p.id, [])]
+
+    results, errors = _run_sources(conn, s, providers, run_id, now_fn, prog, plan)
+    _finish_run(conn, s, providers, run_id, now_fn, prog, results, errors, t0, "refresh")
     return run_id
 
 
@@ -478,97 +670,12 @@ def revalidate_confirmed(
     return {"checked": checked, "no_longer_active": changed}
 
 
-QUICK_MAX_ROUNDS = 5
-
-
 def last_full_search(conn: sqlite3.Connection) -> str | None:
     """Finish time of the last full search (daily or forced), i.e. not a quick check."""
     r = conn.execute(
-        "SELECT finished_at FROM collection_runs WHERE status IN ('succeeded','partial') AND kind!='quick' ORDER BY id DESC LIMIT 1"
+        "SELECT finished_at FROM collection_runs WHERE status IN ('succeeded','partial') AND kind NOT IN ('quick','refresh') ORDER BY id DESC LIMIT 1"
     ).fetchone()
     return r[0] if r else None
-
-
-def quick_check(
-    conn: sqlite3.Connection,
-    s: Settings,
-    providers: list[Provider],
-    *,
-    now_fn: Callable[[], datetime] = db.utcnow,
-    progress: Progress | None = None,
-) -> int:
-    """Refresh Now (owner choice A, 2026-12-01): re-check only the cars the app shows (all confirmed + the closest
-    potential matches), so it takes about a minute instead of a full search of every listing. If a shown car is gone
-    or changed, the next car moving up is checked too (a few rounds). The full search stays the daily job.
-    Records a collection_runs row with kind='quick'."""
-    progress = progress or (lambda _m: None)
-    synthetic = any(p.synthetic for p in providers)
-    with db.tx(conn):
-        sync_sources(conn, providers)
-        run_id = conn.execute(
-            "INSERT INTO collection_runs(kind, status, started_at, settings_json) VALUES ('quick','running',?,?)",
-            (db.iso(now_fn()), json.dumps(user_settings(conn))),
-        ).lastrowid
-    by_src = {p.id: p for p in providers}
-    checked: set[int] = set()
-    active = removed = 0
-    errors: list[str] = []
-    for _round in range(QUICK_MAX_ROUNDS):
-        lists = current_lists(conn, s, now_fn(), include_synthetic=synthetic)
-        shown = lists["confirmed"][: s.confirmed_shown] + lists["potential"][: s.potential_shown]
-        todo = [c for c in shown if c["id"] not in checked]
-        if not todo:
-            break
-        for src, plist in _group_by(todo, "source_id").items():
-            p = by_src.get(src)
-            if p is None:
-                checked.update(c["id"] for c in plist)
-                continue
-            client = make_client(p, s)
-            try:
-                for c in plist:
-                    progress(f"Checking shown car {len(checked) + 1}: {c['title']}"[:200])
-                    ref = ListingRef(c["source_listing_id"], c["url"])
-                    try:
-                        res = p.fetch(client, ref)
-                    except RobotsDisallowed as e:
-                        res = PageResult(PageOutcome.VERIFICATION_FAILED, f"robots.txt: {e}", None, c["url"])
-                    except Exception as e:  # network/provider error: record, keep checking the others
-                        errors.append(f"{p.name}: {type(e).__name__}: {e}"[:300])
-                        checked.add(c["id"])
-                        continue
-                    with db.tx(conn):
-                        prev = apply_result(conn, p, ref, res, now_fn())
-                    checked.add(c["id"])
-                    if res.outcome == PageOutcome.ACTIVE:
-                        active += 1
-                    elif prev == "active" and res.outcome in (PageOutcome.SOLD, PageOutcome.EXPIRED, PageOutcome.WITHDRAWN):
-                        removed += 1
-            finally:
-                client.close()
-        reevaluate_all(conn, s, providers, now_fn(), run_id)
-    lists = current_lists(conn, s, now_fn(), include_synthetic=synthetic)
-    status = "partial" if errors else "succeeded"
-    with db.tx(conn):
-        conn.execute(
-            "UPDATE collection_runs SET status=?, finished_at=?, listings_collected=?, confirmed_matches=?, potential_matches=?, "
-            "removed_listings=?, providers_ok=?, providers_failed=?, error=? WHERE id=?",
-            (
-                status,
-                db.iso(now_fn()),
-                active,
-                len(lists["confirmed"]),
-                len(lists["potential"]),
-                removed,
-                len(providers),
-                0,
-                "; ".join(errors) or None,
-                run_id,
-            ),
-        )
-        db.event(conn, "collection", f"quick check {run_id} {status}: {len(checked)} shown cars re-checked, {removed} gone")
-    progress("Finished")
-    return run_id
 
 
 def _group_by(rows: list[dict], key: str) -> dict[str, list[dict]]:

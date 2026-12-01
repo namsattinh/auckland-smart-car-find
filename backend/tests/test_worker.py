@@ -267,8 +267,8 @@ def test_potential_only_email_has_sections_when_owner_rule_disabled(conn, settin
     assert json.loads(report(conn)["email_summary"])["potential"] == 1
 
 
-# ---- Refresh Now = quick check of the shown cars (owner choice A, 2026-12-01) ---------------------
-def _quick_site():
+# ---- Refresh Now = re-check of every tracked listing, no discovery (docs/REQUIREMENTS.md §9) -----------
+def _site():
     from acf.providers.fixture import FixtureProvider
     from acf.synthetic import SyntheticSite
     from tests.conftest import good_car
@@ -283,8 +283,9 @@ def _quick_site():
             features=["Cruise Control"],
             description="",
         )
-        for i in range(2, 6)
-    ]  # 1 confirmed + 4 potential (distinct odometers -> distinct vehicles)
+        for i in range(2, 15)
+    ]  # 1 confirmed + 13 potential (more than the 10 shown)
+    cars.append(good_car("90", model="Corolla", body="5 Doors, Hatchback", fuel="Petrol"))  # permanently out -> untracked
     site = SyntheticSite(cars)
     return site, FixtureProvider(site)
 
@@ -292,65 +293,91 @@ def _quick_site():
 def _refresh(conn, w):
     jid, _ = worker.enqueue_refresh(conn)
     w.tick()
-    return conn.execute("SELECT status, run_id FROM scheduled_jobs WHERE id=?", (jid,)).fetchone()
+    return conn.execute("SELECT * FROM scheduled_jobs WHERE id=?", (jid,)).fetchone()
 
 
-def test_refresh_now_rechecks_only_the_shown_cars(conn, settings, clock):
+def _search(conn, settings, provider, clock):
     from acf import pipeline
 
-    settings = replace(settings, potential_shown=2)
-    site, provider = _quick_site()
-    w = mk(conn, settings, provider, clock)
-    first = _refresh(conn, w)  # no full search yet -> full search
-    assert conn.execute("SELECT kind FROM collection_runs WHERE id=?", (first[1],)).fetchone()[0] == "manual"
+    return pipeline.run_collection(conn, settings, [provider], kind="scheduled", now_fn=clock)
+
+
+def test_refresh_now_rechecks_all_tracked_listings_but_never_discovers(conn, settings, clock):
+    from tests.conftest import good_car
+
+    site, provider = _site()
+    _search(conn, settings, provider, clock)
+    site.cars["99"] = good_car("99")  # a NEW listing appears on the website
     site.requests.clear()
     clock.advance(minutes=30)
-    j = _refresh(conn, w)
-    run = conn.execute("SELECT * FROM collection_runs WHERE id=?", (j[1],)).fetchone()
-    assert j[0] == "succeeded" and run["kind"] == "quick"
-    car_pages = [r for r in site.requests if r.startswith("/car/")]
-    assert "/sitemap-inventory.xml" not in site.requests  # no full discovery
-    assert len(car_pages) == 1 + settings.potential_shown  # the confirmed car + the 2 closest potential
-    assert run["confirmed_matches"] == 1
-    assert pipeline.last_full_search(conn) is not None
+    s = FakeSender()
+    w = mk(conn, settings, provider, clock, s)
+    rcpt(conn, "a@example.com")
+    job = _refresh(conn, w)
+    run = conn.execute("SELECT * FROM collection_runs WHERE id=?", (job["run_id"],)).fetchone()
+    assert job["status"] == "succeeded" and run["kind"] == "refresh"
+    assert "/sitemap-inventory.xml" not in site.requests  # no list/search page, no discovery
+    assert conn.execute("SELECT count(*) FROM vehicle_listings WHERE source_listing_id='99'").fetchone()[0] == 0
+    pages = {r.split("/")[2] for r in site.requests if r.startswith("/car/")}
+    assert pages == {str(i) for i in range(1, 15)}  # every tracked listing (not only the 11 shown), not the hatchback
+    assert run["checked"] == 14 and s.sent == []  # Refresh Now never emails
 
 
-def test_refresh_now_checks_the_next_car_when_a_shown_one_is_gone(conn, settings, clock):
-    from acf import pipeline
-
-    settings = replace(settings, potential_shown=2)
-    site, provider = _quick_site()
-    w = mk(conn, settings, provider, clock)
-    _refresh(conn, w)
-    shown = pipeline.current_lists(conn, settings, clock(), include_synthetic=True)
-    gone = shown["potential"][0]["source_listing_id"]
-    site.cars[gone].state = "sold"
-    site.requests.clear()
+def test_refresh_now_updates_price_expires_sold_and_keeps_temporary_errors_unverified(conn, settings, clock):
+    site, provider = _site()
+    _search(conn, settings, provider, clock)
+    site.cars["2"].price = 20000  # price change
+    site.cars["3"].state = "sold"
+    site.cars["4"].state = "error"  # temporary failure on the website
     clock.advance(minutes=30)
-    j = _refresh(conn, w)
-    assert j[0] == "succeeded"
-    after = pipeline.current_lists(conn, settings, clock(), include_synthetic=True)
-    assert gone not in {c["source_listing_id"] for c in after["potential"]}
-    assert len([r for r in site.requests if r.startswith("/car/")]) == 4  # 3 shown + the car that moved up
-    assert conn.execute("SELECT removed_listings FROM collection_runs WHERE id=?", (j[1],)).fetchone()[0] == 1
+    job = _refresh(conn, mk(conn, settings, provider, clock))
+    run = conn.execute("SELECT * FROM collection_runs WHERE id=?", (job["run_id"],)).fetchone()
+    q = lambda sid: conn.execute("SELECT status, price_nzd FROM vehicle_listings WHERE source_listing_id=?", (sid,)).fetchone()  # noqa: E731
+    assert q("2")["price_nzd"] == 20000 and q("3")["status"] == "sold" and q("4")["status"] != "sold"
+    assert run["removed_listings"] == 1 and run["changed"] >= 1 and run["errors"] >= 1
+    detail = json.loads(job["progress_json"])
+    src = detail["sources"]["fixture"]
+    assert src["expired"] == 1 and src["errors"] >= 1 and src["changed"] >= 1 and detail["phase"] == "finished"
 
 
-def test_refresh_now_runs_a_full_search_when_the_last_one_is_too_old(conn, settings, clock):
-    site, provider = _quick_site()
-    w = mk(conn, settings, provider, clock)
-    _refresh(conn, w)
-    clock.advance(hours=settings.verify_max_age_hours + 1)
+def test_refresh_now_on_a_failing_source_reports_failure_not_success(conn, settings, clock):
+    site, provider = _site()
+    _search(conn, settings, provider, clock)
+
+    def boom(*_a, **_k):
+        raise RuntimeError("source down")
+
+    provider.fetch = boom
+    clock.advance(minutes=30)
+    job = _refresh(conn, mk(conn, settings, provider, clock))
+    run = conn.execute("SELECT * FROM collection_runs WHERE id=?", (job["run_id"],)).fetchone()
+    assert run["errors"] == 14 and conn.execute("SELECT count(*) FROM vehicle_listings WHERE status='sold'").fetchone()[0] == 0
+
+
+def test_duplicate_refresh_requests_follow_the_same_job(conn, settings, clock):
+    a, created_a = worker.enqueue_refresh(conn)
+    b, created_b = worker.enqueue_refresh(conn)
+    assert a == b and created_a and not created_b
+
+
+def test_scheduled_search_discovers_new_listings_and_skips_unchanged_untracked(conn, settings, clock):
+    from tests.conftest import good_car
+
+    site, provider = _site()
+    _search(conn, settings, provider, clock)
+    site.cars["99"] = good_car("99")
     site.requests.clear()
-    j = _refresh(conn, w)
-    assert conn.execute("SELECT kind FROM collection_runs WHERE id=?", (j[1],)).fetchone()[0] == "manual"
-    assert "/sitemap-inventory.xml" in site.requests
+    clock.advance(hours=24)
+    _search(conn, settings, provider, clock)
+    assert conn.execute("SELECT count(*) FROM vehicle_listings WHERE source_listing_id='99'").fetchone()[0] == 1
+    assert "/car/90/" not in " ".join(site.requests)  # permanently out (hatchback) -> not re-fetched while still listed
 
 
-def test_quick_checks_do_not_shorten_the_daily_lead_time(conn, settings, clock):
-    site, provider = _quick_site()
+def test_quick_or_refresh_runs_do_not_shorten_the_daily_lead_time(conn, settings, clock):
+    site, provider = _site()
+    _search(conn, settings, provider, clock)
     w = mk(conn, settings, provider, clock)
-    _refresh(conn, w)
-    for _ in range(8):
+    for _ in range(5):
         clock.advance(minutes=5)
         _refresh(conn, w)
-    assert len(w._durations()) == 1  # only the full search counts
+    assert len(w._durations()) == 1  # only the automatic search counts

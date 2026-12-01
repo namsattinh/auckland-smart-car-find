@@ -107,24 +107,32 @@ class Worker:
     def run_job(self, jid: str, kind: str, report_date: str | None = None) -> int | None:
         if not _claim(self.conn, jid):
             raise JobBusy("another collection is running")
+        from acf.jobs import JobProgress
 
-        def progress(msg: str) -> None:
-            with db.tx(self.conn):
-                self.conn.execute("UPDATE scheduled_jobs SET progress=? WHERE id=?", (msg[:200], jid))
-
+        names = {p.id: p.name for p in self.providers}
+        prog = JobProgress(self.s.db_path, jid, "refresh" if kind == "manual" else "collection", names)
         try:
-            if kind == "manual" and self._full_search_recent():
-                # Refresh Now: re-check only the shown cars (about a minute); the full search is the daily job
-                run_id = pipeline.quick_check(self.conn, self.s, self.providers, now_fn=self.now, progress=progress)
+            if kind == "manual":
+                # Refresh Now: re-check the tracked listings only (no discovery, no full scan, no email)
+                run_id = pipeline.recheck_tracked(
+                    self.conn, self.s, self.providers, now_fn=self.now, job_progress=prog, extra_tracked=self.extra_tracked
+                )
             else:
                 run_id = pipeline.run_collection(
-                    self.conn, self.s, self.providers, kind=kind, report_date=report_date, now_fn=self.now, progress=progress
+                    self.conn,
+                    self.s,
+                    self.providers,
+                    kind=kind,
+                    report_date=report_date,
+                    now_fn=self.now,
+                    job_progress=prog,
+                    extra_tracked=self.extra_tracked,
                 )
             st = self.conn.execute("SELECT status, error FROM collection_runs WHERE id=?", (run_id,)).fetchone()
             with db.tx(self.conn):
                 self.conn.execute(
-                    "UPDATE scheduled_jobs SET status=?, finished_at=?, run_id=?, progress='Finished', error=? WHERE id=?",
-                    (st[0], db.now_iso(), run_id, st[1], jid),
+                    "UPDATE scheduled_jobs SET status=?, finished_at=?, run_id=?, progress='Finished', progress_json=?, error=? WHERE id=?",
+                    (st[0], db.now_iso(), run_id, json.dumps(prog.snapshot()), st[1], jid),
                 )
             return run_id
         except Exception as e:
@@ -136,11 +144,11 @@ class Worker:
                 )
             return None
 
-    def _full_search_recent(self) -> bool:
-        """A quick check only makes sense on top of a recent full search (results older than the verification
-        window are not shown at all); otherwise Refresh Now runs the full search."""
-        last = pipeline.last_full_search(self.conn)
-        return last is not None and (self.now() - db.parse_iso(last)).total_seconds() <= self.s.verify_max_age_hours * 3600
+    def extra_tracked(self, row) -> bool:
+        """Hook for My Car Search: listings matching an enabled saved search stay tracked (acf.mysearch)."""
+        from acf import mysearch
+
+        return mysearch.tracked_by_any(self.conn, row)
 
     def process_manual(self) -> bool:
         r = self.conn.execute(
@@ -157,7 +165,7 @@ class Worker:
     # ---- daily report -------------------------------------------------------------------------
     def _durations(self) -> list[float]:
         rows = self.conn.execute(
-            "SELECT started_at, finished_at FROM collection_runs WHERE finished_at IS NOT NULL AND status!='failed' AND kind!='quick' ORDER BY id DESC LIMIT 7"
+            "SELECT started_at, finished_at FROM collection_runs WHERE finished_at IS NOT NULL AND status!='failed' AND kind NOT IN ('quick','refresh') ORDER BY id DESC LIMIT 7"
         ).fetchall()
         return [(db.parse_iso(f) - db.parse_iso(s)).total_seconds() for s, f in rows][::-1]
 

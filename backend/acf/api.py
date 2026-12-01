@@ -191,6 +191,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "started_at": r["started_at"],
             "finished_at": r["finished_at"],
             "progress": r["progress"],
+            # live per-source status, measured speed and ETA (None while estimating); see acf/jobs.py
+            "detail": json.loads(r["progress_json"]) if r["progress_json"] else None,
             "error": r["error"],
         }
 

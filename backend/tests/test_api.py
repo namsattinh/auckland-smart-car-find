@@ -137,6 +137,9 @@ def test_invalid_settings_rejected(client, token, patch):
 
 
 def test_refresh_flow_and_cars(settings, client, token):
+    c = db.connect(settings.db_path)
+    pipeline.run_collection(c, settings, [FixtureProvider()], kind="scheduled")  # the automatic search found the cars
+    c.close()
     r = client.post("/api/v1/refresh", headers=H(token))
     assert r.status_code == 202 and r.json()["status"] == "queued"
     again = client.post("/api/v1/refresh", headers=H(token)).json()
@@ -148,6 +151,9 @@ def test_refresh_flow_and_cars(settings, client, token):
     c.close()
     st = client.get(f"/api/v1/refresh/{r.json()['job_id']}", headers=H(token)).json()
     assert st["status"] == "succeeded"
+    d = st["detail"]
+    assert d["phase"] == "finished" and d["eta_s"] == 0 and d["done"] == d["total"] and d["elapsed_s"] >= 0
+    assert all(s["status"] == "done" for s in d["sources"].values())
     cars = client.get("/api/v1/cars", headers=H(token)).json()
     assert cars["count"] == 2 and cars["last_successful_update_local"]
     assert (
@@ -159,7 +165,8 @@ def test_refresh_flow_and_cars(settings, client, token):
         for x in cars["cars"]
     )
     hist = client.get("/api/v1/history", headers=H(token)).json()["runs"][0]
-    assert hist["listings_collected"] == 3 and hist["confirmed_matches"] == 2
+    # Refresh Now re-checked the 2 tracked cars; the petrol X-Trail and the 2015 Harrier are permanently out (untracked)
+    assert hist["kind"] == "refresh" and hist["listings_collected"] == 2 and hist["confirmed_matches"] == 2
     detail = client.get(f"/api/v1/cars/{cars['cars'][0]['id']}", headers=H(token)).json()
     assert any(e["feature"] == "adaptive_cruise" and e["status"] == "confirmed" for e in detail["equipment"])
 

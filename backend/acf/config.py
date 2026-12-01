@@ -52,6 +52,8 @@ class Settings:
         )
     )  # type: ignore[arg-type]
     max_detail_pages_per_run: int = field(default_factory=lambda: _int("ACF_MAX_DETAIL_PAGES", 400))
+    # Sources (different websites) checked in parallel; each source keeps its own polite rate limit.
+    max_parallel_sources: int = field(default_factory=lambda: max(1, min(4, _int("ACF_MAX_PARALLEL_SOURCES", 3))))
 
     # Scheduler
     min_lead_minutes: int = field(default_factory=lambda: _int("ACF_MIN_LEAD_MIN", 20))
