@@ -1,0 +1,54 @@
+"""Exterior colour rule (docs/REQUIREMENTS.md §2; docs/MATCHING.md §Colour).
+
+System-wide mandatory rule, including My Car Search: Black and Blue cars (every variant: Jet Black, Navy Blue, Dark
+Blue, Light Blue, Midnight Blue, ...) are excluded; other colours are accepted. The colour comes ONLY from the car's
+own listing (its colour field), never from a trim or model name. A colour that cannot be normalised is UNKNOWN: such a
+car can be a Closest Potential Match but never a Confirmed or My Car Search Match.
+"""
+
+from __future__ import annotations
+
+import re
+
+EXCLUDED = "excluded"  # black or blue family
+ACCEPTED = "accepted"
+UNKNOWN = "unknown"  # no colour, or a name without a recognisable colour word
+TWO_TONE = "two_tone_excluded_part"  # e.g. "Red with Black Roof": body colour accepted, but black/blue present
+
+# Words that name the black or blue family. Brand colour names usually contain one of these words
+# ("Abyss Black Pearl", "Phantom Black", "Sapphire Blue"); a few colour words mean black/blue on their own.
+_BLACK = r"black|ebony|onyx|obsidian|jet|noir|nero|kuro"
+_BLUE = r"blue|navy|azure|cobalt|sapphire|indigo|cerulean|ultramarine|blu"
+_EXCLUDED_RX = re.compile(rf"\b({_BLACK}|{_BLUE})\b", re.I)
+_OTHER_RX = re.compile(
+    r"\b(white|pearl|ivory|cream|silver|grey|gray|graphite|charcoal|gunmetal|titanium|platinum|steel|red|maroon|"
+    r"burgundy|crimson|orange|copper|bronze|gold|champagne|beige|sand|khaki|brown|yellow|green|olive|purple|"
+    r"violet|pink|magenta|aqua|teal|turquoise)\b",
+    re.I,
+)
+# Explicit two-tone / contrast roof wording ("Red with Black Roof", "White/Black", "two tone")
+_TWO_TONE_RX = re.compile(r"\broof\b|/|\btwo[\s-]?tone\b|\bwith\b|&|\band\b", re.I)
+# Colour words that are blue-adjacent: never treated as accepted on their own (could be called blue by a seller)
+_AMBIGUOUS_ALONE = re.compile(r"^\s*(aqua|teal|turquoise|midnight|dark)\s*$", re.I)
+
+
+def classify(colour: str | None) -> tuple[str, str]:
+    """(status, normalised family/explanation) for the listing's own colour text."""
+    c = re.sub(r"\s+", " ", (colour or "").strip())
+    if not c or c.lower() in ("-", "n/a", "na", "unknown", "other", "tba"):
+        return UNKNOWN, "colour not stated"
+    if _AMBIGUOUS_ALONE.match(c):
+        return UNKNOWN, f"'{c}' does not clearly name a colour family"
+    excluded = _EXCLUDED_RX.search(c)
+    other = _OTHER_RX.search(c)
+    if excluded and other and _TWO_TONE_RX.search(c):
+        return TWO_TONE, f"'{c}' is two-tone and includes {excluded.group(1).lower()}"
+    if excluded:
+        fam = "black" if re.fullmatch(_BLACK, excluded.group(1), re.I) else "blue"
+        return EXCLUDED, f"{fam} ('{c}')"
+    if other:
+        return ACCEPTED, f"{other.group(1).lower()} ('{c}')"
+    return UNKNOWN, f"'{c}' does not name a recognisable colour"
+
+
+__all__ = ["classify", "EXCLUDED", "ACCEPTED", "UNKNOWN", "TWO_TONE"]
