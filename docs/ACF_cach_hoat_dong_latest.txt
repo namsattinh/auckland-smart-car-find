@@ -1,7 +1,7 @@
 AUCKLAND SMART CAR FINDER — CÁCH HOẠT ĐỘNG THỰC TẾ (bản để independent technical review)
 =====================================================================================
 
-Phiên bản: v3.0.1 (backend + app Android; v3.0.0 + giới hạn lô có ghi nhận tin bị hoãn). Ngày: 2026-12-01 (giờ Auckland).
+Phiên bản: v3.0.1 (backend + app Android; v3.0.0 + giới hạn lô có ghi nhận tin bị hoãn). Production: v3.0.1 đang chạy (deploy tự động 2026-12-01; NASDAQ 200 trước/sau; acf.slice ≈ 110 MB). Ngày: 2026-12-01 (giờ Auckland).
 Repository: github.com/namsattinh/auckland-smart-car-find (nhánh main).
 Yêu cầu chính thức: docs/REQUIREMENTS.md (tài liệu đầy đủ của chủ dự án + phần bổ sung ngày 2026-12-01).
 Tài liệu này mô tả ĐÚNG những gì code đang làm, kèm số liệu đo thật. Mục nào chưa làm hoặc bị chặn được ghi rõ.

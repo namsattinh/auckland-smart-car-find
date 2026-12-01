@@ -87,7 +87,8 @@ jobs:
         working-directory: android/app
         run: |
           export JAVA_HOME=$JAVA_HOME_17_X64
-          flutter build apk --release
+          # Maven Central / Gradle plugin portal sometimes answer 429: retry with a pause (no change to the build)
+          for i in 1 2 3; do flutter build apk --release && break; [ "$i" = 3 ] && exit 1; echo "retry $i"; sleep 90; done
           ls -la build/app/outputs/flutter-apk/
 
   vm-e2e:

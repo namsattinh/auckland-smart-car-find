@@ -59,7 +59,8 @@ jobs:
           flutter --disable-analytics
           flutter pub get --enforce-lockfile
           flutter test
-          flutter build apk --release
+          # Maven Central / Gradle plugin portal sometimes answer 429: retry with a pause (no change to the build)
+          for i in 1 2 3; do flutter build apk --release && break; [ "$i" = 3 ] && exit 1; echo "retry $i"; sleep 90; done
           apk="$GITHUB_WORKSPACE/dist/auckland-smart-car-finder-$V.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"
           "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$apk" | tee "$RUNNER_TEMP/certs.txt"
