@@ -1,5 +1,14 @@
 # Test report
 
+## Dual AI transfer kit (2026-12-02) — EXECUTED
+| Suite | Result |
+|---|---|
+| Kit tests `tools/transfer/tests/Test-Transfer.ps1` | **73 passed** on PowerShell 7.4.6 (Linux, sandbox + GitHub Actions) and Windows PowerShell 5.1 (GitHub Actions windows-2022): export exclusions (.env, keys, secret content, node_modules, databases), unfinished work included, managed docs, valid import on its own branch, owner's untracked files untouched, rollback, conflict detection, failing tests -> rollback, protected paths, secrets, .env, path traversal, invalid JSON, dry run, full-tree packages, Save-Progress (wip branch, secret refusal), installer |
+| Real project export | 167-170 files, ~426 KB, backend 228 + app 26 tests recorded; CI artifact `PROJECT_TRANSFER` built automatically after CI (inspected: no secrets, all managed documents) |
+| Real import (clone of this repo) | simulated ChatGPT update (doc change, new test, TASKS.md) imported on `chatgpt/import-*`, 229 backend tests passed; second run with lint enabled: ruff format error -> import rejected and rolled back, untracked files kept |
+| Browser path (GitHub) | package uploaded to `transfer/inbox/` -> workflow consumed it, imported it into `chatgpt/import-20261202-000153`, pushed; CI on that branch failed on `ruff format` (formatting of the simulated file) -> never reached main; test branch deleted afterwards |
+
+
 ## v3.0.0 (2026-12-01, development sandbox) — EXECUTED
 | Suite | Tests | Result |
 |---|---|---|

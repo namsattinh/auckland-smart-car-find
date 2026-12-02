@@ -41,6 +41,10 @@ Rules:
 - Do not change `.github/workflows/`, `deployment/` or other protected paths unless the owner explicitly asked;
   the importer refuses them by default.
 - Add or update tests for behaviour you change; never delete or weaken tests to make them pass.
+- Follow the project's formatting and lint rules described in `CLAUDE.md` (e.g. formatter style, line length);
+  CI rejects code that is not formatted.
+  For this project: Python is formatted with `ruff format` (double quotes, 130 columns), Dart with
+  `dart format -l 120`; app texts use `L.t('English', 'Tiếng Việt')`.
 - Do not bump the version or try to deploy: Claude/CI release only validated work.
 Then tell the owner: "Run the Import command" (see below) — nothing else is needed from them.
 
@@ -97,5 +101,5 @@ from `main` after all CI checks pass — an import never deploys.
 <!-- AUTO:END transfer-protocol -->
 
 <!-- AUTO:BEGIN project-facts -->
-Project: Auckland Smart Car Finder | Version: 3.2.0 | Branch: `main` | Open tasks: 10 | Updated: 2026-12-02 00:00 UTC
+Project: Auckland Smart Car Finder | Version: 3.2.0 | Branch: `main` | Open tasks: 10 | Updated: 2026-12-02 00:10 UTC
 <!-- AUTO:END project-facts -->

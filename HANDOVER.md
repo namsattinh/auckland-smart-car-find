@@ -48,10 +48,10 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
 |---|---|
 | Project | Auckland Smart Car Finder |
 | Version | 3.2.0 |
-| Branch / commit | `main` / `3aa1a217c175` |
-| Working tree | 3 uncommitted change(s) (unfinished work is included in exports) |
+| Branch / commit | `main` / `b406eab73c69` |
+| Working tree | 6 uncommitted change(s) (unfinished work is included in exports) |
 | Open tasks | 10 (done: 4) |
-| Updated | 2026-12-02 00:00 UTC - ci export fixes |
+| Updated | 2026-12-02 00:10 UTC - kit verified |
 
 **Open tasks (from TASKS.md):**
 - [ ] Find and fix the cause of the failed production daily collection on 2026-12-02 07:13 NZDT (18:13 UTC); needs the error text from the app's History tab or `sudo acf-admin status`.

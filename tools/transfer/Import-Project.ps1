@@ -273,7 +273,12 @@ try {
     }
     Update-ProjectDocs $Root $cfg "import $id" | Out-Null
     if ($isGit) {
-      Invoke-Git $Root @('add', '-A', '--', '.') | Out-Null
+      # stage ONLY what this import changed + the managed documents (never other untracked files of the owner)
+      $paths = @($effective | ForEach-Object { $_.path }) + @('HANDOVER.md', 'TASKS.md', 'PROJECT_STATUS.md', 'PROJECT_REQUIREMENTS.md', 'CLAUDE.md', 'CHATGPT.md')
+      foreach ($pth in ($paths | Sort-Object -Unique)) {
+        $tracked = (Invoke-Git $Root @('ls-files', '--error-unmatch', '--', $pth) -AllowFail).Code -eq 0
+        if ((Test-Path -LiteralPath (Join-Path $Root $pth)) -or $tracked) { Invoke-Git $Root @('add', '-A', '--', $pth) | Out-Null }
+      }
       # never commit excluded files that may have appeared (defence in depth)
       $staged = @((Invoke-Git $Root @('-c', 'core.quotepath=off', 'diff', '--cached', '--name-only')).Out | Where-Object { $_ })
       foreach ($s in $staged) { if (Test-Excluded $s $cfg) { Invoke-Git $Root @('reset', '-q', '--', $s) | Out-Null } }

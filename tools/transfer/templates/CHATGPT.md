@@ -41,6 +41,8 @@ Rules:
 - Do not change `.github/workflows/`, `deployment/` or other protected paths unless the owner explicitly asked;
   the importer refuses them by default.
 - Add or update tests for behaviour you change; never delete or weaken tests to make them pass.
+- Follow the project's formatting and lint rules described in `CLAUDE.md` (e.g. formatter style, line length);
+  CI rejects code that is not formatted.
 - Do not bump the version or try to deploy: Claude/CI release only validated work.
 Then tell the owner: "Run the Import command" (see below) — nothing else is needed from them.
 

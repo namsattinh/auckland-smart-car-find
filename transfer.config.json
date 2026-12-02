@@ -28,6 +28,18 @@
       ]
     },
     {
+      "name": "backend lint (ruff)",
+      "cwd": "backend",
+      "unix": "../.venv/bin/ruff check acf tests && ../.venv/bin/ruff format --check acf tests",
+      "windows": "..\\.venv\\Scripts\\ruff.exe check acf tests && ..\\.venv\\Scripts\\ruff.exe format --check acf tests",
+      "requires_unix": [
+        ".venv/bin/ruff"
+      ],
+      "requires_windows": [
+        ".venv/Scripts/ruff.exe"
+      ]
+    },
+    {
       "name": "app (flutter test)",
       "cwd": "android/app",
       "unix": "flutter test",

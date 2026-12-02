@@ -9,10 +9,10 @@ section.
 |---|---|
 | Project | Auckland Smart Car Finder |
 | Version | 3.2.0 |
-| Branch / commit | `main` / `3aa1a217c175` |
-| Working tree | 3 uncommitted change(s) (unfinished work is included in exports) |
+| Branch / commit | `main` / `b406eab73c69` |
+| Working tree | 6 uncommitted change(s) (unfinished work is included in exports) |
 | Open tasks | 10 (done: 4) |
-| Updated | 2026-12-02 00:00 UTC - ci export fixes |
+| Updated | 2026-12-02 00:10 UTC - kit verified |
 <!-- AUTO:END snapshot -->
 
 ## Tests
@@ -25,6 +25,10 @@ Recorded 12/01/2026 23:42:55 (local run (Unix)):
 ## Recent commits
 <!-- AUTO:BEGIN commits -->
 ```
+b406eab 2026-12-02 Transfer workflow: stay on the import branch so CI is started for it
+c370a00 2026-12-02 Transfer: consume ChatGPT package(s) from the inbox
+1b91bbb 2026-12-02 Transfer e2e test: simulated ChatGPT upload to transfer/inbox (browser path)
+a64d7dc 2026-12-02 Transfer workflow: export records the branch and exactly the triggering CI run's results
 3aa1a21 2026-12-01 Transfer kit tests: list files the 5.1-compatible way
 08f243c 2026-12-01 Transfer kit: ASCII-only scripts (Windows PowerShell 5.1 reads BOM-less files as ANSI) + guard test; matrix fail-fast off
 54eb00b 2026-12-01 Transfer workflow: no expression in 'shell' (GitHub rejected the file); explicit PowerShell 7 / 5.1 steps
@@ -33,10 +37,6 @@ b03acb8 2026-12-01 App: braces for analyzer (flutter analyze clean)
 d54e6da 2026-12-01 v3.2.0: app language English/Vietnamese (default English); Body label no longer clipped; km filter Min:/Max: entered in a dialog
 fab9d9f 2026-12-01 v3.1.0: Cars-tab filters for country of origin (brand home region, default Europe/Japan/Korea) and engine size (single choice, at least; default 2.0 L)
 2476d2e 2026-12-01 CI/release: retry the APK build after Maven Central 429 responses; TXT notes v3.0.1 in production
-b266e6b 2026-12-01 v3.0.1: record listings deferred by the per-run batch bound; implementation description + PASS/FAIL/BLOCKED report (docs/ACF_cach_hoat_dong_latest.txt); handover with production status and measurements
-98e2e09 2026-12-01 v3.0.0: docs synced to the complete requirements; Andrew Simms fuel fallback from the dealer title; cited GWM Haval H6 HEV rule; Armstrong's and Mitsubishi NZ recorded as unavailable; installer retries the uv download
-cd91be5 2026-12-01 App: Cars filter check-box lists + Update, live progress/ETA per source, three lists with score/evidence, My Car Search tab, Guide tab (VI, live data), author marquee, smooth refresh; history shows duration
-c3ff78f 2026-12-01 Guide data: /about returns live filters, fixed rules, source reasons, Trade Me status and timings
 ```
 <!-- AUTO:END commits -->
 

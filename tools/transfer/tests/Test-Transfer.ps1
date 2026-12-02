@@ -107,6 +107,7 @@ try {
       @{ path = 'wip_new.py'; action = 'delete'; base_sha256 = $wipHash },
       @{ path = 'TASKS.md'; action = 'modify' }) }
   New-TestZip $upd @{ 'CHATGPT_UPDATE.json' = ($u | ConvertTo-Json -Depth 5); 'files/app.py' = "print('v2')`n"; 'files/src/helper.py' = "def h():`n    return 1`n"; 'files/TASKS.md' = "# TASKS`n- [ ] next thing`n- [x] v2`n" }
+  Write-Utf8File (Join-Path $repo 'owner_scratch.txt') "private note`n"   # an untracked file of the owner
   $r = Run-Kit 'Import-Project.ps1' @('-Root', $repo, '-Package', $upd, '-Stay')
   Check ($r.Code -eq 0) "valid import succeeds ($($r.Code)) $(if ($r.Code) { $r.Out })"
   $br = Branch $repo
@@ -115,6 +116,8 @@ try {
   Check (Test-Path -LiteralPath (Join-Path $repo 'src/helper.py')) 'added file applied'
   Check (-not (Test-Path -LiteralPath (Join-Path $repo 'wip_new.py'))) 'deleted file removed'
   Check ((G $repo @('show', 'main:app.py')) -join '' -match 'unfinished') 'main is untouched'
+  Check (-not ((G $repo @('ls-tree', '-r', '--name-only', 'HEAD')) -contains 'owner_scratch.txt')) 'owner''s untracked files are not committed by an import'
+  Check (Test-Path -LiteralPath (Join-Path $repo 'owner_scratch.txt')) 'owner''s untracked file is still there'
   $id = ($r.Out | Select-String -Pattern 'IMPORT OK \(id (\S+)\)').Matches[0].Groups[1].Value
 
   Write-Host 'Rollback of an import'
