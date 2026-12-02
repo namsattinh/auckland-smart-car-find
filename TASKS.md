@@ -8,13 +8,13 @@ Open: 11 | Done: 5 | Updated: 2026-12-02 21:25 UTC
 <!-- AUTO:END summary -->
 
 ## Open
-- [ ] Owner (once): reinstall `/usr/local/sbin/acf-deploy` from the current release (command in HANDOVER.md); then run Deploy workflow `trademe-check` / `app-status` and record the real Trade Me message + listing counts and archive results.
-- [ ] Review the Gmail Trash dry-run counts after 30 days of processed alerts; the owner decides whether to set `ACF_TRADEME_TRASH_MODE=on`.
-- [ ] Owner: install APK v3.3.0 and check the Size filter, History diagnostics and Guide on the phone.
+- [x] Owner (once): reinstall `/usr/local/sbin/acf-deploy` from the current release (command in HANDOVER.md); then run Deploy workflow `trademe-check` / `app-status` and record the real Trade Me message + listing counts and archive results.
+- [x] Gmail Trash after 30 days turned on by default (v3.3.1, owner request); first real trash due ~2027-01-02 — check `trademe-check` then.
+- [ ] Owner: install APK v3.3.1 and check the Size filter, History diagnostics and Guide on the phone.
 - [ ] Owner: add an email recipient in Settings if none; then verify a real email delivery.
 - [ ] Knowledge: cited dimensions for Toyota Corolla Fielder (E160), Jeep Renegade, GWM Haval H6; cited ADAS equipment for Haval H6 HEV.
 - [ ] Knowledge: cited reliability / running-cost / NVH data so the score is not mostly neutral.
-- [ ] Sources: look for more permitted Auckland dealer sites with hybrid SUVs; record real reasons for unusable ones.
+- [ ] Sources (Southern Autos added 2026-12-03; candidates 13Autos, GVI): look for more permitted Auckland dealer sites with hybrid SUVs; record real reasons for unusable ones.
 - [ ] Testing: independent equipment check (4 mandatory features) on a sample of real listings; false-positive rate of Confirmed once confirmed cars exist.
 - [ ] NASDAQ Scanner: install the transfer kit there from a NASDAQ session (`tools/transfer/Install-Transfer.ps1`); not done from this project because its rules forbid modifying the NASDAQ repo.
 

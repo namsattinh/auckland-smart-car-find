@@ -3,21 +3,17 @@
 Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. Detailed history: `PROJECT_HANDOVER.md`,
 `CHANGELOG.md`; full implementation description: `docs/ACF_cach_hoat_dong_latest.txt`.
 
-## Branch and commit (2026-12-03, Claude resumed after ChatGPT could not reach GitHub)
-- `main` holds all v3.3.1 work: the archive fix, all saved-search alerts merged, strict dedupe, Southern Autos,
-  the `refresh` admin/Deploy action and the mailbox clean-up turned on. Release and deploy follow from CI.
-
-## Production deployment status
-- The VM runs **v3.3.0** (deployed 2026-12-02 22:06 UTC, schema 8). Pre-deploy backup and restore drill ok;
-  NASDAQ Scanner /healthz 200 before and after.
-- Root tools `acf-deploy` and `acf-admin` are in sync with v3.3.0; the owner reinstalled `acf-deploy` once.
-  From now on every deploy updates them.
-- Production check 2026-12-02 22:12 UTC (`trademe-check`, real Gmail):
-  - 1 genuine alert, sent 06:54:51 NZDT on 3 Dec, with 10 cards: 4 without a price, all 10 in Auckland.
-  - The mail job of 22:06 UTC stored 10 listings; 0 confirmed.
-  - Settings: max price 35000, delivery 08:00, auto on, 0 e-mail recipients.
-- **Known production bug (fixed in v3.3.1, not deployed):** the alert got the `CarFinder/Processed` label but stayed
-  in the Inbox. Gmail answered OK to `-X-GM-LABELS (\Inbox)` without acting on it.
+## Branch and commit / production (2026-12-03 NZDT, Claude)
+- `main` = v3.3.1, released (tarball + APK) and auto-deployed 2026-12-02 23:14 UTC; schema 8; pre-deploy backup and
+  restore drill ok; NASDAQ /healthz 200 before/after; ACF memory peak 154 MB of 230 MB.
+- Production checks on real Gmail (Deploy workflow):
+  - `trademe-check`: 1 genuine alert, 10 cards (4 without price). After `refresh` it left the Inbox and is only under
+    `CarFinder/Processed`; `archived_at` 23:17:15Z; clean-up mode `on`; nothing due for Trash yet (30 days).
+  - `refresh` (Refresh Now): 5 sources ok, 43 checked, reads Trade Me alerts, no e-mail.
+  - `collect` (manual): 5 sources ok in 120 s. Discovered: 2 Cheap Cars 91, Andrew Simms 333, Hyundai NZ 116,
+    Southern Autos 23 (all new), Trade Me alerts 10. 0 confirmed, 4 potential. Settings: max price 35000, 08:00, auto on.
+- Open: 0 e-mail recipients configured (owner adds them in Settings); Trade Me coverage partial (10 cars per alert;
+  API unavailable); prices missing on Trade Me cards stay unknown.
 
 ## Completed features
 - v3.3.0 (live):
