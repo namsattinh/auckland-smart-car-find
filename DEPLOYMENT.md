@@ -49,6 +49,11 @@ below remain available (e.g. for a rollback).
 - **Rollback**: Deploy backend → `rollback`, previous version, `I APPROVE rollback vX.Y.Z`. Code only; migrations are additive. Releases are immutable, and re-deploying an installed version is refused.
 - **Status**: Deploy backend → `status` (any version string) → `I APPROVE status vX.Y.Z`.
 
+## Production checks from GitHub (no SSH needed)
+Deploy workflow → action `trademe-check` (Trade Me alert mailbox, read-only), `collect` (one collection now, no email;
+refused while a job runs) or `app-status` (version, last run, settings without secrets); confirm phrase
+`I APPROVE <action> <current version>`. They run `acf-admin ci <name>` through the forced command.
+
 ## Admin on the VM (Cloud Shell admin SSH)
 ```bash
 sudo acf-admin status            # versions, last run, last report, settings (no secrets)

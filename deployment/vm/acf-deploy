@@ -110,6 +110,11 @@ switch_to() { # <version>
   fi
   # the admin tool ships with each release (ACF files only)
   [ -f "$OPT/releases/$ver/deployment/vm/acf-admin" ] && install -m 0755 "$OPT/releases/$ver/deployment/vm/acf-admin" /usr/local/sbin/acf-admin
+  # this tool updates itself from the same checksum-verified release (no more manual reinstalls on the VM);
+  # the running copy keeps executing from its open file, the new copy is used by the next SSH command
+  if [ -f "$OPT/releases/$ver/deployment/vm/acf-deploy" ] && bash -n "$OPT/releases/$ver/deployment/vm/acf-deploy"; then
+    install -m 0755 "$OPT/releases/$ver/deployment/vm/acf-deploy" /usr/local/sbin/acf-deploy.new && mv -f /usr/local/sbin/acf-deploy.new /usr/local/sbin/acf-deploy
+  fi
   log "now running $ver; NASDAQ Scanner /healthz before=$before after=$(nsv2_health)"
 }
 
@@ -145,6 +150,13 @@ case "$action" in
     echo "mem_available_mb: $(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)"
     echo "loadavg: $(cut -d' ' -f1-3 /proc/loadavg)"
     echo "nsv2 /healthz: $(nsv2_health)"
+    ;;
+  admin)
+    # CI-triggered admin action; the allow-list lives in acf-admin ("ci" sub-command), shipped with each release
+    name=${2:-}; arg=${3:-}
+    [[ "$name" =~ ^[a-z-]{1,30}$ ]] || die "usage: admin <name> [number]"
+    [ -z "$arg" ] || [[ "$arg" =~ ^[0-9]{1,3}$ ]] || die "admin: the optional argument must be a number"
+    if [ -n "$arg" ]; then /usr/local/sbin/acf-admin ci "$name" "$arg"; else /usr/local/sbin/acf-admin ci "$name"; fi
     ;;
   health)
     acf_health; echo

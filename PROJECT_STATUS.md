@@ -8,21 +8,25 @@ section.
 | Item | Value |
 |---|---|
 | Project | Auckland Smart Car Finder |
-| Version | 3.2.0 |
-| Branch / commit | `chatgpt/import-20261202-133915` / `c257a2a080e8` |
-| Working tree | 4 uncommitted change(s) (unfinished work is included in exports) |
-| Open tasks | 10 (done: 5) |
-| Updated | 2026-12-02 00:39 UTC - import 20261202-133915 |
+| Version | 3.2.2 |
+| Branch / commit | `main` / `f66b6a7ceed3` |
+| Working tree | 12 uncommitted change(s) (unfinished work is included in exports) |
+| Open tasks | 11 (done: 5) |
+| Updated | 2026-12-02 21:25 UTC - v3.2.2 |
 <!-- AUTO:END snapshot -->
 
 ## Tests
 <!-- AUTO:BEGIN tests -->
-- No test results recorded yet.
+Recorded 12/01/2026 23:42:55 (local run (Unix)):
+- **backend (pytest)**: passed - ........................................................................ [ 94%] | ............                                                             [100%] | 228 passed in 6.55s
+- **app (flutter test)**: passed - 00:09 +24: offline shows an error and retry, never fake data | 00:09 +25: revoked token returns to enrollment | 00:09 +26: All tests passed!
 <!-- AUTO:END tests -->
 
 ## Recent commits
 <!-- AUTO:BEGIN commits -->
 ```
+f66b6a7 2026-12-02 Release v3.2.1 - fix scheduled collection
+811eead 2026-12-02 ChatGPT import 20261202-133915: Fix scheduled collection SQLite thread-affinity failure by snapshotting saved searches before provider threads start; add regression test and update handover.
 c257a2a 2026-12-02 Transfer kit: import commits only its own files (never other untracked files); lint in the import tests; ChatGPT formatting rules; test report
 b406eab 2026-12-02 Transfer workflow: stay on the import branch so CI is started for it
 c370a00 2026-12-02 Transfer: consume ChatGPT package(s) from the inbox
@@ -33,8 +37,6 @@ a64d7dc 2026-12-02 Transfer workflow: export records the branch and exactly the 
 54eb00b 2026-12-01 Transfer workflow: no expression in 'shell' (GitHub rejected the file); explicit PowerShell 7 / 5.1 steps
 8f84233 2026-12-01 Dual AI Project Transfer kit (Claude Code <-> ChatGPT): export/import/save-progress/install, managed docs, Transfer workflow
 b03acb8 2026-12-01 App: braces for analyzer (flutter analyze clean)
-d54e6da 2026-12-01 v3.2.0: app language English/Vietnamese (default English); Body label no longer clipped; km filter Min:/Max: entered in a dialog
-fab9d9f 2026-12-01 v3.1.0: Cars-tab filters for country of origin (brand home region, default Europe/Japan/Korea) and engine size (single choice, at least; default 2.0 L)
 ```
 <!-- AUTO:END commits -->
 

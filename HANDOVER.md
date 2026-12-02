@@ -45,16 +45,17 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
 | Item | Value |
 |---|---|
 | Project | Auckland Smart Car Finder |
-| Version | 3.2.0 |
-| Branch / commit | `chatgpt/import-20261202-133915` / `c257a2a080e8` |
-| Working tree | 4 uncommitted change(s) (unfinished work is included in exports) |
-| Open tasks | 10 (done: 5) |
-| Updated | 2026-12-02 00:39 UTC - import 20261202-133915 |
+| Version | 3.2.2 |
+| Branch / commit | `main` / `f66b6a7ceed3` |
+| Working tree | 12 uncommitted change(s) (unfinished work is included in exports) |
+| Open tasks | 11 (done: 5) |
+| Updated | 2026-12-02 21:25 UTC - v3.2.2 |
 
 **Open tasks (from TASKS.md):**
+- [ ] v3.3.0: integrate ACF_TRADEME_PATCH.zip and the v3.3.0 requirements agreed with ChatGPT — waiting for the owner to upload both (the ACF_SOURCE.zip received on 2026-12-03 was identical to main v3.2.1 and contained no patch).
+- [ ] Production Trade Me test with the owner's existing alert mailbox: Deploy workflow action `trademe-check` (v3.2.2) after acf-deploy has the `admin` action on the VM.
 - [ ] Import, validate in CI, release and verify the daily collection SQLite fix on production (next scheduled run or controlled full collection). Local backend tests: 229 passed; production not yet verified.
 - [ ] Owner: Trade Me — dedicated Gmail + App Password + Trade Me saved searches + `sudo acf-admin set-trademe-mail` on the VM; then validate the parser on the first real alert e-mail (format not yet verified).
-- [ ] Owner: reinstall the VM tools `acf-deploy` / `acf-admin` from `current/deployment/vm/` (pre-deploy backup and resource report in production).
 - [ ] Owner: add an email recipient in Settings; then verify a real email delivery.
 - [ ] Owner: confirm on the phone that the km Min/Max dialog and the Body label work (v3.2.0).
 - [ ] Knowledge: cited dimensions for Toyota Corolla Fielder (E160), Jeep Renegade, GWM Haval H6; cited ADAS equipment for Haval H6 HEV.
@@ -64,5 +65,7 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
 - [ ] NASDAQ Scanner: install the transfer kit there from a NASDAQ session (`tools/transfer/Install-Transfer.ps1`); not done from this project because its rules forbid modifying the NASDAQ repo.
 
 **Tests:**
-- No test results recorded yet.
+Recorded 12/01/2026 23:42:55 (local run (Unix)):
+- **backend (pytest)**: passed - ........................................................................ [ 94%] | ............                                                             [100%] | 228 passed in 6.55s
+- **app (flutter test)**: passed - 00:09 +24: offline shows an error and retry, never fake data | 00:09 +25: revoked token returns to enrollment | 00:09 +26: All tests passed!
 <!-- AUTO:END snapshot -->

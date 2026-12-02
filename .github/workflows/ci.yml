@@ -138,6 +138,10 @@ jobs:
           sudo ls /var/lib/auckland-smart-car-finder/backups/ | tee b.txt
           grep -q "predeploy-.*\.meta" b.txt  # the deploy above made a pre-deploy backup + metadata
           sudo test -x /usr/local/sbin/acf-admin && sudo grep -q set-trademe-mail /usr/local/sbin/acf-admin
+          sudo grep -q 'admin)' /usr/local/sbin/acf-deploy  # acf-deploy updated itself from the release
+          DEPLOY "admin app-status" | tee st.txt; grep -q '"schema"' st.txt
+          if DEPLOY "admin trademe-check 3"; then echo "trademe-check must report 'not configured' (exit 2) here"; exit 1; fi
+          if DEPLOY "admin rm-rf"; then echo "non-allow-listed admin command must be refused"; exit 1; fi
       - name: Isolation and limits
         run: |
           systemctl show acf.slice -p MemoryMax | grep -q 'MemoryMax=230686720'

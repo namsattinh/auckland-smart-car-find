@@ -21,6 +21,8 @@ def main(argv: list[str] | None = None) -> int:
     rv = sub.add_parser("revoke")
     rv.add_argument("device_id", type=int)
     sub.add_parser("collect", help="run one manual collection now (no email)")
+    tc = sub.add_parser("trademe-check", help="read the Trade Me alert mailbox (read-only) and report what is parsed")
+    tc.add_argument("--days", type=int, default=7)
     sub.add_parser("status")
     sub.add_parser("backup")
     rc = sub.add_parser("restore-check")
@@ -46,7 +48,13 @@ def main(argv: list[str] | None = None) -> int:
             print(dict(r))
     elif a.cmd == "revoke":
         print("revoked" if auth.revoke(conn, a.device_id) else "not found / already revoked")
+    elif a.cmd == "trademe-check":
+        return _trademe_check(s, a.days)
     elif a.cmd == "collect":
+        busy = conn.execute("SELECT id FROM scheduled_jobs WHERE status='running'").fetchone()
+        if busy:
+            print(f"a job is running ({busy[0]}); try again when it has finished")
+            return 3
         rid = pipeline.run_collection(conn, s, build_providers(s), kind="manual", progress=lambda m: print(m, flush=True))
         print(json.dumps(dict(conn.execute("SELECT * FROM collection_runs WHERE id=?", (rid,)).fetchone())))
     elif a.cmd == "status":
@@ -76,6 +84,44 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(backup.restore_drill(Path(a.file), s.backup_dir)))
     elif a.cmd == "restore":
         print(json.dumps(backup.restore(Path(a.file), Path(a.target))))
+    return 0
+
+
+def _trademe_check(s, days: int) -> int:
+    """Read-only check of the Trade Me alert mailbox: IMAP read-only, BODY.PEEK (mail stays unread), no DB writes.
+    Prints counts and the parsed public listing facts; never the mailbox address or password."""
+    from acf.providers.trademe_email import TradeMeEmail
+
+    if not (s.trademe_imap_user and s.trademe_imap_password):
+        print(json.dumps({"configured": False, "hint": "sudo acf-admin set-trademe-mail"}))
+        return 2
+    p = TradeMeEmail(s.trademe_imap_host, s.trademe_imap_user, s.trademe_imap_password, days=days)
+    try:
+        refs = p.discover()
+    except Exception as e:  # noqa: BLE001 - report the failure class without secrets
+        print(json.dumps({"configured": True, "ok": False, "error": f"{type(e).__name__}: {str(e)[:200]}"}))
+        return 1
+    rows = []
+    for r in refs:
+        lst = p._cache[r.source_listing_id]
+        rows.append(
+            {
+                "id": lst.source_listing_id,
+                "title": lst.title,
+                "year": lst.year,
+                "price_nzd": lst.price_nzd,
+                "odometer_km": lst.odometer_km,
+                "region": lst.region,
+                "alert_sent_utc": lst.observed_at.isoformat() if lst.observed_at else None,
+                "url": lst.url,
+            }
+        )
+    rows.sort(key=lambda x: x["alert_sent_utc"] or "", reverse=True)
+    out = {"configured": True, "ok": True, "days": days, **p.stats, "listings": len(rows), "sample": rows[:25]}
+    out["with_price"] = sum(1 for x in rows if x["price_nzd"] is not None)
+    out["with_km"] = sum(1 for x in rows if x["odometer_km"] is not None)
+    out["auckland"] = sum(1 for x in rows if x["region"] == "Auckland")
+    print(json.dumps(out, indent=2))
     return 0
 
 

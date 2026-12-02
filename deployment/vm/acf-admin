@@ -50,7 +50,17 @@ case "${1:-}" in
     systemctl restart acf-worker acf-api
     echo "Trade Me alert mailbox saved; services restarted. (The password is never printed.)"
     ;;
+  ci)
+    # Allow-listed commands that CI may run through the acfdeploy forced command (acf-deploy "admin <name>").
+    # Read-only or bounded actions only; never secrets, never NASDAQ Scanner.
+    case "${2:-}" in
+      trademe-check) run_cli trademe-check --days "${3:-7}" ;;
+      collect) run_cli collect ;;
+      app-status) run_cli status ;;
+      *) echo "acf-admin ci: allowed: trademe-check [days] | collect | app-status" >&2; exit 2 ;;
+    esac
+    ;;
   logs) journalctl -u acf-api -u acf-worker -u acf-backup --since "-1 day" --no-pager | tail -200 ;;
-  "") echo "usage: acf-admin enroll|status|devices|revoke <id>|collect|backup|restore-check <f>|set-email|set-trademe-mail|logs" ;;
+  "") echo "usage: acf-admin enroll|status|devices|revoke <id>|collect|trademe-check|backup|restore-check <f>|set-email|set-trademe-mail|logs|ci <name>" ;;
   *) run_cli "$@" ;;
 esac

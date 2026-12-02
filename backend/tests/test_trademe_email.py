@@ -97,3 +97,25 @@ def test_refresh_now_never_rechecks_trade_me(conn, settings):
     p.fetch = lambda *a, **k: called.append(1)
     run = pipeline.recheck_tracked(conn, settings, [p], now_fn=lambda: now)
     assert called == [] and conn.execute("SELECT checked FROM collection_runs WHERE id=?", (run,)).fetchone()[0] == 0
+
+
+def test_cli_trademe_check_is_read_only_and_reports_parsed_listings(settings, monkeypatch, capsys):
+    """`acf-admin trademe-check` (run from CI through the forced command): IMAP read-only, no DB writes, no secrets."""
+    import json as _json
+    from dataclasses import replace
+
+    from acf import cli
+    from acf.providers import trademe_email
+
+    box = FakeIMAP([_msg(), _msg(sender="Someone <x@example.com>")])
+    monkeypatch.setattr(trademe_email.imaplib, "IMAP4_SSL", lambda h, port, timeout: box)
+    s = replace(settings, trademe_imap_user="alerts@example.com", trademe_imap_password="secret-app-pw")
+    monkeypatch.setattr(cli, "get_settings", lambda: s)
+    assert cli.main(["trademe-check", "--days", "3"]) == 0
+    out = capsys.readouterr().out
+    j = _json.loads(out)
+    assert j["ok"] and j["messages"] == 2 and j["trademe_messages"] == 1 and j["listings"] == 2
+    assert j["with_price"] == 2 and j["auckland"] == 2 and box.readonly is True
+    assert "secret-app-pw" not in out and "alerts@example.com" not in out
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    assert cli.main(["trademe-check"]) == 2  # not configured

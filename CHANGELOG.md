@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.2.2 — 2026-12-03 (operations; no app or matching change)
+- `acf-admin trademe-check [days]`: reads the Trade Me alert mailbox read-only (IMAP read-only, BODY.PEEK, no DB
+  writes) and prints counts and the parsed public listing facts; never the mailbox address or password.
+- Production checks from GitHub without SSH access for people: Deploy workflow actions `trademe-check`, `collect`,
+  `app-status` run allow-listed `acf-admin ci <name>` commands through the acfdeploy forced command (`admin <name>`).
+- `acf-deploy` updates itself (and `acf-admin`) from each checksum-verified release, so the VM tools no longer need
+  manual reinstalls. `acf-admin collect` refuses to run while a worker job is running.
+
 ## Unreleased — 2026-12-02 (tooling only; no app/backend change, no deploy)
 - Dual AI Project Transfer kit `tools/transfer/` (Claude Code ⇄ ChatGPT): Export-Project.ps1 (PROJECT_TRANSFER.zip),
   Import-Project.ps1 (validated, conflict-checked, backed-up import on a `chatgpt/import-*` branch with rollback),

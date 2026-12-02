@@ -101,5 +101,5 @@ from `main` after all CI checks pass — an import never deploys.
 <!-- AUTO:END transfer-protocol -->
 
 <!-- AUTO:BEGIN project-facts -->
-Project: Auckland Smart Car Finder | Version: 3.2.0 | Branch: `chatgpt/import-20261202-133915` | Open tasks: 10 | Updated: 2026-12-02 00:39 UTC
+Project: Auckland Smart Car Finder | Version: 3.2.2 | Branch: `main` | Open tasks: 11 | Updated: 2026-12-02 21:25 UTC
 <!-- AUTO:END project-facts -->

@@ -112,6 +112,8 @@ class TradeMeEmail(Provider):
         self.imap_host, self.user, self.password, self.folder, self.days = host, user, password, folder, days
         self.imap_factory = imap_factory or (lambda h: imaplib.IMAP4_SSL(h, 993, timeout=30))
         self._cache: dict[str, ParsedListing] = {}
+        # counters of the last discover() (no personal data): used by `acf-admin trademe-check`
+        self.stats: dict[str, int] = {"messages": 0, "trademe_messages": 0, "alerts_with_listings": 0}
 
     def discover(self, client=None) -> list[ListingRef]:
         imap = self.imap_factory(self.imap_host)
@@ -122,7 +124,9 @@ class TradeMeEmail(Provider):
             typ, data = imap.search(None, f'(SINCE "{since}")')
             if typ != "OK":
                 raise RuntimeError(f"IMAP search failed: {typ}")
+            self.stats = {"messages": 0, "trademe_messages": 0, "alerts_with_listings": 0}
             for num in data[0].split():
+                self.stats["messages"] += 1
                 typ, msg_data = imap.fetch(num, "(BODY.PEEK[])")
                 if typ != "OK" or not msg_data or not isinstance(msg_data[0], tuple):
                     continue
@@ -133,7 +137,11 @@ class TradeMeEmail(Provider):
                     sent = parsedate_to_datetime(str(msg.get("Date"))).astimezone(UTC)
                 except (TypeError, ValueError):
                     continue
-                for lst in parse_alert(_text(msg), sent):
+                self.stats["trademe_messages"] += 1
+                found = parse_alert(_text(msg), sent)
+                if found:
+                    self.stats["alerts_with_listings"] += 1
+                for lst in found:
                     prev = self._cache.get(lst.source_listing_id)
                     if prev is None or lst.observed_at > prev.observed_at:
                         self._cache[lst.source_listing_id] = lst
