@@ -1,10 +1,15 @@
-"""Duplicate detection (conservative).
+"""Duplicate detection across providers (strict; owner rule 2026-12-03: never merge different cars merely because
+their titles, prices or mileage look alike).
 
-1. Exact identifiers: same VIN, or same NZ registration plate -> same vehicle.
-2. Same source + same source listing id -> same listing (enforced by a UNIQUE constraint).
-3. Fuzzy (only across DIFFERENT sources, never within one dealer feed): same make, model and year,
-   odometer within max(300 km, 0.5 %), price within 10 %, and colours equal when both known.
-   Two listings from the same source with different stock numbers are never merged.
+1. Hard identifiers decide when both listings have them: same VIN -> same car, different VIN -> different cars;
+   same NZ plate -> same car, different plate -> different cars.
+2. Two listings from the same source are never the same car (different stock numbers / listing ids).
+3. Without a shared identifier, listings from different sources are merged only when ALL of these hold:
+   make, model and year equal; both odometers known and within 100 km (the same car re-read later);
+   and an independent corroboration: the same advertised price exactly, or the same exterior colour.
+   A colour or plate/VIN conflict always vetoes. Similar prices (e.g. within 10 %) are NOT evidence.
+4. Groups are formed with complete linkage: two groups join only if every cross pair is compatible, so two
+   different cars can never be chained together through a third listing.
 When several listings form one vehicle, the representative is the most reliable verified direct
 listing: confirmed-active first, most recently verified, then lowest drive-away price.
 """
@@ -40,25 +45,36 @@ def fingerprint(it: DedupItem) -> str:
     return f"{_norm(it.make)}|{_norm(it.model)}|{it.year or ''}"
 
 
+ODOMETER_TOLERANCE_KM = 100
+
+
+def _conflict(a: DedupItem, b: DedupItem) -> bool:
+    """Facts that prove two listings are different cars."""
+    if a.vin and b.vin and _norm(a.vin) != _norm(b.vin):
+        return True
+    if a.registration and b.registration and _norm(a.registration) != _norm(b.registration):
+        return True
+    if a.colour and b.colour and _norm(a.colour) != _norm(b.colour):
+        return True
+    return False
+
+
 def same_vehicle(a: DedupItem, b: DedupItem) -> bool:
     if a.vin and b.vin:
-        return _norm(a.vin) == _norm(b.vin)
+        return _norm(a.vin) == _norm(b.vin) and not (
+            a.registration and b.registration and _norm(a.registration) != _norm(b.registration)
+        )
     if a.registration and b.registration:
         return _norm(a.registration) == _norm(b.registration)
-    if a.source_id == b.source_id:
+    if a.source_id == b.source_id or _conflict(a, b):
         return False
     if fingerprint(a) != fingerprint(b) or not a.make or not a.model or not a.year:
         return False
-    if a.odometer_km is None or b.odometer_km is None or a.price_nzd is None or b.price_nzd is None:
+    if a.odometer_km is None or b.odometer_km is None or abs(a.odometer_km - b.odometer_km) > ODOMETER_TOLERANCE_KM:
         return False
-    tol = max(300, int(0.005 * max(a.odometer_km, b.odometer_km)))
-    if abs(a.odometer_km - b.odometer_km) > tol:
-        return False
-    if abs(a.price_nzd - b.price_nzd) > 0.10 * max(a.price_nzd, b.price_nzd):
-        return False
-    if a.colour and b.colour and _norm(a.colour) != _norm(b.colour):
-        return False
-    return True
+    same_price = a.price_nzd is not None and a.price_nzd == b.price_nzd
+    same_colour = bool(a.colour and b.colour and _norm(a.colour) == _norm(b.colour))
+    return same_price or same_colour
 
 
 def group(items: list[DedupItem]) -> list[list[DedupItem]]:
@@ -80,12 +96,18 @@ def group(items: list[DedupItem]) -> list[list[DedupItem]]:
             keys.add("reg:" + _norm(it.registration))
         for k in keys:
             buckets.setdefault(k, []).append(i)
+    members: dict[int, list[int]] = {i: [i] for i in range(len(items))}
     for idxs in buckets.values():
         for x in range(len(idxs)):
             for y in range(x + 1, len(idxs)):
                 i, j = idxs[x], idxs[y]
-                if find(i) != find(j) and same_vehicle(items[i], items[j]):
-                    parent[find(i)] = find(j)
+                ri, rj = find(i), find(j)
+                if ri == rj or not same_vehicle(items[i], items[j]):
+                    continue
+                # complete linkage: every listing of one group must be compatible with every listing of the other
+                if all(same_vehicle(items[p], items[q]) for p in members[ri] for q in members[rj]):
+                    parent[ri] = rj
+                    members[rj] += members.pop(ri)
     groups: dict[int, list[DedupItem]] = {}
     for i, it in enumerate(items):
         groups.setdefault(find(i), []).append(it)

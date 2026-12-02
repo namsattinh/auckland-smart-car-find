@@ -28,16 +28,34 @@ def test_different_vins_never_merge():
     assert len(group([it(1, "a", vin="A1"), it(2, "b", vin="B2")])) == 2
 
 
-def test_fuzzy_merge_across_sources_only():
-    assert len(group([it(1, "a"), it(2, "b", odometer_km=60150, price_nzd=26500)])) == 1
+def test_fuzzy_merge_needs_same_car_evidence_across_sources_only():
+    assert len(group([it(1, "a"), it(2, "b", odometer_km=60050)])) == 1  # same colour, odometer re-read
+    assert len(group([it(1, "a", colour=None), it(2, "b", colour=None)])) == 1  # same exact price
     assert len(group([it(1, "a"), it(2, "a")])) == 2  # same dealer, different stock numbers
 
 
-def test_fuzzy_conservative_thresholds():
+def test_similar_title_price_or_mileage_is_not_enough():
+    # owner rule 2026-12-03: similar is not the same car
+    assert len(group([it(1, "a", colour=None), it(2, "b", colour=None, price_nzd=26900)])) == 2  # price 0.4 % apart
+    assert len(group([it(1, "a"), it(2, "b", odometer_km=60150, price_nzd=26500)])) == 2  # 150 km apart
+    assert len(group([it(1, "a"), it(2, "b", odometer_km=None)])) == 2
     assert len(group([it(1, "a"), it(2, "b", odometer_km=62000)])) == 2
-    assert len(group([it(1, "a"), it(2, "b", price_nzd=20000)])) == 2
-    assert len(group([it(1, "a"), it(2, "b", colour="Black")])) == 2
+    assert len(group([it(1, "a"), it(2, "b", colour="Black")])) == 2  # colour conflict vetoes even an equal price
     assert len(group([it(1, "a"), it(2, "b", year=2018)])) == 2
+    assert len(group([it(1, "a", registration="ABC123"), it(2, "b", registration="XYZ789")])) == 2
+
+
+def test_no_chaining_of_different_cars_through_a_third_listing():
+    # b matches a (colour) and c (price), but a and c are different cars (colours differ): nothing may chain them
+    a = it(1, "a", colour="White", price_nzd=27000)
+    b = it(2, "b", colour=None, price_nzd=27000)
+    c = it(3, "c", colour="Silver", price_nzd=27000)
+    gs = group([a, b, c])
+    assert not any({1, 3} <= {x.listing_id for x in g} for g in gs)
+
+
+def test_vin_with_conflicting_plate_is_not_merged():
+    assert len(group([it(1, "a", vin="V1", registration="AAA111"), it(2, "b", vin="V1", registration="BBB222")])) == 2
 
 
 def test_representative_prefers_active_recent_then_cheapest():
