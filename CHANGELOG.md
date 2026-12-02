@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.3.1 — 2026-12-03 (fix found in the production check)
+- Gmail archive: on production the alert received the `CarFinder/Processed` label, but it stayed in the Inbox. Gmail
+  answered OK to removing the `\Inbox` label without acting on it.
+  - Archiving now uses Gmail's own archive, a `UID MOVE` to the All Mail folder, found by its special-use flag `\All`.
+  - It is recorded only after the alert is verified to be gone from the Inbox; nothing is deleted.
+  - An alert that cannot be confirmed as archived stays in the Inbox. It is retried by the late poll at most 3 times
+    and reported as "archive not confirmed".
+- `acf-admin trademe-check` also prints the stored state: per-message status, attempts, processed, archived and trashed
+  times, last error, stored listings, last clean-up audit and last poll. It never prints message ids, addresses or links.
+
 ## v3.3.0 — 2026-12-03 (Trade Me alert e-mails live, mailbox clean-up, diagnostics)
 - **Trade Me alert e-mails** (`providers/trademe_email.py`): parses the current card layout of the saved-search
   e-mail (title, year, km, fuel, body, location, price, link; struck-out old prices ignored; a missing price is never

@@ -469,28 +469,84 @@ class TradeMeEmail(Provider):
             if self.archive and to_archive:
                 with contextlib.suppress(Exception):
                     imap.create(f'"{PROCESSED_LABEL}"')  # exists already -> harmless error
+                all_mail = self._all_mail(imap)
+                can_move = self._has_cap(imap, b"MOVE")
                 typ, _ = imap.select(self.folder)  # read-write only for the label/archive step
                 if typ == "OK":
                     for m in to_archive:
+                        ok = False
                         try:
-                            t1, _ = imap.uid("STORE", m.uid, "+X-GM-LABELS", f'("{PROCESSED_LABEL}")')
-                            t2, _ = imap.uid("STORE", m.uid, "-X-GM-LABELS", "(\\Inbox)") if t1 == "OK" else ("NO", None)
-                            if t1 == "OK" and t2 == "OK":
-                                with db.tx(conn):
-                                    conn.execute(
-                                        "UPDATE trademe_messages SET archived_at=? WHERE message_id=?",
-                                        (db.iso(now), m.message_id),
-                                    )
-                                audit["archived"] += 1
-                            else:
-                                audit["archive_failed"] += 1
-                        except Exception:  # noqa: BLE001
-                            audit["archive_failed"] += 1
+                            ok = self._archive_one(imap, m, all_mail if can_move else None)
+                        except Exception as e:  # noqa: BLE001
+                            log.warning("trademe archive step failed for one message: %s", type(e).__name__)
+                        with db.tx(conn):
+                            if ok:
+                                conn.execute(
+                                    "UPDATE trademe_messages SET archived_at=?, last_error=NULL WHERE message_id=?",
+                                    (db.iso(now), m.message_id),
+                                )
+                            else:  # stays in the Inbox; retried on later runs (bounded by MAX_ATTEMPTS)
+                                conn.execute(
+                                    "UPDATE trademe_messages SET attempts=attempts+1, last_error='archive not confirmed'"
+                                    " WHERE message_id=?",
+                                    (m.message_id,),
+                                )
+                        audit["archived" if ok else "archive_failed"] += 1
             self._trash_old(conn, imap, now, audit)
         finally:
             with contextlib.suppress(Exception):
                 imap.logout()
         return audit
+
+    @staticmethod
+    def _has_cap(imap, cap: bytes) -> bool:
+        with contextlib.suppress(Exception):
+            typ, data = imap.capability()
+            return typ == "OK" and cap in b" ".join(x for x in data if isinstance(x, bytes)).split()
+        return False
+
+    @staticmethod
+    def _all_mail(imap) -> str | None:
+        """Gmail's archive folder, found by its special-use flag \\All (the name is localised, e.g. [Gmail]/All Mail)."""
+        with contextlib.suppress(Exception):
+            typ, data = imap.list()
+            if typ == "OK":
+                for line in data or []:
+                    if isinstance(line, bytes):
+                        m = re.match(rb'\((?P<flags>[^)]*)\) "[^"]*" (?P<name>.+)$', line)
+                        if m and b"\\All" in m.group("flags").split():
+                            return m.group("name").decode("utf-8", "replace").strip().strip('"')
+        return None
+
+    def _in_inbox(self, imap, m: AlertMessage) -> bool | None:
+        """Is this alert still in the selected Inbox? None when it cannot be told (no Gmail message id)."""
+        if not m.gm_msgid:
+            return None
+        with contextlib.suppress(Exception):
+            imap.noop()
+        typ, data = imap.uid("SEARCH", None, f"X-GM-MSGID {int(m.gm_msgid)}")
+        if typ != "OK":
+            return None
+        return bool((data[0] or b"").split())
+
+    def _archive_one(self, imap, m: AlertMessage, all_mail: str | None) -> bool:
+        """Label + archive one stored alert. Archive = leave the Inbox; nothing is deleted. Gmail is asked to MOVE the
+        message to its All Mail folder (Gmail's own meaning of archive); without MOVE the \\Inbox label is removed.
+        Success is recorded only when the message is verified to be gone from the Inbox."""
+        t1, _ = imap.uid("STORE", m.uid, "+X-GM-LABELS", f'("{PROCESSED_LABEL}")')
+        if t1 != "OK":
+            return False
+        if all_mail:
+            t2, _ = imap.uid("MOVE", m.uid, f'"{all_mail}"')
+        else:
+            t2, _ = imap.uid("STORE", m.uid, "-X-GM-LABELS", "(\\Inbox)")
+        if t2 != "OK":
+            return False
+        still = self._in_inbox(imap, m)
+        if still and all_mail:  # MOVE accepted but the message is still listed: try the label removal as well
+            imap.uid("STORE", m.uid, "-X-GM-LABELS", "(\\Inbox)")
+            still = self._in_inbox(imap, m)
+        return still is False or (still is None and t2 == "OK")
 
     def _trash_old(self, conn: sqlite3.Connection, imap, now: datetime, audit: dict) -> None:
         cutoff = db.iso(now - timedelta(days=TRASH_AFTER_DAYS))
@@ -548,7 +604,9 @@ class TradeMeEmail(Provider):
                     continue
                 mid = str(hdr.get("Message-ID") or "").strip()
                 row = conn.execute("SELECT status, attempts FROM trademe_messages WHERE message_id=?", (mid,)).fetchone()
-                if row is None or (row[0] != "processed" and row[1] < MAX_ATTEMPTS):
+                # new, failed (bounded retries) or stored but still in the Inbox (archive retry, also bounded)
+                # (it was found in the Inbox, so a processed one has not really been archived yet)
+                if row is None or ((row[0] != "processed" or self.archive) and row[1] < MAX_ATTEMPTS):
                     n += 1
             return n
         finally:

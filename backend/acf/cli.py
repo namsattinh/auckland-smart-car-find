@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     elif a.cmd == "revoke":
         print("revoked" if auth.revoke(conn, a.device_id) else "not found / already revoked")
     elif a.cmd == "trademe-check":
-        return _trademe_check(s, a.days)
+        return _trademe_check(s, a.days, conn)
     elif a.cmd == "collect":
         busy = conn.execute("SELECT id FROM scheduled_jobs WHERE status='running'").fetchone()
         if busy:
@@ -87,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _trademe_check(s, days: int) -> int:
+def _trademe_check(s, days: int, conn=None) -> int:
     """Read-only check of the Trade Me alert mailbox (EXAMINE, BODY.PEEK, no DB writes, no label/archive changes).
     Prints counts and the parsed public facts; never the mailbox address, the password or the tracking links."""
     from acf.providers.trademe_email import TradeMeEmail
@@ -125,6 +125,19 @@ def _trademe_check(s, days: int) -> int:
     ]
     out = {"configured": True, "ok": True, "days": days, **p.stats, "messages": msgs, "sample": rows[:30]}
     out["auckland"] = sum(1 for x in rows if (x["location"] or "").lower().endswith("auckland"))
+    if conn is not None:  # stored state (read-only): processing / archive / trash audit, no message ids or links
+        out["stored_messages"] = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT sent_at, status, listings_found, attempts, processed_at, archived_at, trashed_at, last_error"
+                " FROM trademe_messages ORDER BY sent_at DESC LIMIT 20"
+            )
+        ]
+        out["stored_listings"] = conn.execute("SELECT count(*) FROM vehicle_listings WHERE source_id='trademe_email'").fetchone()[
+            0
+        ]
+        out["last_cleanup"] = db.kv_get(conn, "trademe_email_last_audit")
+        out["last_poll"] = db.kv_get(conn, "trademe_last_poll_result")
     print(json.dumps(out, indent=2))
     return 0
 

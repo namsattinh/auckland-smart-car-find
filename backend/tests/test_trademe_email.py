@@ -43,8 +43,9 @@ def _msg(html=CARDS, sender=SENDER, subject=SUBJECT, auth=AUTH, sent=SENT, mid="
 class FakeGmail:
     """IMAP server with Gmail labels: folders are label views; UID SEARCH honours the FROM criteria."""
 
-    def __init__(self, msgs, gmail=True):
-        self.gmail = gmail
+    def __init__(self, msgs, gmail=True, move=True, sticky_inbox=False):
+        self.gmail, self.move = gmail, move
+        self.sticky_inbox = sticky_inbox  # production quirk seen 2026-12-03: "-X-GM-LABELS (\\Inbox)" says OK, does nothing
         self.msgs = {}  # uid -> dict(raw, labels, gm)
         for i, raw in enumerate(msgs, start=1):
             self.msgs[str(i).encode()] = {"raw": raw, "labels": {"INBOX"}, "gm": str(9000 + i)}
@@ -54,7 +55,20 @@ class FakeGmail:
         assert u and p
 
     def capability(self):
-        return "OK", [b"IMAP4rev1 IDLE" + (b" X-GM-EXT-1" if self.gmail else b"")]
+        caps = b"IMAP4rev1 IDLE" + (b" X-GM-EXT-1" if self.gmail else b"") + (b" MOVE" if self.move else b"")
+        return "OK", [caps]
+
+    def list(self):
+        return "OK", [
+            b'(\\HasNoChildren) "/" "INBOX"',
+            b'(\\HasChildren \\Noselect) "/" "[Gmail]"',
+            b'(\\All \\HasNoChildren) "/" "[Gmail]/All Mail"',
+            b'(\\HasNoChildren \\Trash) "/" "[Gmail]/Trash"',
+            b'(\\HasNoChildren) "/" "CarFinder/Processed"',
+        ]
+
+    def noop(self):
+        return "OK", [b""]
 
     def create(self, name):
         return "OK", [b""]
@@ -85,6 +99,13 @@ class FakeGmail:
             assert "PEEK" in what  # never marks mail as read
             m = self.msgs[uid]
             return "OK", [(f"1 (UID {uid.decode()} X-GM-MSGID {m['gm']} BODY[] {{1}}".encode(), m["raw"])]
+        if cmd == "MOVE":
+            assert self.readonly is False
+            uid, dest = args
+            assert dest == '"[Gmail]/All Mail"'  # archive = Gmail's All Mail, never Trash
+            self.stores.append((uid, "MOVE", dest))
+            self.msgs[uid]["labels"].discard("INBOX")
+            return "OK", [b""]
         if cmd == "STORE":
             assert self.readonly is False  # label/archive/trash only on a read-write selection
             uid, op, val = args
@@ -97,7 +118,7 @@ class FakeGmail:
                 m["labels"] = {"Trash"}
             elif op == "+X-GM-LABELS":
                 m["labels"].add(label)
-            elif op == "-X-GM-LABELS" and label == "\\Inbox":
+            elif op == "-X-GM-LABELS" and label == "\\Inbox" and not self.sticky_inbox:
                 m["labels"].discard("INBOX")
             return "OK", [b""]
         raise AssertionError(cmd)
@@ -106,8 +127,8 @@ class FakeGmail:
         pass
 
 
-def _provider(*msgs, gmail=True, **kw):
-    box = FakeGmail(list(msgs), gmail=gmail)
+def _provider(*msgs, gmail=True, move=True, sticky_inbox=False, **kw):
+    box = FakeGmail(list(msgs), gmail=gmail, move=move, sticky_inbox=sticky_inbox)
     return TradeMeEmail("imap.example", "u", "p", imap_factory=lambda h: box, **kw), box
 
 
@@ -245,6 +266,42 @@ def test_archive_failure_keeps_the_message_in_the_inbox(conn, settings):
     assert conn.execute("SELECT count(*) FROM vehicle_listings").fetchone()[0] == 10  # listings kept
 
 
+def test_archive_moves_to_all_mail_and_is_verified(conn, settings):
+    # production 2026-12-03: removing the \\Inbox label answered OK but the alert stayed in the Inbox
+    p, box = _provider(_msg(), sticky_inbox=True)
+    pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=_now)
+    assert (b"1", "MOVE", '"[Gmail]/All Mail"') in box.stores  # Gmail's archive, never Trash
+    assert box.msgs[b"1"]["labels"] == {PROCESSED_LABEL}  # labelled, out of the Inbox, nothing deleted
+    assert conn.execute("SELECT archived_at FROM trademe_messages").fetchone()[0] is not None
+
+
+def test_unconfirmed_archive_stays_in_inbox_and_is_retried_a_bounded_number_of_times(conn, settings):
+    from acf.worker import Worker
+
+    p, box = _provider(_msg(), move=False, sticky_inbox=True)  # no MOVE and the label removal has no effect
+    pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=_now)
+    row = conn.execute("SELECT status, archived_at, attempts, last_error FROM trademe_messages").fetchone()
+    assert row["status"] == "processed" and row["archived_at"] is None  # not recorded as archived
+    assert row["attempts"] == 2 and row["last_error"] == "archive not confirmed"
+    assert "INBOX" in box.msgs[b"1"]["labels"] and conn.execute("SELECT count(*) FROM vehicle_listings").fetchone()[0] == 10
+    clock = {"t": _now() + timedelta(hours=1)}
+    w = Worker(conn, replace(settings, trademe_poll_minutes=20), [p], now_fn=lambda: clock["t"])
+    assert w.poll_mail() is not None  # still in the Inbox: the late poll retries the archive
+    assert conn.execute("SELECT attempts FROM trademe_messages").fetchone()[0] == 3
+    clock["t"] += timedelta(minutes=21)
+    assert w.poll_mail() is None  # MAX_ATTEMPTS reached: no endless retries; it stays visible in Diagnostics
+    assert conn.execute("SELECT count(*) FROM vehicle_listings").fetchone()[0] == 10
+
+
+def test_alert_recorded_as_archived_but_still_in_the_inbox_is_archived_again(conn, settings):
+    p, box = _provider(_msg(), sticky_inbox=True, move=False)
+    pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=_now)
+    conn.execute("UPDATE trademe_messages SET archived_at='2026-12-02T22:06:03Z', attempts=1, last_error=NULL")  # v3.3.0 state
+    box.move, box.sticky_inbox = True, True
+    pipeline.recheck_tracked(conn, settings, [p], now_fn=_now)
+    assert "INBOX" not in box.msgs[b"1"]["labels"] and PROCESSED_LABEL in box.msgs[b"1"]["labels"]
+
+
 def test_non_gmail_mailbox_is_never_modified(conn, settings):
     p, box = _provider(_msg(), gmail=False)
     pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=_now)
@@ -317,5 +374,7 @@ def test_cli_trademe_check_is_read_only_and_never_prints_links_or_secrets(settin
     j = _json.loads(out)
     assert j["ok"] and j["alerts"] == 1 and j["listings"] == 10 and j["without_price"] == 4 and box.stores == []
     assert "secret-app-pw" not in out and "alerts@example.com" not in out and "upn=" not in out and "synthetic-" not in out
+    assert j["stored_messages"] == [] and j["stored_listings"] == 0  # read-only: the check itself stores nothing
+    assert "@tm" not in out  # message ids are not printed
     monkeypatch.setattr(cli, "get_settings", lambda: settings)
     assert cli.main(["trademe-check"]) == 2  # not configured
