@@ -60,6 +60,8 @@ jobs:
           flutter pub get --enforce-lockfile
           flutter test
           # Maven Central / Gradle plugin portal sometimes answer 429: retry with a pause (no change to the build)
+          # Maven Central rate-limits shared CI IPs (HTTP 429): resolve it through Google's official Maven Central mirror
+          mkdir -p ~/.gradle/init.d && cp "$GITHUB_WORKSPACE/scripts/gradle/sandbox-maven-mirror.gradle" ~/.gradle/init.d/maven-mirror.gradle
           for i in 1 2 3; do flutter build apk --release && break; [ "$i" = 3 ] && exit 1; echo "retry $i"; sleep 90; done
           apk="$GITHUB_WORKSPACE/dist/auckland-smart-car-finder-$V.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"

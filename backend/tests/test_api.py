@@ -94,7 +94,7 @@ def test_token_stored_hashed(settings, token):
 def test_default_settings(client, token):
     s = client.get("/api/v1/settings", headers=H(token)).json()
     assert (s["max_price_nzd"], s["delivery_time"], s["auto_enabled"], s["recipients"], s["timezone"]) == (
-        30000,
+        35000,
         "08:00",
         True,
         [],
@@ -132,10 +132,10 @@ def test_save_settings_and_recipients(client, token):
     ],
 )
 def test_invalid_settings_rejected(client, token, patch):
-    body = {"max_price_nzd": 30000, "delivery_time": "08:00", "auto_enabled": True, "recipients": []}
+    body = {"max_price_nzd": 35000, "delivery_time": "08:00", "auto_enabled": True, "recipients": []}
     body.update(patch)
     assert client.put("/api/v1/settings", json=body, headers=H(token)).status_code == 422
-    assert client.get("/api/v1/settings", headers=H(token)).json()["max_price_nzd"] == 30000
+    assert client.get("/api/v1/settings", headers=H(token)).json()["max_price_nzd"] == 35000
 
 
 def test_refresh_flow_and_cars(settings, client, token):
@@ -281,8 +281,12 @@ def test_only_the_closest_potential_matches_are_shown(settings, client, token):
 def test_about_lists_criteria_and_sources(settings, client, token):
     j = client.get("/api/v1/about", headers=H(token)).json()
     cr = j["criteria"]
-    assert cr["region"] == "Auckland" and cr["max_price_nzd"] == 30000 and cr["default_max_price_nzd"] == 30000
-    assert cr["filters"]["bodies"] == ["suv_evoque"] and cr["confirmed_shown"] == 5 and cr["potential_shown"] == 10
+    assert cr["region"] == "Auckland" and cr["max_price_nzd"] == 35000 and cr["default_max_price_nzd"] == 35000
+    assert (
+        cr["filters"]["bodies"] == ["hatchback", "station_wagon", "suv"]
+        and cr["confirmed_shown"] == 5
+        and cr["potential_shown"] == 10
+    )
     assert cr["reference_vehicle"]["wheelbase_mm"] == 2660 and sum(cr["score_weights"].values()) == 100
     assert j["trademe"]["status"] == "awaiting_owner_setup" and j["complete_market_coverage"] is False
     assert "last_refresh" in j["timings"] and j["my_search_count"] == 0
@@ -292,8 +296,9 @@ def test_about_lists_criteria_and_sources(settings, client, token):
 def test_filters_defaults_update_persist_and_reapply(settings, client, token):
     j = client.get("/api/v1/filters", headers=H(token)).json()
     assert j["filters"] == {
-        "bodies": ["suv_evoque"],
-        "seats": ["5", "7"],
+        "bodies": ["hatchback", "station_wagon", "suv"],
+        "min_size": "evoque",
+        "seats": ["5", "6", "7"],
         "year_from": 2016,
         "year_to": None,
         "fuels": ["HEV", "PHEV"],
@@ -305,7 +310,7 @@ def test_filters_defaults_update_persist_and_reapply(settings, client, token):
     }
     assert {c["id"] for c in j["choices"]["origins"]} == {"AMERICAS", "EU", "JP", "KR", "CN"}
     assert [c["id"] for c in j["choices"]["engine_sizes"]][:3] == ["1.0", "1.2", "1.3"]
-    assert {c["id"] for c in j["choices"]["bodies"]} >= {"suv_evoque", "suv", "sedan", "hatchback", "station_wagon", "ute", "van"}
+    assert {c["id"] for c in j["choices"]["bodies"]} >= {"suv", "sedan", "hatchback", "station_wagon", "ute", "van"}
     c = db.connect(settings.db_path)
     pipeline.run_collection(c, settings, [FixtureProvider()], kind="scheduled")
     c.close()
@@ -318,3 +323,19 @@ def test_filters_defaults_update_persist_and_reapply(settings, client, token):
     bad = client.put("/api/v1/filters", json={"filters": {**new, "km_from": 9, "km_to": 5}}, headers=H(token))
     assert bad.status_code == 422
     assert client.put("/api/v1/filters", json={"filters": {**new, "bodies": []}}, headers=H(token)).status_code == 422
+
+
+def test_diagnostics_reports_sources_without_links_or_secrets(settings, client, token):
+    from acf.providers.fixture import FixtureProvider
+
+    c = db.connect(settings.db_path)
+    pipeline.run_collection(c, settings, [FixtureProvider()], kind="scheduled")
+    c.close()
+    j = client.get("/api/v1/diagnostics", headers=H(token)).json()
+    src = {x["id"]: x for x in j["sources"]}
+    fx = src["fixture"]
+    assert fx["last_run"]["discovered"] >= 1 and fx["stored_active"] >= 1 and fx["last_success_local"].endswith(("NZDT", "NZST"))
+    assert "outgoing_report" in j and "upn=" not in str(j) and "password" not in str(j).lower()
+    h = client.get("/api/v1/history", headers=H(token)).json()["runs"][0]
+    assert h["started_local"].endswith(("NZDT", "NZST")) and h["finished_local"].endswith(("NZDT", "NZST"))
+    assert client.get("/api/v1/diagnostics").status_code == 401

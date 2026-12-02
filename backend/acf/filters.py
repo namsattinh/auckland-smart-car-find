@@ -11,10 +11,11 @@ from __future__ import annotations
 import json
 import re
 
-# Standard body styles (NZ/Trade Me style naming); "suv_evoque" is the owner's default size rule.
+# Standard body styles (NZ/Trade Me naming). v3.3.0: the size rule is a separate filter (`min_size`), applied to every
+# selected body style; the old combined choice "suv_evoque" is still accepted and converted (stored filters keep working).
+LEGACY_SUV_EVOQUE = "suv_evoque"
 BODIES: dict[str, str] = {
-    "suv_evoque": "SUV ≥ Evoque (SUV or equivalent at least the size of a Range Rover Evoque 2013 TD4)",
-    "suv": "RV/SUV (any size)",
+    "suv": "RV/SUV",
     "station_wagon": "Station wagon",
     "hatchback": "Hatchback",
     "sedan": "Sedan",
@@ -51,6 +52,11 @@ OPTIONS: dict[str, str] = {
     "electric_seats": "Electric seats",
 }
 MANDATORY_DEFAULT = ["touchscreen", "adaptive_cruise", "blind_spot", "aeb"]
+# Size rule (owner requirement): actual space comparable to or larger than a 2013 Range Rover Evoque TD4
+MIN_SIZES: dict[str, str] = {
+    "evoque": "At least the size of a Range Rover Evoque 2013 TD4 (length and wheelbase)",
+    "any": "Any size",
+}
 # Country of origin = the home region of the brand (owner request 2026-12-01). "EU" covers European brands incl. UK.
 ORIGINS: dict[str, str] = {
     "AMERICAS": "Americas (USA)",
@@ -63,10 +69,14 @@ ORIGINS: dict[str, str] = {
 ENGINE_SIZES: list[str] = ["1.0", "1.2", "1.3", "1.4", "1.5", "1.6", "1.8", "2.0", "2.2", "2.4", "2.5", "3.0", "3.5", "4.0"]
 
 
+DEFAULT_BODIES = ("hatchback", "station_wagon", "suv")
+
+
 def defaults(min_year: int = 2016) -> dict:
     return {
-        "bodies": ["suv_evoque"],
-        "seats": ["5", "7"],
+        "bodies": list(DEFAULT_BODIES),
+        "min_size": "evoque",
+        "seats": ["5", "6", "7"],
         "year_from": min_year,
         "year_to": None,  # Any
         "fuels": ["HEV", "PHEV"],
@@ -82,8 +92,27 @@ class FilterError(ValueError):
     pass
 
 
+def _legacy(f: dict) -> dict:
+    """Stored filters from v3.0-v3.2 used the body choice "suv_evoque" ("SUV or equivalent, at least Evoque size").
+
+    v3.3.0 splits it into body styles + a size rule. The old body default (exactly ["suv_evoque"]) becomes the new
+    default body styles Hatchback, Station wagon, RV/SUV - the "or equivalent" part - with the size rule kept at
+    "at least Evoque", so nothing smaller than before can match. Any other list keeps its other bodies and gets "suv".
+    """
+    f = dict(f)
+    bodies = f.get("bodies")
+    if isinstance(bodies, list) and LEGACY_SUV_EVOQUE in bodies:
+        if bodies == [LEGACY_SUV_EVOQUE]:
+            f["bodies"] = list(DEFAULT_BODIES)
+        else:
+            f["bodies"] = list(dict.fromkeys("suv" if b == LEGACY_SUV_EVOQUE else b for b in bodies))
+        f.setdefault("min_size", "evoque")
+    return f
+
+
 def validate(f: dict, *, this_year: int) -> dict:
     """Normalised copy or FilterError (Vietnamese messages are produced by the app; these are short codes)."""
+    f = _legacy(f)
     out = defaults()
     for key, allowed in (("bodies", BODIES), ("seats", SEATS), ("fuels", FUELS), ("options", OPTIONS), ("origins", ORIGINS)):
         v = f.get(key, out[key])
@@ -106,6 +135,10 @@ def validate(f: dict, *, this_year: int) -> dict:
     if e is not None and e not in ENGINE_SIZES:
         raise FilterError("engine_min_l: unknown value")
     out["engine_min_l"] = e
+    ms = f.get("min_size", out["min_size"])
+    if ms not in MIN_SIZES:
+        raise FilterError("min_size: unknown value")
+    out["min_size"] = ms
     return out
 
 
@@ -113,7 +146,12 @@ def load(raw: str | None, min_year: int = 2016) -> dict:
     if not raw:
         return defaults(min_year)
     try:
-        return {**defaults(min_year), **json.loads(raw)}
+        stored = json.loads(raw)
+        if LEGACY_SUV_EVOQUE in (stored.get("bodies") or []):
+            stored = _legacy(stored)
+        elif "min_size" not in stored:
+            stored["min_size"] = "any"  # saved before v3.3.0 without the SUV-size choice: the size rule did not apply
+        return {**defaults(min_year), **stored}
     except ValueError:
         return defaults(min_year)
 
@@ -317,4 +355,5 @@ __all__ = [
     "origin",
     "engine_cc",
     "nominal_litres",
+    "MIN_SIZES",
 ]

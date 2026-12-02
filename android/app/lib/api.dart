@@ -262,6 +262,7 @@ class OwnerFilters {
     required this.kmTo,
     this.origins = const ['EU', 'JP', 'KR'],
     this.engineMinL = '2.0',
+    this.minSize = 'evoque',
   });
   List<String> bodies;
   List<String> seats;
@@ -273,6 +274,7 @@ class OwnerFilters {
   int? kmTo;
   List<String> origins; // brand home region: AMERICAS | EU | JP | KR | CN
   String? engineMinL; // single choice, e.g. "2.0" = 2.0 L or larger; null = Any
+  String minSize; // 'evoque' = at least the size of a 2013 Range Rover Evoque (length + wheelbase) | 'any'
 
   factory OwnerFilters.fromJson(Map<String, dynamic> j) => OwnerFilters(
     bodies: ((j['bodies'] ?? []) as List).cast<String>().toList(),
@@ -285,6 +287,7 @@ class OwnerFilters {
     kmTo: j['km_to'] as int?,
     origins: j.containsKey('origins') ? ((j['origins'] ?? []) as List).cast<String>().toList() : ['EU', 'JP', 'KR'],
     engineMinL: j.containsKey('engine_min_l') ? j['engine_min_l']?.toString() : '2.0',
+    minSize: (j['min_size'] ?? 'evoque') as String,
   );
   Map<String, dynamic> toJson() => {
     'bodies': bodies,
@@ -297,6 +300,7 @@ class OwnerFilters {
     'km_to': kmTo,
     'origins': origins,
     'engine_min_l': engineMinL,
+    'min_size': minSize,
   };
   OwnerFilters copy() => OwnerFilters.fromJson(jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>);
   bool sameAs(OwnerFilters o) => jsonEncode(toJson()) == jsonEncode(o.toJson());
@@ -318,6 +322,7 @@ class FilterInfo {
   final OwnerFilters defaults;
   final List<Choice> bodies, seats, fuels, options;
   List<Choice> origins = const [];
+  List<Choice> minSizes = const [];
   List<Choice> engineSizes = const [];
   final Map<String, dynamic> fixedRules;
   final RefreshJob? job; // the re-check queued by Update
@@ -336,6 +341,7 @@ class FilterInfo {
         (j['reevaluated_in_s'] as num?)?.toDouble(),
       )
       ..origins = Choice.list(c['origins'])
+      ..minSizes = Choice.list(c['min_sizes'])
       ..engineSizes = Choice.list(c['engine_sizes']);
   }
 }
@@ -494,7 +500,16 @@ class AboutSource {
 }
 
 class AboutInfo {
-  AboutInfo(this.criteria, this.sources, this.trademeStatus, this.lastRefresh, this.lastSearch, this.mySearchCount);
+  AboutInfo(
+    this.criteria,
+    this.sources,
+    this.trademeStatus,
+    this.lastRefresh,
+    this.lastSearch,
+    this.mySearchCount, {
+    this.trademe = const {},
+  });
+  final Map<String, dynamic> trademe; // server /about "trademe" block (policy numbers; never addresses or links)
   final Map<String, dynamic> criteria;
   final List<AboutSource> sources;
   final String trademeStatus; // active | awaiting_owner_setup
@@ -523,6 +538,7 @@ class AboutInfo {
       tim['last_refresh'] as Map<String, dynamic>?,
       tim['last_search'] as Map<String, dynamic>?,
       (j['my_search_count'] ?? 0) as int,
+      trademe: tm,
     );
   }
 }
@@ -531,6 +547,18 @@ class HistoryRun {
   HistoryRun(this.json);
   final Map<String, dynamic> json;
   String get startedLocal => (json['started_local'] ?? '') as String;
+  String? get finishedLocal => json['finished_local'] as String?;
+
+  /// "2026-12-03 07:13 – 07:16 NZDT": both ends in Pacific/Auckland as formatted by the server (DST-aware);
+  /// the phone's own time zone is never used.
+  String get timeRange {
+    final f = finishedLocal;
+    if (f == null || f.length < 16 || startedLocal.length < 16) return startedLocal;
+    final sameDay = f.substring(0, 10) == startedLocal.substring(0, 10);
+    final startNoZone = startedLocal.substring(0, 16);
+    return '$startNoZone – ${sameDay ? f.substring(11) : f}';
+  }
+
   String get kind => (json['kind'] ?? '') as String;
   String get status => (json['status'] ?? '') as String;
   int get collected => (json['listings_collected'] ?? 0) as int;
@@ -547,8 +575,18 @@ class HistoryRun {
     'quick' => L.t('Quick check', 'Kiểm tra nhanh'),
     'manual' => L.t('Manual full search', 'Tìm kiếm đầy đủ thủ công'),
     'scheduled' => L.t('Daily search', 'Tìm kiếm hằng ngày'),
+    'mail' => L.t('Trade Me e-mail', 'Email Trade Me'),
     _ => kind,
   };
+}
+
+/// Source diagnostics (/diagnostics): server data shown as is; never contains links or credentials.
+class Diagnostics {
+  Diagnostics(this.json);
+  final Map<String, dynamic> json;
+  List<Map<String, dynamic>> get sources => ((json['sources'] ?? []) as List).cast<Map<String, dynamic>>();
+  Map<String, dynamic>? get tradeMe => json['trademe_mail'] as Map<String, dynamic>?;
+  Map<String, dynamic>? get report => json['outgoing_report'] as Map<String, dynamic>?;
 }
 
 /// Thin REST client for the backend's /api/v1. HTTPS only.
@@ -662,6 +700,7 @@ class ApiClient {
   }
 
   Future<void> deleteSearch(int id) async => _send('DELETE', '/searches/$id');
+  Future<Diagnostics> diagnostics() async => Diagnostics((await _send('GET', '/diagnostics')) as Map<String, dynamic>);
   Future<List<HistoryRun>> history() async {
     final d = (await _send('GET', '/history?limit=30')) as Map<String, dynamic>;
     return ((d['runs'] ?? []) as List).map((e) => HistoryRun(e as Map<String, dynamic>)).toList();

@@ -89,6 +89,8 @@ jobs:
         run: |
           export JAVA_HOME=$JAVA_HOME_17_X64
           # Maven Central / Gradle plugin portal sometimes answer 429: retry with a pause (no change to the build)
+          # Maven Central rate-limits shared CI IPs (HTTP 429): resolve it through Google's official Maven Central mirror
+          mkdir -p ~/.gradle/init.d && cp "$GITHUB_WORKSPACE/scripts/gradle/sandbox-maven-mirror.gradle" ~/.gradle/init.d/maven-mirror.gradle
           for i in 1 2 3; do flutter build apk --release && break; [ "$i" = 3 ] && exit 1; echo "retry $i"; sleep 90; done
           ls -la build/app/outputs/flutter-apk/
 
@@ -140,6 +142,7 @@ jobs:
           sudo test -x /usr/local/sbin/acf-admin && sudo grep -q set-trademe-mail /usr/local/sbin/acf-admin
           sudo grep -q 'admin)' /usr/local/sbin/acf-deploy  # acf-deploy updated itself from the release
           DEPLOY "admin app-status" | tee st.txt; grep -q '"schema"' st.txt
+          DEPLOY "admin tools-version" | tee tv.txt; ! grep -q STALE tv.txt
           if DEPLOY "admin trademe-check 3"; then echo "trademe-check must report 'not configured' (exit 2) here"; exit 1; fi
           if DEPLOY "admin rm-rf"; then echo "non-allow-listed admin command must be refused"; exit 1; fi
       - name: Isolation and limits

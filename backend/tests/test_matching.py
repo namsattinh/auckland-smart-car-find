@@ -85,7 +85,11 @@ def test_location_filter():
 
 
 def test_not_suv_rejected_but_7_seat_suv_model_accepted():
-    assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius")).classification == "rejected"
+    only_suv = {**filters.defaults(), "bodies": ["suv"]}
+    assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", filters=only_suv)).classification == "rejected"
+    # v3.3.0 default: hatchbacks are selected, but the size rule still applies
+    assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", size="fail")).classification == "rejected"
+    assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", size="unknown")).classification == "potential"
     assert matching.evaluate(mi(body="People Mover", model="X-Trail")).classification == "confirmed"  # size evidenced
 
 
@@ -320,3 +324,23 @@ def test_engine_size_filter_single_choice_at_least():
     assert f.engine_cc("2024 Kia Seltos IV LX 2.0P 5Dr Wagon") == 2000
     assert f.engine_cc("Facelift Ultra HEV 1.5P 4X2") == 1500 and f.engine_cc("1798 cc, Hybrid") == 1798
     assert f.engine_cc("Dual 12.3 inch display") is None and f.engine_cc("HYBRID S") is None
+
+
+def test_v330_size_rule_is_separate_and_legacy_filters_are_migrated():
+    d = filters.defaults()
+    assert d["bodies"] == ["hatchback", "station_wagon", "suv"] and d["min_size"] == "evoque" and d["seats"] == ["5", "6", "7"]
+    # stored v3.2 default ("SUV or equivalent >= Evoque") -> the new default body styles, size rule kept;
+    # every other stored setting (seats, price elsewhere) is preserved
+    old = filters.load('{"bodies": ["suv_evoque"], "seats": ["5", "7"]}')
+    assert old["bodies"] == ["hatchback", "station_wagon", "suv"] and old["min_size"] == "evoque" and old["seats"] == ["5", "7"]
+    # a customised v3.2 list keeps its other bodies; the combined choice becomes "suv"
+    assert filters.load('{"bodies": ["suv_evoque", "ute"]}')["bodies"] == ["suv", "ute"]
+    # stored v3.2 filter without the size choice -> no size rule, as before
+    assert filters.load('{"bodies": ["suv", "ute"]}')["min_size"] == "any"
+    assert sorted(filters.validate({"bodies": ["suv_evoque"]}, this_year=2026)["bodies"]) == ["hatchback", "station_wagon", "suv"]
+    with pytest.raises(filters.FilterError):
+        filters.validate({"min_size": "huge"}, this_year=2026)
+    big_wagon = mi(body="Station Wagon", model="Unknownwagon", size="pass")
+    assert matching.evaluate(big_wagon).classification == "confirmed"
+    any_size = {**filters.defaults(), "min_size": "any"}
+    assert matching.evaluate(mi(body="Hatchback", model="Swift", size="fail", filters=any_size)).classification == "confirmed"

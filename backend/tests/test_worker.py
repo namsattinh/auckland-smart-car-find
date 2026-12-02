@@ -285,7 +285,7 @@ def _site():
         )
         for i in range(2, 15)
     ]  # 1 confirmed + 13 potential (more than the 10 shown)
-    cars.append(good_car("90", model="Corolla", body="5 Doors, Hatchback", fuel="Petrol"))  # permanently out -> untracked
+    cars.append(good_car("90", model="Hilux", body="Double Cab, Ute", fuel="Diesel"))  # permanently out -> untracked
     site = SyntheticSite(cars)
     return site, FixtureProvider(site)
 

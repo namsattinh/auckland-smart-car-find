@@ -88,8 +88,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _trademe_check(s, days: int) -> int:
-    """Read-only check of the Trade Me alert mailbox: IMAP read-only, BODY.PEEK (mail stays unread), no DB writes.
-    Prints counts and the parsed public listing facts; never the mailbox address or password."""
+    """Read-only check of the Trade Me alert mailbox (EXAMINE, BODY.PEEK, no DB writes, no label/archive changes).
+    Prints counts and the parsed public facts; never the mailbox address, the password or the tracking links."""
     from acf.providers.trademe_email import TradeMeEmail
 
     if not (s.trademe_imap_user and s.trademe_imap_password):
@@ -98,29 +98,33 @@ def _trademe_check(s, days: int) -> int:
     p = TradeMeEmail(s.trademe_imap_host, s.trademe_imap_user, s.trademe_imap_password, days=days)
     try:
         refs = p.discover()
-    except Exception as e:  # noqa: BLE001 - report the failure class without secrets
-        print(json.dumps({"configured": True, "ok": False, "error": f"{type(e).__name__}: {str(e)[:200]}"}))
+    except Exception as e:  # noqa: BLE001 - report the failure class only (messages can echo the account)
+        print(json.dumps({"configured": True, "ok": False, "error": type(e).__name__}))
         return 1
     rows = []
     for r in refs:
         lst = p._cache[r.source_listing_id]
         rows.append(
             {
-                "id": lst.source_listing_id,
                 "title": lst.title,
                 "year": lst.year,
                 "price_nzd": lst.price_nzd,
                 "odometer_km": lst.odometer_km,
-                "region": lst.region,
+                "body": lst.body,
+                "fuel": lst.fuel,
+                "location": lst.location,
+                "make_model": " ".join(x for x in (lst.make, lst.model) if x) or None,
                 "alert_sent_utc": lst.observed_at.isoformat() if lst.observed_at else None,
-                "url": lst.url,
+                "link_host": (lst.url.split("/")[2] if lst.url.count("/") >= 2 else None),
             }
         )
     rows.sort(key=lambda x: x["alert_sent_utc"] or "", reverse=True)
-    out = {"configured": True, "ok": True, "days": days, **p.stats, "listings": len(rows), "sample": rows[:25]}
-    out["with_price"] = sum(1 for x in rows if x["price_nzd"] is not None)
-    out["with_km"] = sum(1 for x in rows if x["odometer_km"] is not None)
-    out["auckland"] = sum(1 for x in rows if x["region"] == "Auckland")
+    msgs = [
+        {"sent_utc": m.sent_at.isoformat(), "folder": m.folder, "status": m.status, "listings": len(m.listing_ids)}
+        for m in p.messages
+    ]
+    out = {"configured": True, "ok": True, "days": days, **p.stats, "messages": msgs, "sample": rows[:30]}
+    out["auckland"] = sum(1 for x in rows if (x["location"] or "").lower().endswith("auckland"))
     print(json.dumps(out, indent=2))
     return 0
 

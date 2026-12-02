@@ -17,12 +17,17 @@ Owner-adjustable rules come from the Cars-tab filter (`acf/filters.py`, stored i
 changed with the app's **Update** button). Defaults are shown in brackets.
 1. **Availability:** `active` and verified within `ACF_VERIFY_MAX_AGE_HOURS` (26). Sold/expired/withdrawn → rejected.
 2. **Region:** Auckland (fixed). Unknown → unverified; elsewhere → rejected.
-3. **Body** [SUV ≥ Evoque]. Choices: SUV ≥ Evoque, RV/SUV (any size), station wagon, hatchback, sedan, coupe,
-   convertible, people mover, ute, van. "SUV ≥ Evoque" = SUV/crossover (or a station wagon / unknown body evidenced
-   as large enough) with **length ≥ 4355 mm AND wheelbase ≥ 2660 mm** (Range Rover Evoque 2013 TD4, Land Rover 2013
+3. **Body** [Hatchback, Station wagon, RV/SUV]. Choices: RV/SUV, station wagon, hatchback, sedan, coupe,
+   convertible, people mover, ute, van. Unknown body → potential (an unknown body whose size is evidenced as ≥ Evoque
+   counts as RV/SUV when RV/SUV is selected).
+   **Size** [at least Evoque] (v3.3.0, a separate single choice: "at least Evoque" or "Any size") applies to every
+   selected body style: **length ≥ 4355 mm AND wheelbase ≥ 2660 mm** (Range Rover Evoque 2013 TD4, Land Rover 2013
    brochure; `reference_vehicle` in the knowledge DB). Dimensions come from cited knowledge entries (smallest
    matching entry); none → "Size vs Evoque not verified" (potential); smaller → rejected.
-4. **Seats** [5, 7]. Only a seat count stated by the listing (body field, title or variant: "7 seats", "7 Seater")
+   Stored v3.2 filters: the old combined choice "SUV ≥ Evoque" alone (the old default) becomes the new default body
+   styles plus the size rule; in a customised list it becomes RV/SUV plus the size rule; a stored filter without a
+   size choice keeps "Any size" (its old behaviour).
+4. **Seats** [5, 6, 7]. Only a seat count stated by the listing (body field, title or variant: "7 seats", "7 Seater")
    counts. Unknown → "Seats not verified" (potential); another count → rejected.
 5. **Exterior colour** (fixed, `acf/colour.py`): black and blue in every variant (Jet Black, Ebony, Onyx, Navy,
    Midnight Blue, Sapphire, Cobalt, Nero, Blu …) → rejected. Two-tone with black/blue (e.g. "Red with Black Roof")
@@ -30,7 +35,7 @@ changed with the app's **Update** button). Defaults are shown in brackets.
    The colour is read only from the listing, never from a trim or model name.
 6. **Year** [from 2016, to Any].
 7. **Odometer** [0–100,000 km] — a hard filter (owner amendment; replaces the old preference). Unknown → potential.
-8. **Price:** the **advertised price** ≤ the maximum in Settings [NZD 30,000]. On-road costs (ORC) are never added
+8. **Price:** the **advertised price** ≤ the maximum in Settings [NZD 35,000]. On-road costs (ORC) are never added
    or subtracted; when stated they are stored and shown separately. Unknown price → unverified.
 9. **Fuel / powertrain** [HEV + PHEV] (`knowledge.classify_powertrain`): cited powertrain rules
    (Toyota THS II, Honda e:HEV, Nissan e-POWER, Kia/Hyundai HEV, Mitsubishi PHEV, "PHEV" in title/grade …) give
@@ -49,7 +54,9 @@ changed with the app's **Update** button). Defaults are shown in brackets.
     "20S" are not read). Not stated → "Engine size not verified" (potential); smaller → rejected. Not applied to
     battery-electric cars (no engine).
 13. **Trade Me e-mail alerts** (`trademe_email`) can never be re-checked by the app: such listings carry the open
-    item "availability not re-checked" and are at most potential.
+    item "availability not re-checked" and are at most potential. They count as verified only for 26 hours after the
+    alert was sent (the alert's own date, not the time it was read). A card without a price keeps price = unknown
+    (never guessed), so it is not shown.
 
 ## Equipment evidence (`backend/acf/equipment.py`)
 Evidence sources, in order:

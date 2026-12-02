@@ -375,27 +375,27 @@ def evaluate(mi: MatchInput) -> MatchResult:
 
 
 def _body_rule(mi: MatchInput, flt: dict, hard: list, basic_unknown: list, unc: list) -> None:
-    """Body style from the owner's selection; "suv_evoque" = SUV/crossover (or any car evidenced as large enough)
-    at least the size of the Evoque 2013 TD4 - the size rule applies only to that option."""
+    """Body style from the owner's selection, then the size rule (v3.3.0: a separate filter applied to every body
+    style). A car whose body cannot be read counts as a selected SUV only when its size is evidenced."""
     suv = is_suv(mi.body, mi.model)
     cat = filters_mod.body_category(mi.body, suv)
-    allowed = flt["bodies"]
-    if "suv_evoque" in allowed and (cat == "suv" or (cat in (None, "station_wagon") and mi.size == "pass")):
-        if mi.size == "pass":
+    allowed = set(flt["bodies"])
+    if filters_mod.LEGACY_SUV_EVOQUE in allowed:  # unsaved legacy value (validated filters are already converted)
+        allowed = (allowed - {filters_mod.LEGACY_SUV_EVOQUE}) | {"suv"}
+    if cat is None:
+        if mi.size == "pass" and "suv" in allowed:
+            cat = "suv"  # SUV-equivalent space evidenced by cited dimensions
+        else:
+            basic_unknown.append("body type unknown")
             return
-        if "suv" in allowed and cat == "suv":
-            return  # any-size SUV also selected
+    if cat not in allowed:
+        hard.append(f"body '{mi.body}' ({cat}) not selected")
+        return
+    if flt.get("min_size", "evoque") == "evoque":
         if mi.size == "fail":
             hard.append(f"smaller than a Range Rover Evoque 2013 TD4 ({mi.size_note})")
-        else:
+        elif mi.size != "pass":
             unc.append("Size vs Evoque not verified")
-        return
-    if cat is not None and cat in allowed:
-        return
-    if cat is None:
-        basic_unknown.append("body type unknown")
-    else:
-        hard.append(f"body '{mi.body}' ({cat}) not selected")
 
 
 def _fuel_rule(mi: MatchInput, flt: dict, hard: list, unc: list) -> None:

@@ -10,6 +10,7 @@ import sqlite3
 import threading
 import time
 from collections import defaultdict, deque
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -307,6 +308,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "defaults": filters.defaults(s.min_year),
             "choices": {
                 "bodies": [{"id": k, "label": v} for k, v in filters.BODIES.items()],
+                "min_sizes": [{"id": k, "label": v} for k, v in filters.MIN_SIZES.items()],
                 "seats": [{"id": k, "label": k} for k in filters.SEATS],
                 "fuels": [{"id": k, "label": v} for k, v in filters.FUELS.items()],
                 "options": [{"id": k, "label": v} for k, v in filters.OPTIONS.items()],
@@ -430,6 +432,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "status": r["status"],
                     "started_local": timeutil.fmt_local(start),
                     "started_utc": r["started_at"],
+                    "finished_local": timeutil.fmt_local(db.parse_iso(r["finished_at"])),
                     "finished_utc": r["finished_at"],
                     "listings_collected": r["listings_collected"],
                     "confirmed_matches": r["confirmed_matches"],
@@ -521,7 +524,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "filters": filters.load(us["filters_json"], s.min_year),
                 "filter_defaults": filters.defaults(s.min_year),
                 "max_price_nzd": us["max_price_nzd"],
-                "default_max_price_nzd": 30000,
+                "default_max_price_nzd": 35000,
                 "price_rule": "advertised price; on-road costs are never added or subtracted (stored separately when known)",
                 "colour_rule": "black and blue (all variants) excluded everywhere incl. My Car Search; unverified colour never confirmed",
                 "reference_vehicle": {k: ref[k] for k in ("name", "length_mm", "wheelbase_mm", "luggage_l")},
@@ -541,10 +544,136 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "status": "active" if tm_configured else "awaiting_owner_setup",
                 "last_success_at": tm_row["last_success_at"] if tm_row else None,
                 "last_listing_count": tm_row["last_listing_count"] if tm_row else None,
+                "messages_processed": conn.execute("SELECT count(*) FROM trademe_messages WHERE status='processed'").fetchone()[
+                    0
+                ],
+                "archive": s.trademe_archive,
+                "trash_mode": s.trademe_trash_mode,
+                "trash_after_days": 30,
+                "poll_minutes": s.trademe_poll_minutes,
+                "processed_label": "CarFinder/Processed",
             },
             "timings": {"last_refresh": last_run(("refresh",)), "last_search": last_run(("scheduled", "manual"))},
             "my_search_count": len(mysearch.list_searches(conn)),
             "complete_market_coverage": False,
+        }
+
+    @app.get("/api/v1/diagnostics")
+    def diagnostics(dev: Device, conn: Conn):
+        """Source diagnostics (v3.3.0): per source the last attempt/success, the counts of the latest run that included
+        it (discovered/checked/new/changed/expired/errors/skipped/deferred), what is stored now, freshness and dedupe;
+        the incoming Trade Me alert mailbox (messages, archive, trash audit, late-arrival poll) and the outgoing daily
+        report. Never contains tracking links, mailbox addresses or credentials."""
+        now = db.utcnow()
+        fresh_cut = db.iso(now - timedelta(hours=s.verify_max_age_hours))
+        runs = conn.execute(
+            "SELECT id, kind, status, started_at, finished_at, sources_json FROM collection_runs WHERE sources_json IS NOT NULL ORDER BY id DESC LIMIT 60"
+        ).fetchall()
+        rows = [dict(r) for r in conn.execute("SELECT * FROM listing_sources ORDER BY availability DESC, id")]
+        if not include_syn:
+            rows = [r for r in rows if r["id"] != "fixture"]
+        out = []
+        for r in rows:
+            sid = r["id"]
+            last = None
+            for run in runs:
+                src = json.loads(run["sources_json"] or "{}").get(sid)
+                if src:
+                    keep = (
+                        "status",
+                        "discovered",
+                        "total",
+                        "done",
+                        "new",
+                        "changed",
+                        "expired",
+                        "errors",
+                        "skipped_unchanged",
+                        "deferred",
+                        "error",
+                    )
+                    last = {
+                        "run_id": run["id"],
+                        "kind": run["kind"],
+                        "run_status": run["status"],
+                        "started_local": timeutil.fmt_local(db.parse_iso(run["started_at"])),
+                        **{k: src.get(k) for k in keep},
+                    }
+                    break
+            stored = dict(
+                conn.execute(
+                    "SELECT count(*) AS total, sum(status='active') AS active, sum(status='active' AND verified_at >= ?) AS fresh,"
+                    " max(verified_at) AS newest FROM vehicle_listings WHERE source_id=?",
+                    (fresh_cut, sid),
+                ).fetchone()
+            )
+            deduped = conn.execute(
+                "SELECT count(*) FROM vehicle_listings a WHERE a.source_id=? AND a.status='active' AND a.vehicle_id IS NOT NULL"
+                " AND EXISTS (SELECT 1 FROM vehicle_listings b WHERE b.vehicle_id=a.vehicle_id AND b.source_id!=a.source_id)",
+                (sid,),
+            ).fetchone()[0]
+            out.append(
+                {
+                    "id": sid,
+                    "name": r["name"],
+                    "availability": r["availability"],
+                    "coverage_note": r["coverage_note"],
+                    "last_success_local": timeutil.fmt_local(db.parse_iso(r["last_success_at"])),
+                    "last_error": r["last_error"],
+                    "last_error_local": timeutil.fmt_local(db.parse_iso(r["last_error_at"])),
+                    "last_run": last,
+                    "stored_total": stored["total"] or 0,
+                    "stored_active": stored["active"] or 0,
+                    "fresh_active": stored["fresh"] or 0,
+                    "newest_verified_local": timeutil.fmt_local(db.parse_iso(stored["newest"])),
+                    "deduplicated": deduped,
+                }
+            )
+        tm = None
+        if any(p.id == "trademe_email" for p in providers) or conn.execute("SELECT 1 FROM trademe_messages LIMIT 1").fetchone():
+            counts = {k: v for k, v in conn.execute("SELECT status, count(*) FROM trademe_messages GROUP BY status").fetchall()}
+            agg = conn.execute(
+                "SELECT count(*), sum(archived_at IS NOT NULL), sum(trashed_at IS NOT NULL), max(sent_at), sum(listings_found)"
+                " FROM trademe_messages"
+            ).fetchone()
+            audit = db.kv_get(conn, "trademe_email_last_audit") or {}
+            poll = db.kv_get(conn, "trademe_last_poll_result") or {}
+            tm = {
+                "configured": any(p.id == "trademe_email" for p in providers),
+                "messages_total": agg[0] or 0,
+                "messages_by_status": counts,
+                "archived": agg[1] or 0,
+                "trashed": agg[2] or 0,
+                "latest_alert_local": timeutil.fmt_local(db.parse_iso(agg[3])),
+                "listings_in_alerts": agg[4] or 0,
+                "last_run_stats": audit.get("stats", {}),
+                "last_cleanup": {
+                    k: audit.get(k) for k in ("archived", "archive_failed", "trash_due", "trashed", "trash_mode", "note")
+                },
+                "last_cleanup_local": timeutil.fmt_local(db.parse_iso(audit.get("at"))),
+                "last_poll_local": timeutil.fmt_local(db.parse_iso(poll.get("at"))),
+                "last_poll_pending": poll.get("pending"),
+                "last_poll_error": poll.get("error"),
+                "poll_minutes": s.trademe_poll_minutes,
+                "trash_after_days": 30,
+            }
+        rep = conn.execute(
+            "SELECT report_date, status, note, updated_at FROM daily_reports ORDER BY report_date DESC LIMIT 1"
+        ).fetchone()
+        return {
+            "generated_local": timeutil.fmt_local(now),
+            "sources": out,
+            "trademe_mail": tm,
+            "outgoing_report": (
+                {
+                    "date": rep["report_date"],
+                    "status": rep["status"],
+                    "note": rep["note"],
+                    "updated_local": timeutil.fmt_local(db.parse_iso(rep["updated_at"])),
+                }
+                if rep
+                else None
+            ),
         }
 
     @app.get("/api/v1/research/backlog")

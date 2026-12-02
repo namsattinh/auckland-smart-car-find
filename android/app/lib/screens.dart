@@ -438,6 +438,7 @@ class HistoryTab extends StatefulWidget {
 
 class _HistoryTabState extends State<HistoryTab> {
   List<HistoryRun>? _runs;
+  Diagnostics? _diag;
   String? _error;
 
   @override
@@ -449,9 +450,17 @@ class _HistoryTabState extends State<HistoryTab> {
   Future<void> _load() async {
     try {
       final r = await widget.api.history();
+      Diagnostics? d;
+      try {
+        d = await widget.api.diagnostics();
+      } on ApiException catch (e) {
+        if (e.unauthorized) rethrow;
+        d = null; // an older server without /diagnostics: show the run list only
+      }
       if (mounted) {
         setState(() {
           _runs = r;
+          _diag = d;
           _error = null;
         });
       }
@@ -474,6 +483,7 @@ class _HistoryTabState extends State<HistoryTab> {
       child: runs.isEmpty
           ? ListView(
               children: [
+                if (_diag != null) DiagnosticsCard(diag: _diag!),
                 Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(L.t('No collections yet.', 'Chưa có lần thu thập nào.')),
@@ -481,12 +491,13 @@ class _HistoryTabState extends State<HistoryTab> {
               ],
             )
           : ListView.separated(
-              itemCount: runs.length,
+              itemCount: runs.length + (_diag != null ? 1 : 0),
               separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (_, i) {
-                final r = runs[i];
+              itemBuilder: (_, idx) {
+                if (_diag != null && idx == 0) return DiagnosticsCard(diag: _diag!);
+                final r = runs[idx - (_diag != null ? 1 : 0)];
                 return ListTile(
-                  title: Text('${r.startedLocal}  ·  ${r.kindLabel}  ·  ${r.status}'),
+                  title: Text('${r.timeRange}  ·  ${r.kindLabel}  ·  ${r.status}'),
                   subtitle: Text(
                     [
                       L.t(
@@ -503,6 +514,114 @@ class _HistoryTabState extends State<HistoryTab> {
                 );
               },
             ),
+    );
+  }
+}
+
+/// Source diagnostics (owner v3.3.0): per-source last attempt/success and counts, Trade Me alert e-mails (incoming)
+/// kept apart from the daily report (outgoing). Times are Pacific/Auckland as formatted by the server. No links.
+class DiagnosticsCard extends StatelessWidget {
+  const DiagnosticsCard({super.key, required this.diag});
+  final Diagnostics diag;
+
+  static String _v(Object? x) => x == null ? '-' : '$x';
+
+  static Widget _source(Map<String, dynamic> s, TextStyle? small) {
+    final last = s['last_run'] as Map<String, dynamic>?;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(
+        [
+          '${s['name'] ?? s['id']}${s['availability'] != null ? ' (${s['availability']})' : ''}',
+          if (last != null)
+            L.t(
+              'Last run ${_v(last['started_local'])}: found ${_v(last['total'])} · checked ${_v(last['done'])} · new ${_v(last['new'])} · changed ${_v(last['changed'])} · removed ${_v(last['expired'])} · unchanged ${_v(last['skipped_unchanged'])} · deferred ${_v(last['deferred'])} · errors ${_v(last['errors'])}',
+              'Lần chạy ${_v(last['started_local'])}: tìm thấy ${_v(last['total'])} · đã kiểm tra ${_v(last['done'])} · mới ${_v(last['new'])} · thay đổi ${_v(last['changed'])} · đã gỡ ${_v(last['expired'])} · không đổi ${_v(last['skipped_unchanged'])} · hoãn ${_v(last['deferred'])} · lỗi ${_v(last['errors'])}',
+            ),
+          L.t(
+            'Stored: ${_v(s['stored_total'])} total · ${_v(s['stored_active'])} active · ${_v(s['fresh_active'])} fresh (≤26 h) · ${_v(s['deduplicated'])} also on another source',
+            'Đã lưu: ${_v(s['stored_total'])} tổng · ${_v(s['stored_active'])} còn bán · ${_v(s['fresh_active'])} mới (≤26 giờ) · ${_v(s['deduplicated'])} trùng với nguồn khác',
+          ),
+          L.t('Last success: ${_v(s['last_success_local'])}', 'Thành công gần nhất: ${_v(s['last_success_local'])}'),
+          if (s['last_error'] != null)
+            '${L.t('Last error', 'Lỗi gần nhất')} (${_v(s['last_error_local'])}): ${s['last_error']}',
+        ].join('\n'),
+        style: small,
+      ),
+    );
+  }
+
+  static Widget _tradeMe(Map<String, dynamic> tm, TextStyle? small) {
+    final by = (tm['messages_by_status'] ?? const {}) as Map<String, dynamic>;
+    final c = (tm['last_cleanup'] ?? const {}) as Map<String, dynamic>;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(
+        [
+          L.t('Trade Me alert e-mails (incoming)', 'Email cảnh báo Trade Me (nhận vào)'),
+          if (tm['configured'] != true) L.t('Not configured', 'Chưa cấu hình'),
+          L.t(
+            'Messages ${_v(tm['messages_total'])}: processed ${_v(by['processed'])} · no listings ${_v(by['empty'])} · failed ${_v(by['failed'])} · archived ${_v(tm['archived'])} · moved to Trash ${_v(tm['trashed'])}',
+            'Thư ${_v(tm['messages_total'])}: đã xử lý ${_v(by['processed'])} · không có xe ${_v(by['empty'])} · lỗi ${_v(by['failed'])} · đã lưu trữ ${_v(tm['archived'])} · đã chuyển vào Thùng rác ${_v(tm['trashed'])}',
+          ),
+          L.t(
+            'Listings in alerts: ${_v(tm['listings_in_alerts'])} · latest alert ${_v(tm['latest_alert_local'])}',
+            'Xe trong email: ${_v(tm['listings_in_alerts'])} · email mới nhất ${_v(tm['latest_alert_local'])}',
+          ),
+          L.t(
+            'Last cleanup ${_v(tm['last_cleanup_local'])}: archived ${_v(c['archived'])} · Trash mode ${_v(c['trash_mode'])} · due ${_v(c['trash_due'])}',
+            'Dọn dẹp ${_v(tm['last_cleanup_local'])}: lưu trữ ${_v(c['archived'])} · chế độ Thùng rác ${_v(c['trash_mode'])} · đến hạn ${_v(c['trash_due'])}',
+          ),
+          L.t(
+            'Last mailbox check: ${_v(tm['last_poll_local'])} (every ${_v(tm['poll_minutes'])} min, pending ${_v(tm['last_poll_pending'])})',
+            'Kiểm tra hộp thư gần nhất: ${_v(tm['last_poll_local'])} (mỗi ${_v(tm['poll_minutes'])} phút, chờ ${_v(tm['last_poll_pending'])})',
+          ),
+          if (tm['last_poll_error'] != null) '${L.t('Mailbox error', 'Lỗi hộp thư')}: ${tm['last_poll_error']}',
+        ].join('\n'),
+        style: small,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tm = diag.tradeMe;
+    final rep = diag.report;
+    final small = Theme.of(context).textTheme.bodySmall;
+    return Card(
+      key: const Key('diagnostics'),
+      margin: const EdgeInsets.all(8),
+      child: ExpansionTile(
+        title: Text(L.t('Source diagnostics', 'Chẩn đoán nguồn dữ liệu')),
+        subtitle: Text(
+          L.t(
+            'Last run vs stored totals; incoming Trade Me e-mail vs outgoing report',
+            'Lần chạy gần nhất so với tổng đã lưu; email Trade Me nhận vào so với báo cáo gửi đi',
+          ),
+          style: small,
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final s in diag.sources) _source(s, small),
+          if (tm != null) _tradeMe(tm, small),
+          if (rep != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                [
+                  L.t('Daily report e-mail (outgoing)', 'Email báo cáo hằng ngày (gửi đi)'),
+                  L.t(
+                    'Last: ${_v(rep['date'])} · ${_v(rep['status'])} · ${_v(rep['updated_local'])}',
+                    'Gần nhất: ${_v(rep['date'])} · ${_v(rep['status'])} · ${_v(rep['updated_local'])}',
+                  ),
+                  if (rep['note'] != null) '${rep['note']}',
+                ].join('\n'),
+                style: small,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

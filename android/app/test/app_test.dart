@@ -40,9 +40,12 @@ class FakeServer {
   List<Map<String, dynamic>> mySearch = [];
   int? potentialTotal;
   bool refreshOnCars = false;
+  bool trademeActive = false;
+  bool diagnosticsAvailable = true;
   Map<String, dynamic> filters = {
-    'bodies': ['suv_evoque'],
-    'seats': ['5', '7'],
+    'bodies': ['hatchback', 'station_wagon', 'suv'],
+    'min_size': 'evoque',
+    'seats': ['5', '6', '7'],
     'year_from': 2016,
     'year_to': null,
     'fuels': ['HEV', 'PHEV'],
@@ -57,8 +60,9 @@ class FakeServer {
   Map<String, dynamic> filtersOut() => {
     'filters': filters,
     'defaults': {
-      'bodies': ['suv_evoque'],
-      'seats': ['5', '7'],
+      'bodies': ['hatchback', 'station_wagon', 'suv'],
+      'min_size': 'evoque',
+      'seats': ['5', '6', '7'],
       'year_from': 2016,
       'year_to': null,
       'fuels': ['HEV', 'PHEV'],
@@ -80,9 +84,13 @@ class FakeServer {
         for (final x in ['1.5', '1.6', '1.8', '2.0', '2.4', '2.5', '3.0']) {'id': x, 'label': '$x L or larger'},
       ],
       'bodies': [
-        {'id': 'suv_evoque', 'label': 'SUV >= Evoque'},
-        {'id': 'suv', 'label': 'RV/SUV (any size)'},
+        {'id': 'hatchback', 'label': 'Hatchback'},
         {'id': 'station_wagon', 'label': 'Station wagon'},
+        {'id': 'suv', 'label': 'RV/SUV'},
+      ],
+      'min_sizes': [
+        {'id': 'evoque', 'label': 'At least a 2013 Range Rover Evoque (length and wheelbase)'},
+        {'id': 'any', 'label': 'Any size'},
       ],
       'seats': [
         for (final x in ['2', '4', '5', '6', '7', '8+']) {'id': x, 'label': x},
@@ -264,7 +272,15 @@ class FakeServer {
                 'reason': 'No national used-car listing exists',
               },
             ],
-            'trademe': {'status': 'awaiting_owner_setup'},
+            'trademe': trademeActive
+                ? {
+                    'status': 'active',
+                    'poll_minutes': 20,
+                    'processed_label': 'CarFinder/Processed',
+                    'trash_after_days': 30,
+                    'trash_mode': 'dry-run',
+                  }
+                : {'status': 'awaiting_owner_setup'},
             'timings': {
               'last_refresh': {'kind': 'refresh', 'duration_s': 125.0},
               'last_search': null,
@@ -274,12 +290,60 @@ class FakeServer {
           }),
           200,
         );
+      case 'GET /diagnostics':
+        if (!diagnosticsAvailable) return http.Response('{}', 404);
+        return http.Response(
+          jsonEncode({
+            'generated_local': '2026-12-03 09:00 NZDT',
+            'sources': [
+              {
+                'id': 'trademe_email',
+                'name': 'Trade Me (alert e-mails)',
+                'availability': 'working',
+                'last_success_local': '2026-12-03 08:10 NZDT',
+                'last_error': null,
+                'last_run': {
+                  'started_local': '2026-12-03 08:10 NZDT',
+                  'total': 10,
+                  'done': 10,
+                  'new': 6,
+                  'changed': 0,
+                  'expired': 0,
+                  'skipped_unchanged': 0,
+                  'deferred': 0,
+                  'errors': 0,
+                },
+                'stored_total': 6,
+                'stored_active': 6,
+                'fresh_active': 6,
+                'deduplicated': 1,
+              },
+            ],
+            'trademe_mail': {
+              'configured': true,
+              'messages_total': 1,
+              'messages_by_status': {'processed': 1},
+              'archived': 1,
+              'trashed': 0,
+              'latest_alert_local': '2026-12-03 07:54 NZDT',
+              'listings_in_alerts': 10,
+              'last_cleanup': {'archived': 1, 'trash_mode': 'dry-run', 'trash_due': 0},
+              'last_cleanup_local': '2026-12-03 08:10 NZDT',
+              'last_poll_local': '2026-12-03 08:10 NZDT',
+              'last_poll_pending': 0,
+              'poll_minutes': 20,
+            },
+            'outgoing_report': {'date': '2026-12-03', 'status': 'sent', 'updated_local': '2026-12-03 07:16 NZDT'},
+          }),
+          200,
+        );
       case 'GET /history':
         return http.Response(
           jsonEncode({
             'runs': [
               {
                 'started_local': '2026-12-02 07:15 NZDT',
+                'finished_local': '2026-12-02 07:18 NZDT',
                 'kind': 'scheduled',
                 'status': 'succeeded',
                 'listings_collected': 89,
@@ -542,7 +606,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('filters')));
     await t.pumpAndSettle();
-    expect(find.text('SUV >= Evoque'), findsOneWidget);
+    expect(find.text('Hatchback, Station wagon, RV/SUV'), findsOneWidget);
+    expect(find.text('At least a 2013 Range Rover Evoque (length and wheelbase)'), findsOneWidget);
     expect(find.text('Hybrid (HEV, full hybrid), Plug-in hybrid (PHEV)'), findsOneWidget);
     final upd = find.byKey(const Key('f-update'));
     expect(t.widget<ButtonStyleButton>(upd).onPressed, isNull); // nothing changed yet
@@ -626,6 +691,7 @@ void main() {
     await t.tap(find.byKey(const Key('f-seats')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('opt-5')));
+    await t.tap(find.byKey(const Key('opt-6')));
     await t.tap(find.byKey(const Key('opt-7')));
     await t.tap(find.byKey(const Key('multi-ok')));
     await t.pumpAndSettle();
@@ -904,7 +970,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('History'));
     await t.pumpAndSettle();
-    expect(find.textContaining('2026-12-02 07:15 NZDT  ·  Daily search'), findsOneWidget);
+    expect(find.textContaining('2026-12-02 07:15 – 07:18 NZDT  ·  Daily search'), findsOneWidget);
     expect(find.textContaining('Collected 89 · Confirmed 1 · Potential 3 · Removed 2'), findsOneWidget);
     expect(find.textContaining('Email: sent'), findsOneWidget);
     expect(find.textContaining('Refresh Now'), findsWidgets);
@@ -931,5 +997,84 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Connect this phone'), findsOneWidget);
     expect(store.data[kTokenKey], isNull);
+  });
+
+  testWidgets('filters: size (at least Evoque) is one choice for every body style', (t) async {
+    tall(t);
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('filters')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('f-size')));
+    await t.tap(find.byKey(const Key('f-size')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('opt-any')));
+    await t.pumpAndSettle();
+    expect(t.widgetList<CheckboxListTile>(find.byType(CheckboxListTile)).where((c) => c.value == true).length, 1);
+    await t.tap(find.byKey(const Key('multi-ok')));
+    await t.pumpAndSettle();
+    expect(find.text('Any size'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('f-update')));
+    await t.tap(find.byKey(const Key('f-update')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    final f = (jsonDecode(s.requests.lastWhere((r) => r.method == 'PUT').body) as Map)['filters'] as Map;
+    expect(f['min_size'], 'any');
+    expect(f['bodies'], ['hatchback', 'station_wagon', 'suv']);
+    s.jobStatus = 'succeeded';
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('history: source diagnostics separate incoming Trade Me e-mail from the outgoing report', (t) async {
+    tall(t);
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.text('History'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Source diagnostics'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('found 10 · checked 10 · new 6'), findsOneWidget);
+    expect(
+      find.textContaining('Stored: 6 total · 6 active · 6 fresh (≤26 h) · 1 also on another source'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Trade Me alert e-mails (incoming)'), findsOneWidget);
+    expect(
+      find.textContaining('processed 1 · no listings - · failed - · archived 1 · moved to Trash 0'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Trash mode dry-run'), findsOneWidget);
+    expect(find.textContaining('Daily report e-mail (outgoing)'), findsOneWidget);
+    expect(find.textContaining('link.mail'), findsNothing);
+    expect(find.textContaining('http'), findsNothing);
+  });
+
+  testWidgets('history still works with a server without diagnostics', (t) async {
+    final s = FakeServer()..diagnosticsAvailable = false;
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.text('History'));
+    await t.pumpAndSettle();
+    expect(find.text('Source diagnostics'), findsNothing);
+    expect(find.textContaining('07:18 NZDT  ·  Daily search'), findsOneWidget);
+  });
+
+  testWidgets('guide explains the Trade Me e-mail rules and the clean-up mode', (t) async {
+    tall(t);
+    final s = FakeServer()..trademeActive = true;
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Guide'));
+    await t.pumpAndSettle();
+    final sc = find.byType(Scrollable).last;
+    await t.scrollUntilVisible(find.byKey(const Key('guide-trademe-rules')), 120, scrollable: sc);
+    expect(find.textContaining('checked every 20 minutes'), findsOneWidget);
+    expect(find.textContaining('never given a guessed price'), findsOneWidget);
+    await t.scrollUntilVisible(find.byKey(const Key('guide-trademe-cleanup')), 120, scrollable: sc);
+    expect(find.textContaining('in test mode only (counts, moves nothing)'), findsOneWidget);
+    await t.scrollUntilVisible(find.textContaining('applies to every selected body style'), 120, scrollable: sc);
   });
 }

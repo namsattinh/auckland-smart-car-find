@@ -535,6 +535,23 @@ def _finish_run(conn, s, providers, run_id, now_fn, prog, results, errors, t0, k
             ),
         )
         db.event(conn, "collection", f"{kind_label} {run_id} {overall}: {checked} checked, {tot}, {counts}")
+    _mailbox_housekeeping(conn, providers, results, now_fn)
+
+
+def _mailbox_housekeeping(conn, providers, results, now_fn) -> None:
+    """After the run is committed: record Trade Me alert messages and archive/trash them (only messages whose
+    listings are durably stored). Never fails the run; the audit is kept for the diagnostics."""
+    ok_ids = {p.id for p, st, *_ in results if st == "succeeded"}
+    for p in providers:
+        if not hasattr(p, "record_and_cleanup") or p.id not in ok_ids:
+            continue
+        try:
+            audit = p.record_and_cleanup(conn, now_fn())
+        except Exception as e:  # noqa: BLE001
+            audit = {"error": type(e).__name__}
+        audit = {**audit, "stats": getattr(p, "stats", {}), "at": db.iso(now_fn())}
+        with db.tx(conn):
+            db.kv_set(conn, f"{p.id}_last_audit", audit)
 
 
 def _new_run(conn, s, providers, kind, report_date, now_fn) -> int:
@@ -574,6 +591,7 @@ def run_collection(
         client = make_client(p, s)
         try:
             refs = p.discover(client)
+            prog.source(p.id, discovered=len(refs))
         finally:
             client.close()
         known_rows = {
@@ -588,8 +606,8 @@ def run_collection(
         todo, skipped = [], []
         for ref in refs:
             r = known_rows.get(ref.source_listing_id)
-            if r is None or r["status"] in ("sold", "expired", "withdrawn"):
-                todo.append(ref)  # new (or relisted) -> full detail
+            if not p.verifiable or r is None or r["status"] in ("sold", "expired", "withdrawn"):
+                todo.append(ref)  # new/relisted -> full detail; e-mail sources: the alert copy is the evidence
             elif auto_candidate(r, s) or (extra_tracked is not None and extra_tracked(r)):
                 todo.append(ref)  # tracked -> re-verify
             else:
@@ -659,11 +677,29 @@ def recheck_tracked(
     prog.phase("checking tracked listings")
 
     def plan(p: Provider, _c) -> list[ListingRef]:
+        if hasattr(p, "record_and_cleanup"):
+            # Trade Me alerts: Refresh Now reads the mailbox again, so alerts that arrived after the daily run are
+            # ingested immediately (IMAP only; trademe.co.nz is never requested)
+            refs = p.discover(None)
+            prog.source(p.id, discovered=len(refs))
+            return refs[: s.max_detail_pages_per_run]
         if not p.verifiable:
-            return []  # e.g. Trade Me e-mail alerts: never re-checked at the source
+            return []
         return [ListingRef(r["source_listing_id"], r["url"]) for r in by_src.get(p.id, [])]
 
     results, errors = _run_sources(conn, s, providers, run_id, now_fn, prog, plan)
+    with db.tx(conn):
+        for p, status, err, st in results:
+            if hasattr(p, "record_and_cleanup"):  # mailbox read during Refresh Now: record its status like a collection
+                if status == "succeeded":
+                    conn.execute(
+                        "UPDATE listing_sources SET last_success_at=?, last_listing_count=? WHERE id=?",
+                        (db.iso(now_fn()), st["active"], p.id),
+                    )
+                else:
+                    conn.execute(
+                        "UPDATE listing_sources SET last_error=?, last_error_at=? WHERE id=?", (err, db.iso(now_fn()), p.id)
+                    )
     _finish_run(conn, s, providers, run_id, now_fn, prog, results, errors, t0, "refresh")
     return run_id
 
@@ -757,7 +793,7 @@ def revalidate_confirmed(
 def last_full_search(conn: sqlite3.Connection) -> str | None:
     """Finish time of the last full search (daily or forced), i.e. not a quick check."""
     r = conn.execute(
-        "SELECT finished_at FROM collection_runs WHERE status IN ('succeeded','partial') AND kind NOT IN ('quick','refresh') ORDER BY id DESC LIMIT 1"
+        "SELECT finished_at FROM collection_runs WHERE status IN ('succeeded','partial') AND kind NOT IN ('quick','refresh','mail') ORDER BY id DESC LIMIT 1"
     ).fetchone()
     return r[0] if r else None
 

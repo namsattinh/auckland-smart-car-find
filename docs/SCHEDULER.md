@@ -14,6 +14,12 @@ The worker (`acf-worker`, systemd `Restart=always`) wakes every 15 s and runs `W
    fetches only new or changed listings plus tracked ones (incremental), and skips listings already known to be
    permanently irrelevant while still listed.
 2. It advances the daily report for today's Auckland date (table `daily_reports`, one row per date).
+3. **Late Trade Me alerts** (`Worker.poll_mail`, v3.3.0): at most every `ACF_TRADEME_POLL_MIN` minutes (20, minimum 5),
+   when no job is queued or running, it reads only the headers of the alert mailbox. If a genuine, unprocessed alert is
+   waiting (failed ones only while attempts < 3), it runs a `mail` job: discover, fetch and classify the Trade Me
+   provider only, then label and archive. It never sends a report. A late car appears in the app at once and in the next
+   daily e-mail. The result is kept in kv `trademe_last_poll` / `trademe_last_poll_result` and shown in Diagnostics.
+   Refresh Now (kind `refresh`) also reads new alert e-mails.
 
 ## State machine
 `pending → collecting → ready → sending → sent | skipped | failed`, or `missed`.

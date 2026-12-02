@@ -1,121 +1,321 @@
-"""Trade Me saved-search alert e-mails (synthetic messages only; trademe.co.nz is never contacted)."""
+"""Trade Me saved-search alert e-mails (synthetic messages only; trademe.co.nz is never contacted).
 
+The card fixture (tests/fixtures/trademe_cards.html) has the layout of a real alert (ACF_TRADEME_PATCH) with
+synthetic tracking links: 10 cards, 6 hybrid, 3 petrol, 1 electric, 4 without a published price.
+"""
+
+import logging
+import re
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
+from pathlib import Path
 
-from acf import mysearch, pipeline
-from acf.providers.trademe_email import TradeMeEmail, parse_alert
+from acf import db, mysearch, pipeline
+from acf.providers.trademe_email import PROCESSED_LABEL, TradeMeEmail, classify_message, make_model, parse_alert
 
-SENT = datetime(2026, 12, 1, 7, 0, tzinfo=UTC)
-ALERT_HTML = """<html><body><p>New listings for your search 'Hybrid SUV Auckland'</p>
+SENT = datetime(2026, 12, 2, 18, 54, 51, tzinfo=UTC)  # 07:54:51 NZDT, after the 07:13 daily run
+CARDS = (Path(__file__).parent / "fixtures/trademe_cards.html").read_text()
+SENDER = "Trade Me <motors-favourites@mail.trademe.co.nz>"
+SUBJECT = "Latest listings in Hatchback, Station Wagon, RV/SUV"
+AUTH = (
+    "mx.google.com; dkim=pass header.i=@mail.trademe.co.nz header.s=s1 header.b=abc; "
+    "spf=pass (google.com: domain of bounce@mail.trademe.co.nz designates 1.2.3.4 as permitted sender) "
+    "smtp.mailfrom=bounce@mail.trademe.co.nz; dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=mail.trademe.co.nz"
+)
+LEGACY_HTML = """<html><body><p>New listings for your search 'Hybrid SUV Auckland'</p>
 <a href="https://www.trademe.co.nz/a/motors/cars/toyota/harrier/listing/5123456789?rsqid=abc">2018 Toyota Harrier Hybrid Premium</a>
 <div>$27,990</div><div>68,000 km</div><div>Manukau City, Auckland</div>
-<a href="https://www.trademe.co.nz/a/motors/cars/mitsubishi/outlander/listing/5987654321">2017 Mitsubishi Outlander PHEV</a>
-<div>$19,500</div><div>91,200 km</div><div>North Shore City, Auckland</div>
 </body></html>"""
 
 
-def _msg(sender="Trade Me <favourites@trademe.co.nz>", html=ALERT_HTML, sent=SENT):
+def _msg(html=CARDS, sender=SENDER, subject=SUBJECT, auth=AUTH, sent=SENT, mid="<alert-1@mail.trademe.co.nz>"):
     m = EmailMessage()
-    m["From"], m["To"], m["Subject"] = sender, "alerts@example.com", "New listings"
+    if auth is not None:
+        m["Authentication-Results"] = auth
+    m["From"], m["To"], m["Subject"], m["Message-ID"] = sender, "alerts@example.com", subject, mid
     m["Date"] = sent.strftime("%a, %d %b %Y %H:%M:%S +0000")
     m.set_content("see html")
     m.add_alternative(html, subtype="html")
     return m.as_bytes()
 
 
-class FakeIMAP:
-    def __init__(self, msgs):
-        self.msgs, self.readonly = msgs, None
+class FakeGmail:
+    """IMAP server with Gmail labels: folders are label views; UID SEARCH honours the FROM criteria."""
+
+    def __init__(self, msgs, gmail=True):
+        self.gmail = gmail
+        self.msgs = {}  # uid -> dict(raw, labels, gm)
+        for i, raw in enumerate(msgs, start=1):
+            self.msgs[str(i).encode()] = {"raw": raw, "labels": {"INBOX"}, "gm": str(9000 + i)}
+        self.folder, self.readonly, self.stores, self.searches, self.fail_store = None, None, [], [], False
 
     def login(self, u, p):
         assert u and p
 
+    def capability(self):
+        return "OK", [b"IMAP4rev1 IDLE" + (b" X-GM-EXT-1" if self.gmail else b"")]
+
+    def create(self, name):
+        return "OK", [b""]
+
     def select(self, folder, readonly=False):
-        self.readonly = readonly
+        self.folder, self.readonly = folder.strip('"'), readonly
         return "OK", [b"1"]
 
-    def search(self, charset, crit):
-        return "OK", [" ".join(str(i + 1) for i in range(len(self.msgs))).encode()]
-
-    def fetch(self, num, what):
-        assert "PEEK" in what  # never marks mail as read
-        return "OK", [(b"x", self.msgs[int(num) - 1])]
+    def uid(self, cmd, *args):
+        if cmd == "SEARCH":
+            crit = args[1]
+            self.searches.append(crit)
+            gm = re.search(r"X-GM-MSGID (\d+)", crit)
+            out = []
+            for uid, m in self.msgs.items():
+                if self.folder not in m["labels"]:
+                    continue
+                if gm:
+                    if m["gm"] == gm.group(1):
+                        out.append(uid)
+                    continue
+                frm = re.search(rb"^From: (.*)$", m["raw"], re.M).group(1).decode()
+                if any(s in frm for s in re.findall(r'FROM "([^"]+)"', crit)):
+                    out.append(uid)
+            return "OK", [b" ".join(out)]
+        if cmd == "FETCH":
+            uid, what = args
+            assert "PEEK" in what  # never marks mail as read
+            m = self.msgs[uid]
+            return "OK", [(f"1 (UID {uid.decode()} X-GM-MSGID {m['gm']} BODY[] {{1}}".encode(), m["raw"])]
+        if cmd == "STORE":
+            assert self.readonly is False  # label/archive/trash only on a read-write selection
+            uid, op, val = args
+            if self.fail_store:
+                return "NO", [b"failed"]
+            self.stores.append((uid, op, val))
+            m = self.msgs[uid]
+            label = val.strip("()").strip('"')
+            if op == "+X-GM-LABELS" and label == "\\Trash":
+                m["labels"] = {"Trash"}
+            elif op == "+X-GM-LABELS":
+                m["labels"].add(label)
+            elif op == "-X-GM-LABELS" and label == "\\Inbox":
+                m["labels"].discard("INBOX")
+            return "OK", [b""]
+        raise AssertionError(cmd)
 
     def logout(self):
         pass
 
 
-def _provider(*msgs):
-    box = FakeIMAP(list(msgs))
-    return TradeMeEmail("imap.example", "u", "p", imap_factory=lambda h: box), box
+def _provider(*msgs, gmail=True, **kw):
+    box = FakeGmail(list(msgs), gmail=gmail)
+    return TradeMeEmail("imap.example", "u", "p", imap_factory=lambda h: box, **kw), box
 
 
-def test_parse_alert_extracts_link_title_price_km_location():
-    items = {x.source_listing_id: x for x in parse_alert(ALERT_HTML, SENT)}
-    h = items["5123456789"]
+def _now():
+    return SENT + timedelta(hours=1)
+
+
+# ---- parsing ------------------------------------------------------------------------------------------------------
+def test_real_alert_card_layout_is_parsed_without_guessing():
+    items = parse_alert(CARDS, SENT)
+    assert len(items) == 10
+    fuels = [x.fuel for x in items]
+    assert fuels.count("Hybrid") == 6 and fuels.count("Petrol") == 3 and fuels.count("Electric") == 1
+    assert sum(x.price_nzd is None for x in items) == 4  # missing price stays unknown
+    assert next(x for x in items if x.title.startswith("2018 Suzuki Swift")).price_nzd == 15984  # struck-out price ignored
+    v = next(x for x in items if x.title.startswith("2017 Honda Vezel"))
+    assert (v.year, v.odometer_km, v.body, v.fuel, v.price_nzd) == (2017, 67276, "RV/SUV", "Hybrid", 18900)
+    assert (v.make, v.model) == ("Honda", "Vezel") and v.region == "Auckland" and "Closes" not in v.location
+    assert all(x.url.startswith("https://link.mail.trademe.co.nz/") for x in items)  # user-click only, never fetched
+    assert len({x.source_listing_id for x in items}) == 10
+
+
+def test_identity_ignores_tracking_token_closing_time_and_price():
+    a = [x.source_listing_id for x in parse_alert(CARDS, SENT)]
+    changed = re.sub(r"Closes: [^<]*", "Closes: Mon 30 Dec, 11:00 am", CARDS.replace("synthetic-", "other-token-"))
+    changed = changed.replace("$18,900", "$17,500")
+    assert [x.source_listing_id for x in parse_alert(changed, SENT)] == a
+
+
+def test_identical_looking_cards_in_one_alert_are_not_merged():
+    items = parse_alert(CARDS + CARDS, SENT)  # every card twice in one message
+    assert len(items) == 20 and len({x.source_listing_id for x in items}) == 20
+
+
+def test_legacy_layout_with_direct_listing_links_still_works():
+    (h,) = parse_alert(LEGACY_HTML, SENT)
+    assert h.source_listing_id == "5123456789" and h.price_nzd == 27990 and h.odometer_km == 68000
     assert h.url == "https://www.trademe.co.nz/a/motors/cars/toyota/harrier/listing/5123456789"
-    assert h.title == "2018 Toyota Harrier Hybrid Premium" and h.year == 2018
-    assert h.price_nzd == 27990 and h.odometer_km == 68000 and h.region == "Auckland" and h.observed_at == SENT
 
 
-def test_only_trade_me_senders_are_read_and_mailbox_is_read_only():
-    p, box = _provider(_msg(), _msg(sender="Someone <spam@example.com>"))
+def test_make_model_from_title():
+    assert make_model("2017 Honda Vezel Hybrid X-Sensing") == ("Honda", "Vezel")
+    assert make_model("2019 Land Rover Discovery Sport HSE")[0] == "Land Rover"
+    assert make_model("2020 Unknownbrand Thing") == (None, None)
+
+
+# ---- message identification ------------------------------------------------------------------------------------
+def test_only_genuine_saved_search_alerts_are_accepted():
+    import email
+    import email.policy
+
+    def cls(raw):
+        return classify_message(email.message_from_bytes(raw, policy=email.policy.default))[0]
+
+    assert cls(_msg()) is True
+    assert cls(_msg(sender="Trade Me <noreply@trademe.co.nz>", subject="Your verification code")) is False
+    assert cls(_msg(subject="New sign in to your Trade Me account")) is False
+    assert cls(_msg(sender="Fake <motors-favourites@mail.trademe.co.nz.example.com>")) is False
+    assert cls(_msg(auth=None)) is False  # no Gmail authentication evidence
+    assert cls(_msg(auth="evil.example; dkim=pass header.i=@mail.trademe.co.nz")) is False  # not Gmail's header
+    assert (
+        cls(_msg(auth="mx.google.com; dkim=pass header.i=@evil.example.com; dmarc=fail header.from=mail.trademe.co.nz")) is False
+    )
+
+
+def test_discovery_uses_server_side_search_and_read_only_selection():
+    unrelated = _msg(sender="Bank <alerts@bank.example.com>", subject="Statement", mid="<b@bank>")
+    login = _msg(subject="Verify your sign in", mid="<v@tm>")
+    p, box = _provider(_msg(), unrelated, login)
     refs = p.discover(None)
-    assert {r.source_listing_id for r in refs} == {"5123456789", "5987654321"} and box.readonly is True
-    assert p.allowed_hosts == frozenset() and p.verifiable is False  # never fetches trademe.co.nz
+    assert len(refs) == 10 and box.readonly is True
+    assert all('FROM "motors-favourites@mail.trademe.co.nz"' in s for s in box.searches)
+    assert p.stats["fetched"] == 2 and p.stats["ignored"] == 1  # the bank mail was never downloaded
+    assert p.allowed_hosts == frozenset() and p.verifiable is False
 
 
-def test_trade_me_listings_are_at_most_potential_never_my_search_and_age_out(conn, settings):
-    p, _ = _provider(_msg())
-    now = SENT + timedelta(hours=2)
-    pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=lambda: now)
-    rows = {
-        r["source_listing_id"]: r
+# ---- pipeline: storage, potential only, archive after persistence --------------------------------------------------
+def _rows(conn):
+    return {
+        r["title"]: r
         for r in conn.execute(
             "SELECT l.*, m.classification, m.uncertainties_json FROM vehicle_listings l JOIN vehicle_matching_results m ON m.listing_id=l.id"
         )
     }
-    assert rows["5123456789"]["verified_at"] == "2026-12-01T07:00:00Z"  # availability evidence = e-mail time
+
+
+def test_ingest_stores_listings_at_most_potential_and_archives_after_storage(conn, settings, caplog):
+    caplog.set_level(logging.DEBUG)
+    p, box = _provider(_msg())
+    pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=_now)
+    rows = _rows(conn)
+    assert len(rows) == 10
     assert all(r["classification"] != "confirmed" for r in rows.values())
-    assert all(
-        "Trade Me: availability not re-checked" in r["uncertainties_json"]
-        for r in rows.values()
-        if r["classification"] == "potential"
-    )
+    assert all(r["verified_at"] == "2026-12-02T18:54:51Z" for r in rows.values())  # evidence = e-mail time
+    assert sum(r["price_nzd"] is None for r in rows.values()) == 4  # stored as unknown
+    assert all(r["classification"] in ("unverified", "rejected") for r in rows.values() if r["price_nzd"] is None)
+    msg = conn.execute("SELECT * FROM trademe_messages").fetchone()
+    assert msg["status"] == "processed" and msg["listings_found"] == 10 and msg["archived_at"] is not None
+    m = box.msgs[b"1"]
+    assert PROCESSED_LABEL in m["labels"] and "INBOX" not in m["labels"]  # labelled + archived
+    assert "upn=" not in caplog.text  # tracking tokens are never logged
+    audit = db.kv_get(conn, "trademe_email_last_audit")
+    assert audit["archived"] == 1 and audit["trash_mode"] == "dry-run" and "upn" not in str(audit)
     mysearch.save(conn, {"name": "Any"})
-    assert mysearch.matches(conn, settings, now) == []  # never a My Car Search Match
-    later = SENT + timedelta(hours=27)
-    assert pipeline.current_lists(conn, settings, later)["potential"] == []  # outside the 26 h window
+    assert mysearch.matches(conn, settings, _now()) == []  # never a My Car Search Match
 
 
-def test_refresh_now_never_rechecks_trade_me(conn, settings):
-    p, _ = _provider(_msg())
-    now = SENT + timedelta(hours=1)
-    pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=lambda: now)
-    called = []
-    p.fetch = lambda *a, **k: called.append(1)
-    run = pipeline.recheck_tracked(conn, settings, [p], now_fn=lambda: now)
-    assert called == [] and conn.execute("SELECT checked FROM collection_runs WHERE id=?", (run,)).fetchone()[0] == 0
+def test_repeated_runs_are_idempotent_and_archived_alerts_keep_listings_fresh(conn, settings):
+    p, box = _provider(_msg())
+    pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=_now)
+    pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=_now)
+    pipeline.recheck_tracked(conn, settings, [p], now_fn=_now)
+    assert conn.execute("SELECT count(*) FROM vehicle_listings").fetchone()[0] == 10
+    assert conn.execute("SELECT count(*) FROM trademe_messages").fetchone()[0] == 1
+    active = conn.execute("SELECT count(*) FROM vehicle_listings WHERE status='active'").fetchone()[0]
+    assert active == 10  # the archived alert is still read from the label, so its cars stay listed
+    assert sum(1 for s in box.stores if s[1] == "+X-GM-LABELS" and PROCESSED_LABEL in s[2]) == 1  # archived once
 
 
-def test_cli_trademe_check_is_read_only_and_reports_parsed_listings(settings, monkeypatch, capsys):
-    """`acf-admin trademe-check` (run from CI through the forced command): IMAP read-only, no DB writes, no secrets."""
+def test_unparseable_alert_is_not_archived_and_retried(conn, settings):
+    p, box = _provider(_msg(html="<html><body>nothing useful</body></html>", mid="<empty@tm>"))
+    pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=_now)
+    row = conn.execute("SELECT status, archived_at, attempts FROM trademe_messages").fetchone()
+    assert row["status"] == "failed" and row["archived_at"] is None and "INBOX" in box.msgs[b"1"]["labels"]
+    pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=_now)
+    assert conn.execute("SELECT attempts FROM trademe_messages").fetchone()[0] == 2
+
+
+def test_archive_failure_keeps_the_message_in_the_inbox(conn, settings):
+    p, box = _provider(_msg())
+    box.fail_store = True
+    pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=_now)
+    row = conn.execute("SELECT status, archived_at FROM trademe_messages").fetchone()
+    assert row["status"] == "processed" and row["archived_at"] is None and "INBOX" in box.msgs[b"1"]["labels"]
+    assert conn.execute("SELECT count(*) FROM vehicle_listings").fetchone()[0] == 10  # listings kept
+
+
+def test_non_gmail_mailbox_is_never_modified(conn, settings):
+    p, box = _provider(_msg(), gmail=False)
+    pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=_now)
+    assert box.stores == [] and "INBOX" in box.msgs[b"1"]["labels"]
+
+
+def test_refresh_now_ingests_an_alert_that_arrived_after_the_daily_run(conn, settings):
+    p, box = _provider()  # nothing at the daily run
+    pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=_now)
+    assert conn.execute("SELECT count(*) FROM vehicle_listings").fetchone()[0] == 0
+    box.msgs[b"1"] = {"raw": _msg(), "labels": {"INBOX"}, "gm": "9001"}  # the 07:54 alert arrives
+    run = pipeline.recheck_tracked(conn, settings, [p], now_fn=_now)
+    assert conn.execute("SELECT count(*) FROM vehicle_listings").fetchone()[0] == 10
+    assert conn.execute("SELECT kind FROM collection_runs WHERE id=?", (run,)).fetchone()[0] == "refresh"
+    assert conn.execute("SELECT count(*) FROM daily_reports").fetchone()[0] == 0  # no outgoing report
+
+
+def test_late_arrival_poll_ingests_once_with_bounded_retries(conn, settings):
+    from acf.worker import Worker
+
+    p, box = _provider()
+    clock = {"t": _now()}
+    w = Worker(conn, replace(settings, trademe_poll_minutes=20), [p], now_fn=lambda: clock["t"])
+    assert w.poll_mail() is None  # nothing waiting
+    box.msgs[b"1"] = {"raw": _msg(), "labels": {"INBOX"}, "gm": "9001"}
+    assert w.poll_mail() is None  # within the poll interval: no mailbox access
+    clock["t"] += timedelta(minutes=21)
+    assert w.poll_mail() is not None
+    assert conn.execute("SELECT count(*) FROM vehicle_listings").fetchone()[0] == 10
+    assert conn.execute("SELECT kind FROM collection_runs ORDER BY id DESC").fetchone()[0] == "mail"
+    clock["t"] += timedelta(minutes=21)
+    assert w.poll_mail() is None  # processed + archived: nothing pending
+    assert conn.execute("SELECT count(*) FROM daily_reports").fetchone()[0] == 0
+    # a broken alert is retried at most MAX_ATTEMPTS (3) times
+    box.msgs[b"2"] = {"raw": _msg(html="<p>broken</p>", mid="<broken@tm>"), "labels": {"INBOX"}, "gm": "9002"}
+    runs = 0
+    for _ in range(6):
+        clock["t"] += timedelta(minutes=21)
+        runs += w.poll_mail() is not None
+    assert runs == 3
+
+
+def test_thirty_day_trash_dry_run_then_on_only_for_verified_processed_alerts(conn, settings):
+    p, box = _provider(_msg(), _msg(sender="Bank <a@bank.example.com>", subject="x", mid="<bank@x>"))
+    pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=_now)
+    later = _now() + timedelta(days=31)
+    audit = p.record_and_cleanup(conn, later)
+    assert audit["trash_due"] == 1 and audit["trashed"] == 0  # dry-run: counted only
+    assert "Trash" not in box.msgs[b"1"]["labels"]
+    p.trash_mode = "on"
+    audit = p.record_and_cleanup(conn, later)
+    assert audit["trashed"] == 1 and box.msgs[b"1"]["labels"] == {"Trash"}  # moved to Trash, not deleted
+    assert box.msgs[b"2"]["labels"] == {"INBOX"}  # unrelated mail untouched
+    assert conn.execute("SELECT trashed_at FROM trademe_messages").fetchone()[0] is not None
+    assert p.record_and_cleanup(conn, later)["trashed"] == 0  # idempotent
+
+
+def test_cli_trademe_check_is_read_only_and_never_prints_links_or_secrets(settings, monkeypatch, capsys):
     import json as _json
-    from dataclasses import replace
 
     from acf import cli
     from acf.providers import trademe_email
 
-    box = FakeIMAP([_msg(), _msg(sender="Someone <x@example.com>")])
+    box = FakeGmail([_msg(), _msg(sender="Someone <x@example.com>", mid="<o@x>")])
     monkeypatch.setattr(trademe_email.imaplib, "IMAP4_SSL", lambda h, port, timeout: box)
     s = replace(settings, trademe_imap_user="alerts@example.com", trademe_imap_password="secret-app-pw")
     monkeypatch.setattr(cli, "get_settings", lambda: s)
     assert cli.main(["trademe-check", "--days", "3"]) == 0
     out = capsys.readouterr().out
     j = _json.loads(out)
-    assert j["ok"] and j["messages"] == 2 and j["trademe_messages"] == 1 and j["listings"] == 2
-    assert j["with_price"] == 2 and j["auckland"] == 2 and box.readonly is True
-    assert "secret-app-pw" not in out and "alerts@example.com" not in out
+    assert j["ok"] and j["alerts"] == 1 and j["listings"] == 10 and j["without_price"] == 4 and box.stores == []
+    assert "secret-app-pw" not in out and "alerts@example.com" not in out and "upn=" not in out and "synthetic-" not in out
     monkeypatch.setattr(cli, "get_settings", lambda: settings)
     assert cli.main(["trademe-check"]) == 2  # not configured

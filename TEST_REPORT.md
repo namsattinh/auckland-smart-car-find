@@ -1,5 +1,18 @@
 # Test report
 
+## v3.3.0 (2026-12-03, development sandbox) — EXECUTED
+- Backend: 243 pytest tests pass (synthetic data only), ruff check + format clean. New tests cover:
+  - parsing the owner's alert fixture (10 cards: 6 hybrid, 3 petrol, 1 electric, 4 without a price);
+  - a missing price never guessed; tracking links kept and never fetched;
+  - the sender/subject/authentication filter and server-side IMAP search;
+  - identity and dedupe, ignoring closing time and price; idempotent refresh;
+  - Refresh Now ingest; the late poll with bounded retries and no report;
+  - archive only after storing; failed/unparseable alerts left in the Inbox; non-Gmail mailboxes untouched;
+  - the 30-day Trash in dry-run and on modes; unrelated mail never touched;
+  - filter defaults and the legacy filter migration, the size rule, diagnostics, and the CLI not printing secrets.
+- App: 30 Flutter widget tests pass, `flutter analyze` clean. New tests cover the size filter, History
+  start–finish times, the diagnostics section (no links), and the Guide Trade Me rules.
+
 ## Dual AI transfer kit (2026-12-02) — EXECUTED
 | Suite | Result |
 |---|---|

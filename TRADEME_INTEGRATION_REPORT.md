@@ -1,3 +1,15 @@
+> **Update 2026-12-03 (v3.3.0): Trade Me alert e-mails are live.** The owner chose method 5 (their own saved-search
+> alert e-mails in a dedicated Gmail, read over IMAP).
+> - The server never requests trademe.co.nz and never opens or resolves the `link.mail.trademe.co.nz` tracking links;
+>   they are kept as received for the owner to tap.
+> - Only genuine alerts are processed: Trade Me sender, alert subject, and Gmail Authentication-Results with DKIM or
+>   DMARC pass for trademe.co.nz.
+> - Processed alerts are labelled `CarFinder/Processed` and archived.
+> - After 30 days they may be moved to Trash; this is dry-run by default and nothing is ever deleted permanently.
+> - Such cars are at most "potential": availability cannot be re-checked, and freshness is 26 h from the alert.
+> - Coverage is limited to what the owner's saved searches send (up to about 10 listings per e-mail).
+> - The text below is the original 2026-11-30 investigation, kept for the record.
+
 # Trade Me Motors — integration report
 
 _Investigated 2026-11-30 (NZDT). Status: **no authorised automated Trade Me integration exists yet.** The app does not

@@ -175,7 +175,15 @@ def build_providers(settings: Settings) -> list[Provider]:
     if settings.trademe_imap_user and settings.trademe_imap_password:
         from acf.providers.trademe_email import TradeMeEmail
 
-        out.append(TradeMeEmail(settings.trademe_imap_host, settings.trademe_imap_user, settings.trademe_imap_password))
+        out.append(
+            TradeMeEmail(
+                settings.trademe_imap_host,
+                settings.trademe_imap_user,
+                settings.trademe_imap_password,
+                archive=settings.trademe_archive,
+                trash_mode=settings.trademe_trash_mode,
+            )
+        )
     if "fixture" in wanted:
         if not settings.allow_fixture_provider:
             raise RuntimeError("fixture provider requested but ACF_ALLOW_FIXTURE_PROVIDER is not set")

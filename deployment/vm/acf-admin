@@ -57,7 +57,17 @@ case "${1:-}" in
       trademe-check) run_cli trademe-check --days "${3:-7}" ;;
       collect) run_cli collect ;;
       app-status) run_cli status ;;
-      *) echo "acf-admin ci: allowed: trademe-check [days] | collect | app-status" >&2; exit 2 ;;
+      tools-version)
+        # are the installed root tools identical to the running release's copies? (stale-tool detection)
+        for f in acf-deploy acf-admin; do
+          rel="$OPT/current/deployment/vm/$f"
+          inst=$(sha256sum "/usr/local/sbin/$f" 2>/dev/null | cut -c1-16)
+          want=$(sha256sum "$rel" 2>/dev/null | cut -c1-16)
+          if [ -n "$inst" ] && [ "$inst" = "$want" ]; then echo "$f: in sync with $(readlink "$OPT/current" | xargs -r basename) ($inst)"
+          else echo "$f: STALE (installed ${inst:-missing}, release ${want:-missing})"; fi
+        done
+        ;;
+      *) echo "acf-admin ci: allowed: trademe-check [days] | collect | app-status | tools-version" >&2; exit 2 ;;
     esac
     ;;
   logs) journalctl -u acf-api -u acf-worker -u acf-backup --since "-1 day" --no-pager | tail -200 ;;

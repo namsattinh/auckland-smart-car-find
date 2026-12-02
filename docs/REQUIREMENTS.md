@@ -115,3 +115,38 @@ Cách hiểu đã triển khai (v3.1.0): nước sản xuất = quê hương c�
 > Provide a single-line PowerShell command for exporting the project and another for importing ChatGPT updates.
 
 Triển khai: `tools/transfer/` (README.md trong thư mục đó).
+
+## v3.3.0 requirements (owner, 2026-12-03, `ACF_v3.3.0_REQUIREMENTS.txt` + `ACF_TRADEME_PATCH.zip`)
+Summary of the owner's document (where each item is implemented in brackets):
+- **P0 Trade Me e-mail.**
+  - Use the existing, working Gmail configuration.
+  - Real sender `motors-favourites@mail.trademe.co.nz`; subject "Latest listings in …".
+  - Parse the HTML cards: title, year, km, fuel, body, location, price, link. Never guess a missing price.
+  - Never scrape or resolve `link.mail.trademe.co.nz` tracking links and never log tokens.
+  - Identify genuine alerts by sender, subject and authentication, filtered on the IMAP server.
+  - Dedupe by listing id, otherwise by a conservative identity that ignores the closing time. Repeated refreshes must be idempotent.
+  - Refresh Now reads new alerts. A late-arrival poll ingests alerts after the daily run (bounded retries, no duplicate report).
+  - E-mail-only cars are at most Potential, with the 26-hour freshness rule.
+  - [providers/trademe_email.py, worker.poll_mail, pipeline]
+- **P1 Gmail clean-up.**
+  - After durable storage of a parsed alert: label `CarFinder/Processed` and archive. Failed or partial alerts stay in the Inbox.
+  - Durable message tracking, so retries are safe.
+  - After 30 days, move only verified processed alerts to Trash; never delete permanently; never touch other mail.
+  - Audit counts; dry-run before enabling. [trademe_messages table, `ACF_TRADEME_TRASH_MODE`]
+- **P1 App and matching.**
+  - Default max price NZD 35,000 (preserve the user's settings).
+  - Auckland, used, 2016+, HEV/PHEV, 5–7 seats.
+  - Default bodies Hatchback, Station Wagon, RV/SUV, still ≥ 2013 Evoque in size.
+  - Touchscreen, ACC, BSM and AEB mandatory; LDW/LKA bonuses.
+  - Lists: Confirmed ≤ 5, Potential ≤ 10, My Car Search unlimited.
+  - Source diagnostics: last run vs stored totals, incoming Trade Me e-mail vs outgoing report, no tokens.
+  - History timestamps in Pacific/Auckland with DST (storage UTC).
+  - No report on manual refresh.
+  - Updated Guide, endpoint, README and docs.
+  - The stale `acf-admin` fixed and verified by CI/CD.
+  - [filters.py, matching.py, api.py `/diagnostics`, app History/Guide, acf-admin `tools-version`]
+- **Validation and deployment.**
+  - All tests, lint, Flutter tests/build, security checks and CI.
+  - Back up before migrations; do not deploy on failing checks.
+  - Verify real IMAP ingestion, production health, diagnostics, APK and settings.
+  - Final consolidated report.

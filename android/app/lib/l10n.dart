@@ -22,7 +22,9 @@ class L {
   static const _choiceVi = {
     // body styles
     'suv_evoque': 'SUV ≥ Evoque (SUV hoặc xe tương đương, cỡ ít nhất bằng Range Rover Evoque 2013 TD4)',
-    'suv': 'RV/SUV (mọi cỡ)',
+    'suv': 'RV/SUV',
+    'evoque': 'Ít nhất bằng Range Rover Evoque 2013 (chiều dài và chiều dài cơ sở)',
+    'any': 'Mọi kích thước',
     'station_wagon': 'Station wagon',
     'hatchback': 'Hatchback',
     'sedan': 'Sedan',

@@ -114,7 +114,13 @@ class Worker:
         try:
             # Snapshot saved searches on the owning thread; provider workers only read the snapshot.
             extra_tracked = mysearch.make_tracker(self.conn)
-            if kind == "manual":
+            if kind == "mail":
+                # late-arrival Trade Me alerts: ingest only the mailbox (no dealer sites, no email report)
+                mail = [p for p in self.providers if hasattr(p, "record_and_cleanup")]
+                run_id = pipeline.run_collection(
+                    self.conn, self.s, mail, kind="mail", now_fn=self.now, job_progress=prog, extra_tracked=extra_tracked
+                )
+            elif kind == "manual":
                 # Refresh Now: re-check the tracked listings only (no discovery, no full scan, no email)
                 run_id = pipeline.recheck_tracked(
                     self.conn, self.s, self.providers, now_fn=self.now, job_progress=prog, extra_tracked=extra_tracked
@@ -161,7 +167,7 @@ class Worker:
     # ---- daily report -------------------------------------------------------------------------
     def _durations(self) -> list[float]:
         rows = self.conn.execute(
-            "SELECT started_at, finished_at FROM collection_runs WHERE finished_at IS NOT NULL AND status!='failed' AND kind NOT IN ('quick','refresh') ORDER BY id DESC LIMIT 7"
+            "SELECT started_at, finished_at FROM collection_runs WHERE finished_at IS NOT NULL AND status!='failed' AND kind NOT IN ('quick','refresh','mail') ORDER BY id DESC LIMIT 7"
         ).fetchall()
         return [(db.parse_iso(f) - db.parse_iso(s)).total_seconds() for s, f in rows][::-1]
 
@@ -341,12 +347,52 @@ class Worker:
             pipeline.revalidate_listings(self.conn, self.s, self.providers, todo, self.now)
             checked.update(todo)
 
+    # ---- Trade Me late-arrival poll -------------------------------------------------------------------
+    def poll_mail(self) -> str | None:
+        """Every ACF_TRADEME_POLL_MIN minutes: header-only check of the alert mailbox; when a genuine, unprocessed
+        Trade Me alert is waiting (e.g. it arrived after the daily run), ingest it at once. Failed alerts are retried
+        at most MAX_ATTEMPTS times. Never sends an email report."""
+        mail = [p for p in self.providers if hasattr(p, "pending_count")]
+        if not mail:
+            return None
+        now = self.now()
+        last = db.parse_iso(db.kv_get(self.conn, "trademe_last_poll"))
+        if last is not None and (now - last).total_seconds() < self.s.trademe_poll_minutes * 60:
+            return None
+        if self.conn.execute("SELECT 1 FROM scheduled_jobs WHERE status IN ('queued','running')").fetchone():
+            return None
+        try:
+            pending = mail[0].pending_count(self.conn)
+            result = {"at": db.iso(now), "pending": pending}
+        except Exception as e:  # noqa: BLE001 - mailbox down: try again next poll
+            pending, result = 0, {"at": db.iso(now), "error": type(e).__name__}
+        with db.tx(self.conn):
+            db.kv_set(self.conn, "trademe_last_poll", db.iso(now))
+            db.kv_set(self.conn, "trademe_last_poll_result", result)
+        if not pending:
+            return None
+        jid = str(uuid.uuid4())
+        with db.tx(self.conn):
+            self.conn.execute(
+                "INSERT INTO scheduled_jobs(id, kind, status, requested_at, progress) VALUES (?,?,?,?,?)",
+                (jid, "mail_poll", "queued", db.now_iso(), "Queued"),
+            )
+        try:
+            self.run_job(jid, "mail")
+        except JobBusy:
+            return None
+        return jid
+
     def tick(self) -> None:
         self.process_manual()
         try:
             self.tick_daily()
         except Exception:
             log.exception("daily tick failed")
+        try:
+            self.poll_mail()
+        except Exception:
+            log.exception("mail poll failed")
 
 
 def main() -> None:  # pragma: no cover - exercised on the VM

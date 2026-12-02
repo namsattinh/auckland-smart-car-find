@@ -272,6 +272,15 @@ class _CarsTabState extends State<CarsTab> {
           ),
           gap,
           MultiSelectField(
+            key: const Key('f-size'),
+            label: L.t('Size (all body styles)', 'Kích thước (mọi kiểu thân xe)'),
+            choices: _tc(fi.minSizes),
+            selected: [f.minSize],
+            single: true,
+            onChanged: (v) => setState(() => f.minSize = v.isEmpty ? 'any' : v.first),
+          ),
+          gap,
+          MultiSelectField(
             key: const Key('f-seats'),
             label: L.t('Seats', 'Số chỗ'),
             choices: fi.seats,

@@ -1,5 +1,33 @@
 # Changelog
 
+## v3.3.0 — 2026-12-03 (Trade Me alert e-mails live, mailbox clean-up, diagnostics)
+- **Trade Me alert e-mails** (`providers/trademe_email.py`): parses the current card layout of the saved-search
+  e-mail (title, year, km, fuel, body, location, price, link; struck-out old prices ignored; a missing price is never
+  guessed, so such a car is not shown) and still the older direct-link layout.
+  - Only genuine alerts are read: Trade Me sender (`motors-favourites@mail.trademe.co.nz`, `favourites@trademe.co.nz`),
+    a "Latest/New listings" subject and Gmail's own Authentication-Results (DKIM or DMARC pass for trademe.co.nz).
+  - The IMAP search runs on the server (SINCE + FROM), headers are read first, bodies only for matching messages.
+  - Identity: the Trade Me listing id when the e-mail shows one, otherwise a conservative hash of title, year, km, body,
+    fuel and location. The closing time, price and tracking token are excluded, so a re-sent alert updates the same car.
+  - Tracking links stay as received; the server never opens or resolves them and never logs them.
+- **Mailbox clean-up** (table `trademe_messages`, migration 0008): after the cars of an alert are stored, the e-mail is
+  labelled `CarFinder/Processed` and archived. Failed or partly parsed e-mails stay in the Inbox and are retried at most
+  3 times. Processed e-mails older than 30 days may be moved to Gmail Trash, never deleted permanently. This step is
+  `ACF_TRADEME_TRASH_MODE=dry-run` by default (it only counts).
+- **Refresh Now** also reads new alert e-mails. A late-alert poll (`ACF_TRADEME_POLL_MIN`, 20 min) ingests alerts that
+  arrive after the daily search, without sending a report.
+- **Defaults:** maximum price NZD 35,000 for new installs (stored settings are kept); body styles Hatchback, Station
+  wagon and RV/SUV, with a separate **Size** rule (at least a 2013 Evoque, the default, or Any size) for every body style.
+  - A stored v3.2 default filter (`suv_evoque` only) moves to the new default body styles with the size rule kept.
+  - Other stored settings are unchanged.
+- **Diagnostics:** `GET /api/v1/diagnostics` and a History section. They show each source's last run against its stored
+  totals, Trade Me alert e-mails (incoming) apart from the daily report (outgoing), and never show links or credentials.
+- **History:** shows the start and finish time (Pacific/Auckland with DST, formatted by the server; storage stays UTC).
+- **Operations:**
+  - `acf-admin ci tools-version` checks that the installed VM tools match the release.
+  - The Deploy workflow and vm-e2e run it.
+  - CI and release builds use Google's Maven Central mirror (avoids HTTP 429).
+
 ## v3.2.2 — 2026-12-03 (operations; no app or matching change)
 - `acf-admin trademe-check [days]`: reads the Trade Me alert mailbox read-only (IMAP read-only, BODY.PEEK, no DB
   writes) and prints counts and the parsed public listing facts; never the mailbox address or password.

@@ -169,6 +169,39 @@ class _GuideTabState extends State<GuideTab> {
                   ),
             key: const Key('guide-trademe'),
           ),
+          if (i.trademeStatus == 'active')
+            b(
+              L.t(
+                'Trade Me alert e-mails are accepted only from Trade Me\'s own sender, with a Trade Me alert subject and a '
+                    'passed Gmail authentication check (DKIM/DMARC); other mail is never read or touched. Cars without a price '
+                    'in the e-mail are never given a guessed price and are not shown. The tracking links in the e-mail are '
+                    'never opened by the server; only you open them by tapping. The inbox is also checked every '
+                    '${i.trademe['poll_minutes'] ?? 20} minutes, so an alert that arrives after the daily search is still '
+                    'picked up (this never sends an extra report). Refresh Now also reads new alert e-mails.',
+                'Email cảnh báo Trade Me chỉ được nhận khi đúng người gửi của Trade Me, đúng tiêu đề cảnh báo và đã qua kiểm tra '
+                    'xác thực của Gmail (DKIM/DMARC); thư khác không bao giờ bị đọc hay thay đổi. Xe không có giá trong email sẽ '
+                    'không bị đoán giá và không được hiển thị. Máy chủ không bao giờ mở các đường link theo dõi trong email; chỉ '
+                    'bạn mở khi bấm vào. Hộp thư còn được kiểm tra mỗi ${i.trademe['poll_minutes'] ?? 20} phút, nên email đến sau '
+                    'lần tìm hằng ngày vẫn được xử lý (không gửi thêm báo cáo). Nút Làm mới cũng đọc email cảnh báo mới.',
+              ),
+              key: const Key('guide-trademe-rules'),
+            ),
+          if (i.trademeStatus == 'active')
+            b(
+              L.t(
+                'Mailbox clean-up: after the cars from an alert e-mail are safely saved, the e-mail gets the label '
+                    '"${i.trademe['processed_label'] ?? 'CarFinder/Processed'}" and is archived (it leaves the Inbox, nothing is '
+                    'deleted). E-mails that failed stay in the Inbox. Processed e-mails older than '
+                    '${i.trademe['trash_after_days'] ?? 30} days may be moved to Gmail Trash (never deleted permanently); this '
+                    'step is currently ${i.trademe['trash_mode'] == 'on' ? 'ON' : 'in test mode only (counts, moves nothing)'}.',
+                'Dọn hộp thư: sau khi xe trong một email cảnh báo đã được lưu an toàn, email được gắn nhãn '
+                    '"${i.trademe['processed_label'] ?? 'CarFinder/Processed'}" và lưu trữ (rời khỏi Hộp thư đến, không xoá gì). '
+                    'Email xử lý lỗi vẫn ở Hộp thư đến. Email đã xử lý quá ${i.trademe['trash_after_days'] ?? 30} ngày có thể được '
+                    'chuyển vào Thùng rác của Gmail (không bao giờ xoá vĩnh viễn); bước này hiện '
+                    '${i.trademe['trash_mode'] == 'on' ? 'ĐANG BẬT' : 'chỉ chạy thử (chỉ đếm, không chuyển thư nào)'}.',
+              ),
+              key: const Key('guide-trademe-cleanup'),
+            ),
           if (others.isNotEmpty)
             p(
               L.t(
@@ -263,10 +296,12 @@ class _GuideTabState extends State<GuideTab> {
           if (ref['name'] != null)
             b(
               L.t(
-                '"SUV ≥ Evoque" means an SUV (or equivalent) with length ≥ ${ref['length_mm']} mm AND wheelbase '
-                    '≥ ${ref['wheelbase_mm']} mm, the size of a ${ref['name']} or larger (official figures).',
-                '"SUV ≥ Evoque" nghĩa là SUV (hoặc xe tương đương) có chiều dài ≥ ${ref['length_mm']} mm VÀ chiều dài cơ sở '
-                    '≥ ${ref['wheelbase_mm']} mm, bằng hoặc lớn hơn ${ref['name']} (số liệu từ tài liệu chính thức).',
+                'Size "at least Evoque" applies to every selected body style (Hatchback, Station Wagon, RV/SUV by default): '
+                    'length ≥ ${ref['length_mm']} mm AND wheelbase ≥ ${ref['wheelbase_mm']} mm, the size of a ${ref['name']} or '
+                    'larger (official figures). A car whose size is not known yet is at most "Potential".',
+                'Kích thước "ít nhất bằng Evoque" áp dụng cho mọi kiểu thân xe đã chọn (mặc định Hatchback, Station Wagon, '
+                    'RV/SUV): chiều dài ≥ ${ref['length_mm']} mm VÀ chiều dài cơ sở ≥ ${ref['wheelbase_mm']} mm, bằng hoặc lớn hơn '
+                    '${ref['name']} (số liệu từ tài liệu chính thức). Xe chưa biết kích thước chỉ ở mức "Gần đạt".',
               ),
             ),
           b(

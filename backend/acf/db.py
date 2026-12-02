@@ -106,7 +106,7 @@ def schema_version(conn: sqlite3.Connection) -> int:
 
 def _seed(conn: sqlite3.Connection) -> None:
     conn.execute(
-        "INSERT OR IGNORE INTO user_settings (id, max_price_nzd, delivery_time, auto_enabled, updated_at) VALUES (1, 30000, '08:00', 1, ?)",
+        "INSERT OR IGNORE INTO user_settings (id, max_price_nzd, delivery_time, auto_enabled, updated_at) VALUES (1, 35000, '08:00', 1, ?)",
         (now_iso(),),
     )
 

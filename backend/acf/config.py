@@ -80,6 +80,10 @@ class Settings:
     trademe_imap_host: str = field(default_factory=lambda: _env("ACF_TRADEME_IMAP_HOST", "imap.gmail.com"))  # type: ignore[arg-type]
     trademe_imap_user: str | None = field(default_factory=lambda: _env("ACF_TRADEME_IMAP_USER"))
     trademe_imap_password: str | None = field(default_factory=lambda: _env("ACF_TRADEME_IMAP_PASSWORD"), repr=False)
+    # mailbox housekeeping (v3.3.0): label CarFinder/Processed + archive after durable storage; 30-day trash mode
+    trademe_archive: bool = field(default_factory=lambda: _bool("ACF_TRADEME_ARCHIVE", True))
+    trademe_trash_mode: str = field(default_factory=lambda: (_env("ACF_TRADEME_TRASH_MODE", "dry-run") or "dry-run").lower())
+    trademe_poll_minutes: int = field(default_factory=lambda: max(5, _int("ACF_TRADEME_POLL_MIN", 20)))
     allow_fixture_provider: bool = field(default_factory=lambda: _bool("ACF_ALLOW_FIXTURE_PROVIDER", False))
 
     @property
