@@ -106,7 +106,7 @@ jobs:
           foreach ($z in Get-ChildItem $tmp -Filter *.zip) {
             git switch -q {{DEFAULT_BRANCH}}
             # tests run in the CI workflow for the pushed branch (dispatched below)
-            ./tools/transfer/Import-Project.ps1 -Package $z.FullName -SkipTests -Push
+            ./tools/transfer/Import-Project.ps1 -Package $z.FullName -SkipTests -Push -Stay
             if ($LASTEXITCODE -ne 0) { $failed++; continue }
             $branch = git rev-parse --abbrev-ref HEAD
             gh workflow run '{{CI_WORKFLOW}}' --ref $branch
