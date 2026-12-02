@@ -27,7 +27,7 @@ import time
 import uuid
 from datetime import datetime, timedelta
 
-from acf import db, emailer, pipeline, timeutil
+from acf import db, emailer, mysearch, pipeline, timeutil
 from acf.config import Settings, get_settings
 from acf.providers.base import Provider
 from acf.providers.registry import build_providers
@@ -112,10 +112,12 @@ class Worker:
         names = {p.id: p.name for p in self.providers}
         prog = JobProgress(self.s.db_path, jid, "refresh" if kind == "manual" else "collection", names)
         try:
+            # Snapshot saved searches on the owning thread; provider workers only read the snapshot.
+            extra_tracked = mysearch.make_tracker(self.conn)
             if kind == "manual":
                 # Refresh Now: re-check the tracked listings only (no discovery, no full scan, no email)
                 run_id = pipeline.recheck_tracked(
-                    self.conn, self.s, self.providers, now_fn=self.now, job_progress=prog, extra_tracked=self.extra_tracked
+                    self.conn, self.s, self.providers, now_fn=self.now, job_progress=prog, extra_tracked=extra_tracked
                 )
             else:
                 run_id = pipeline.run_collection(
@@ -126,7 +128,7 @@ class Worker:
                     report_date=report_date,
                     now_fn=self.now,
                     job_progress=prog,
-                    extra_tracked=self.extra_tracked,
+                    extra_tracked=extra_tracked,
                 )
             st = self.conn.execute("SELECT status, error FROM collection_runs WHERE id=?", (run_id,)).fetchone()
             with db.tx(self.conn):
@@ -143,12 +145,6 @@ class Worker:
                     (db.now_iso(), f"{type(e).__name__}: {e}"[:500], jid),
                 )
             return None
-
-    def extra_tracked(self, row) -> bool:
-        """Hook for My Car Search: listings matching an enabled saved search stay tracked (acf.mysearch)."""
-        from acf import mysearch
-
-        return mysearch.tracked_by_any(self.conn, row)
 
     def process_manual(self) -> bool:
         r = self.conn.execute(

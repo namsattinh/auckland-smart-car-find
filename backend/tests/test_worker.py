@@ -381,3 +381,25 @@ def test_quick_or_refresh_runs_do_not_shorten_the_daily_lead_time(conn, settings
         clock.advance(minutes=5)
         _refresh(conn, w)
     assert len(w._durations()) == 1  # only the automatic search counts
+
+
+def test_daily_collection_rechecks_existing_custom_search_listing(conn, settings, clock):
+    from acf import mysearch, pipeline
+    from acf.providers.fixture import FixtureProvider
+    from acf.synthetic import SyntheticSite
+    from tests.conftest import good_car
+
+    car = good_car(make="Mazda", model="CX-5", variant="25S", fuel="Petrol", colour="RED")
+    site = SyntheticSite([car])
+    provider = FixtureProvider(site)
+    pipeline.run_collection(conn, settings, [provider], kind="scheduled", now_fn=clock)
+    row = conn.execute("SELECT classification FROM vehicle_matching_results").fetchone()
+    assert row[0] == "rejected"
+    mysearch.save(conn, {"name": "Custom Mazda", "make": "Mazda"})
+    car.price = 24000
+    clock.t = datetime(2026, 12, 1, 19, 0, tzinfo=UTC)
+    w = mk(conn, settings, provider, clock)
+    w.tick()
+    run = conn.execute("SELECT status, error FROM collection_runs ORDER BY id DESC LIMIT 1").fetchone()
+    assert run[0] == "succeeded", run[1]
+    assert conn.execute("SELECT price_nzd FROM vehicle_listings").fetchone()[0] == 24000

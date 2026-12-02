@@ -15,14 +15,12 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
   three lists, My Car Search, Refresh Now with progress/ETA, incremental daily search, Trade Me e-mail provider, Guide.
 
 ## Unfinished work (exact state)
-- Production daily collection of 2026-12-02 07:13 NZDT (18:13 UTC) **failed**; cause unknown (VM logs not readable
-  from CI). The same collection run on real data in the development sandbox succeeded (124 s, 71 MB). Waiting for the
-  owner's screenshot of the History tab row (it shows the error text).
+- Production daily collection of 2026-12-02 07:13 NZDT failed with SQLite thread-affinity errors for all three dealer sources (owner History screenshot). Root cause reproduced locally: Worker.extra_tracked queried the main-thread connection from provider threads. Worker.run_job now builds mysearch.make_tracker on the owning thread and passes the in-memory predicate to both collection paths. Saved searches are snapshotted at job start. New regression test reproduces the failure before the fix and passes after it. Full backend suite: 229 passed (Python 3.13.5). Ruff unavailable locally; Android unchanged and not tested. Import, CI, release and production verification remain pending.
 - Two potential cars (Corolla Fielder Hybrid with dealer body "Rv/suv", Jeep Renegade 4xe) are probably smaller than
   the Evoque but have no cited dimensions yet.
 
 ## Next steps
-1. Read the error of the failed 07:13 collection (owner screenshot or `sudo acf-admin status`) and fix it.
+1. Integrate the validated import branch, release through normal CI, and verify a real scheduled/full collection on production. Do not resend the failed daily email automatically.
 2. Owner actions below (Trade Me Gmail, VM tool update, email recipient).
 3. Knowledge: cited dimensions for more models (Corolla Fielder, Jeep Renegade, Haval H6), cited reliability/cost
    data for the score.
@@ -48,13 +46,13 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
 |---|---|
 | Project | Auckland Smart Car Finder |
 | Version | 3.2.0 |
-| Branch / commit | `main` / `b406eab73c69` |
-| Working tree | 6 uncommitted change(s) (unfinished work is included in exports) |
-| Open tasks | 10 (done: 4) |
-| Updated | 2026-12-02 00:10 UTC - kit verified |
+| Branch / commit | `chatgpt/import-20261202-133915` / `c257a2a080e8` |
+| Working tree | 4 uncommitted change(s) (unfinished work is included in exports) |
+| Open tasks | 10 (done: 5) |
+| Updated | 2026-12-02 00:39 UTC - import 20261202-133915 |
 
 **Open tasks (from TASKS.md):**
-- [ ] Find and fix the cause of the failed production daily collection on 2026-12-02 07:13 NZDT (18:13 UTC); needs the error text from the app's History tab or `sudo acf-admin status`.
+- [ ] Import, validate in CI, release and verify the daily collection SQLite fix on production (next scheduled run or controlled full collection). Local backend tests: 229 passed; production not yet verified.
 - [ ] Owner: Trade Me — dedicated Gmail + App Password + Trade Me saved searches + `sudo acf-admin set-trademe-mail` on the VM; then validate the parser on the first real alert e-mail (format not yet verified).
 - [ ] Owner: reinstall the VM tools `acf-deploy` / `acf-admin` from `current/deployment/vm/` (pre-deploy backup and resource report in production).
 - [ ] Owner: add an email recipient in Settings; then verify a real email delivery.
@@ -66,7 +64,5 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
 - [ ] NASDAQ Scanner: install the transfer kit there from a NASDAQ session (`tools/transfer/Install-Transfer.ps1`); not done from this project because its rules forbid modifying the NASDAQ repo.
 
 **Tests:**
-Recorded 12/01/2026 23:42:55 (local run (Unix)):
-- **backend (pytest)**: passed - ........................................................................ [ 94%] | ............                                                             [100%] | 228 passed in 6.55s
-- **app (flutter test)**: passed - 00:09 +24: offline shows an error and retry, never fake data | 00:09 +25: revoked token returns to enrollment | 00:09 +26: All tests passed!
+- No test results recorded yet.
 <!-- AUTO:END snapshot -->

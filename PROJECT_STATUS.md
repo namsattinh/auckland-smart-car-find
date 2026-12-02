@@ -9,22 +9,21 @@ section.
 |---|---|
 | Project | Auckland Smart Car Finder |
 | Version | 3.2.0 |
-| Branch / commit | `main` / `b406eab73c69` |
-| Working tree | 6 uncommitted change(s) (unfinished work is included in exports) |
-| Open tasks | 10 (done: 4) |
-| Updated | 2026-12-02 00:10 UTC - kit verified |
+| Branch / commit | `chatgpt/import-20261202-133915` / `c257a2a080e8` |
+| Working tree | 4 uncommitted change(s) (unfinished work is included in exports) |
+| Open tasks | 10 (done: 5) |
+| Updated | 2026-12-02 00:39 UTC - import 20261202-133915 |
 <!-- AUTO:END snapshot -->
 
 ## Tests
 <!-- AUTO:BEGIN tests -->
-Recorded 12/01/2026 23:42:55 (local run (Unix)):
-- **backend (pytest)**: passed - ........................................................................ [ 94%] | ............                                                             [100%] | 228 passed in 6.55s
-- **app (flutter test)**: passed - 00:09 +24: offline shows an error and retry, never fake data | 00:09 +25: revoked token returns to enrollment | 00:09 +26: All tests passed!
+- No test results recorded yet.
 <!-- AUTO:END tests -->
 
 ## Recent commits
 <!-- AUTO:BEGIN commits -->
 ```
+c257a2a 2026-12-02 Transfer kit: import commits only its own files (never other untracked files); lint in the import tests; ChatGPT formatting rules; test report
 b406eab 2026-12-02 Transfer workflow: stay on the import branch so CI is started for it
 c370a00 2026-12-02 Transfer: consume ChatGPT package(s) from the inbox
 1b91bbb 2026-12-02 Transfer e2e test: simulated ChatGPT upload to transfer/inbox (browser path)
@@ -36,7 +35,6 @@ a64d7dc 2026-12-02 Transfer workflow: export records the branch and exactly the 
 b03acb8 2026-12-01 App: braces for analyzer (flutter analyze clean)
 d54e6da 2026-12-01 v3.2.0: app language English/Vietnamese (default English); Body label no longer clipped; km filter Min:/Max: entered in a dialog
 fab9d9f 2026-12-01 v3.1.0: Cars-tab filters for country of origin (brand home region, default Europe/Japan/Korea) and engine size (single choice, at least; default 2.0 L)
-2476d2e 2026-12-01 CI/release: retry the APK build after Maven Central 429 responses; TXT notes v3.0.1 in production
 ```
 <!-- AUTO:END commits -->
 
