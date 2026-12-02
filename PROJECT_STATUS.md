@@ -9,10 +9,10 @@ section.
 |---|---|
 | Project | Auckland Smart Car Finder |
 | Version | 3.2.0 |
-| Branch / commit | `main` / `54eb00b8e2c0` |
-| Working tree | 6 uncommitted change(s) (unfinished work is included in exports) |
+| Branch / commit | `main` / `3aa1a217c175` |
+| Working tree | 3 uncommitted change(s) (unfinished work is included in exports) |
 | Open tasks | 10 (done: 4) |
-| Updated | 2026-12-01 23:56 UTC - kit tests ascii |
+| Updated | 2026-12-02 00:00 UTC - ci export fixes |
 <!-- AUTO:END snapshot -->
 
 ## Tests
@@ -25,6 +25,8 @@ Recorded 12/01/2026 23:42:55 (local run (Unix)):
 ## Recent commits
 <!-- AUTO:BEGIN commits -->
 ```
+3aa1a21 2026-12-01 Transfer kit tests: list files the 5.1-compatible way
+08f243c 2026-12-01 Transfer kit: ASCII-only scripts (Windows PowerShell 5.1 reads BOM-less files as ANSI) + guard test; matrix fail-fast off
 54eb00b 2026-12-01 Transfer workflow: no expression in 'shell' (GitHub rejected the file); explicit PowerShell 7 / 5.1 steps
 8f84233 2026-12-01 Dual AI Project Transfer kit (Claude Code <-> ChatGPT): export/import/save-progress/install, managed docs, Transfer workflow
 b03acb8 2026-12-01 App: braces for analyzer (flutter analyze clean)
@@ -35,8 +37,6 @@ b266e6b 2026-12-01 v3.0.1: record listings deferred by the per-run batch bound; 
 98e2e09 2026-12-01 v3.0.0: docs synced to the complete requirements; Andrew Simms fuel fallback from the dealer title; cited GWM Haval H6 HEV rule; Armstrong's and Mitsubishi NZ recorded as unavailable; installer retries the uv download
 cd91be5 2026-12-01 App: Cars filter check-box lists + Update, live progress/ETA per source, three lists with score/evidence, My Car Search tab, Guide tab (VI, live data), author marquee, smooth refresh; history shows duration
 c3ff78f 2026-12-01 Guide data: /about returns live filters, fixed rules, source reasons, Trade Me status and timings
-c26431e 2026-12-01 Trade Me e-mail alerts provider; pre-deploy backup + restore drill; version-matched rollback; resource report
-5c22f85 2026-12-01 My Car Search backend: saved searches, catalogue, matches, email section, pre-send re-check of emailed cars
 ```
 <!-- AUTO:END commits -->
 

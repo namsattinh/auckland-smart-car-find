@@ -97,5 +97,5 @@ from `main` after all CI checks pass — an import never deploys.
 <!-- AUTO:END transfer-protocol -->
 
 <!-- AUTO:BEGIN project-facts -->
-Project: Auckland Smart Car Finder | Version: 3.2.0 | Branch: `main` | Open tasks: 10 | Updated: 2026-12-01 23:56 UTC
+Project: Auckland Smart Car Finder | Version: 3.2.0 | Branch: `main` | Open tasks: 10 | Updated: 2026-12-02 00:00 UTC
 <!-- AUTO:END project-facts -->

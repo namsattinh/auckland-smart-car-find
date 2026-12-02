@@ -184,6 +184,7 @@ function Get-GitFacts([string]$Root) {
   $branch = (Invoke-Git $Root @('rev-parse', '--abbrev-ref', 'HEAD') -AllowFail).Out | Select-Object -First 1
   $commit = (Invoke-Git $Root @('rev-parse', 'HEAD') -AllowFail).Out | Select-Object -First 1
   if (-not $branch) { $branch = ((Invoke-Git $Root @('symbolic-ref', '--short', 'HEAD') -AllowFail).Out | Select-Object -First 1) }
+  if ((-not $branch -or $branch -eq 'HEAD') -and $env:TRANSFER_BRANCH) { $branch = $env:TRANSFER_BRANCH }   # detached checkout in CI
   if (-not $branch) { $branch = 'none' }
   if (-not $commit) { $commit = 'none (no commits yet)' }
   $dirty = @((Invoke-Git $Root @('-c', 'core.quotepath=off', 'status', '--porcelain') -AllowFail).Out | Where-Object { $_ })

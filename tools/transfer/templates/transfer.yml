@@ -56,14 +56,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          SUITE: ${{ github.event.workflow_run.check_suite_id }}
         run: |
           mkdir -p transfer-out
-          gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?per_page=100" \
-            --jq '{results: [.check_runs[] | select(.app.slug == "github-actions") | {name: .name, status: (.conclusion // .status), detail: ("GitHub check " + (.completed_at // "running")), seconds: 0}]}' \
+          # exactly the jobs of the CI run that triggered this export (or all checks of the commit when run by hand)
+          if [ -n "$SUITE" ]; then url="repos/$GITHUB_REPOSITORY/check-suites/$SUITE/check-runs?per_page=100"; else url="repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?per_page=100"; fi
+          gh api "$url" \
+            --jq '{results: [.check_runs[] | {name: ("CI: " + .name), status: (.conclusion // .status), detail: ("GitHub Actions, " + (.completed_at // "running")), seconds: 0}]}' \
             > transfer-out/ci-results.json
           cat transfer-out/ci-results.json
       - name: Build PROJECT_TRANSFER.zip
         shell: pwsh
+        env:
+          TRANSFER_BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
         run: ./tools/transfer/Export-Project.ps1 -NoDocUpdate -TestResultsJson transfer-out/ci-results.json -OutFile transfer-out/PROJECT_TRANSFER.zip -Note "CI export"
       - uses: actions/upload-artifact@v4
         with:
