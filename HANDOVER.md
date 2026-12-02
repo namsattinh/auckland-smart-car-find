@@ -3,11 +3,9 @@
 Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. Detailed history: `PROJECT_HANDOVER.md`,
 `CHANGELOG.md`; full implementation description: `docs/ACF_cach_hoat_dong_latest.txt`.
 
-## Branch and commit (handover to ChatGPT, 2026-12-03)
-- Backup branch: `wip/v3.3.1-handover` on GitHub. It holds local commits `19ef7c2` and `2ac80f5` plus this handover commit.
-- `main` on GitHub is at `0ac70f1` (v3.3.1 archive fix only). **Not merged, not released, not deployed.**
-- Version in code: 3.3.1 (`backend/acf/__init__.py`, `pubspec 3.3.1+30301`). Tag `v3.3.1` does not exist:
-  its release run was cancelled.
+## Branch and commit (2026-12-03, Claude resumed after ChatGPT could not reach GitHub)
+- `main` holds all v3.3.1 work: the archive fix, all saved-search alerts merged, strict dedupe, Southern Autos,
+  the `refresh` admin/Deploy action and the mailbox clean-up turned on. Release and deploy follow from CI.
 
 ## Production deployment status
 - The VM runs **v3.3.0** (deployed 2026-12-02 22:06 UTC, schema 8). Pre-deploy backup and restore drill ok;

@@ -76,7 +76,7 @@ if [ ! -f "$ETC/acf.env" ]; then
   cat > "$ETC/acf.env" <<EOF
 ACF_DB_PATH=$VAR/acf.db
 ACF_BACKUP_DIR=$VAR/backups
-ACF_PROVIDERS=twocheapcars,hyundainz,andrewsimms
+ACF_PROVIDERS=twocheapcars,hyundainz,andrewsimms,southernautos
 EOF
 fi
 chmod 0640 "$ETC/acf.env" && chown root:acf "$ETC/acf.env"

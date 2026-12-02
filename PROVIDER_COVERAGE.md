@@ -23,6 +23,8 @@ people movers, sedans). One duplicate (same VIN at two sources) was merged.
 
 ## Summary
 
+_Re-verified 2026-12-03: AutoTrader NZ (browser-only personal-use terms), Toyota/Lexus NZ (bots forbidden "for any purpose"), Honda NZ (HTTP 403 bot protection), Mitsubishi NZ (no national used listing, 404), Kia NZ (dealers only), Turners and Driven (terms unchanged: no automated collection). Update frequency of working sources: dealer sites are re-read by the daily search and by Refresh Now; Trade Me alerts arrive when Trade Me sends them and are read every poll and by Refresh Now. Missing prices on Trade Me alert cards: no authorised source exists (the API is unavailable and trademe.co.nz is never requested), so they stay unknown and such cars are not shown._
+
 | Source | Integration | Status | Authorization / cost | Basis (evidence) |
 |---|---|---|---|---|
 | **2 Cheap Cars** (2cheapcars.co.nz) | Public inventory sitemap + listing pages | **Working** | None / $0 | robots.txt `User-agent: *` allows `/car/` pages and advertises `sitemap-inventory.xml`. The site publishes no website terms of use (only a privacy policy and finance T&Cs); no clause forbidding automated access was found. We send at most 1 request every 3 s with an identifying User-Agent. |
@@ -45,6 +47,10 @@ people movers, sedans). One duplicate (same VIN at two sources) was merged.
 | Armstrong's Motor Group (armstrongs.co.nz; incl. Auckland City Toyota, Armstrong's Mazda/Nissan/Peugeot Auckland) | — | **Unavailable** (checked 2026-12-01) | Written consent | robots.txt allows crawling and publishes a vehicle sitemap, but the Terms of use 2.5(d)–(e) forbid "systematic or automated data collection activities (including … scraping, data mining, data extraction and data harvesting)" and access "using any robot, spider or other automated means" without express written consent. |
 | Mitsubishi Motors NZ (mmnz.co.nz) | — | Not applicable (checked 2026-12-01) | — | No national used-vehicle listing (/used-vehicles/, /diamond-approved/ → 404); used Mitsubishis are listed by dealers. |
 | Trade Me via the owner's saved-search alert e-mails | IMAP of a dedicated Gmail (owner's alerts only; label + archive after storing) | **Working (v3.3.0); partial: at most 10 cars per alert e-mail, all alerts of all saved searches are merged** | Owner's own e-mails; $0 | trademe.co.nz is never requested; tracking links are never opened. Listings are at most "potential" (availability cannot be re-checked). TRADEME_INTEGRATION_REPORT.md |
+| **Southern Autos** (southernautos.co.nz, Botany; multi-brand used stock) | AutoPlay used-stock list + listing pages with schema.org JSON-LD (same platform as Andrew Simms) | **Working (added 2026-12-03)** | None / $0 | robots.txt allows `/stock`; no website terms of use found (checked 2026-12-03). Live run: 23 used cars, all ACTIVE, each with VIN and plate; mostly petrol Suzuki, a few diesel; drive-away price. ≤ 1 request / 3 s. |
+| Enterprise Cars (enterprisecars.co.nz) | — | **Not used** (checked 2026-12-03) | — | robots.txt disallows the ClaudeBot / anthropic-ai user agents; respected. |
+| 13Autos (New Lynn) | — | Candidate (checked 2026-12-03) | — | Autostock platform, robots.txt allows all; stock is mostly older than the 2016 default; not implemented yet. |
+| GVI (EV specialist) | — | Candidate (checked 2026-12-03) | — | Mostly battery-electric stock (outside the default HEV/PHEV filter); not implemented. |
 
 Machine-readable copy: `GET /api/v1/providers` (from `backend/acf/providers/registry.py`).
 

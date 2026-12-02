@@ -156,12 +156,15 @@ Trade Me e-mail listings and "New" condition (no current source lists new cars) 
 
 Every check is stored (`listing_verifications`) with time, HTTP status, final URL, outcome and price changes. Price changes also create an `application_events` row. Online verification shows the listing was live **when checked**; it cannot guarantee that the dealer still physically has the car.
 
-## Duplicates (`backend/acf/dedup.py`)
-- Exact match: same VIN or same plate.
-- Fuzzy match, only across different sources:
+## Duplicates (`backend/acf/dedup.py`; strict since v3.3.1)
+- A matching VIN merges two listings, unless their plates conflict (then they are never merged).
+- A matching plate merges two listings, unless their VINs conflict.
+- Two listings from the same source are never merged (a dealer with two stock numbers has two cars).
+- Without VIN or plate, listings from different sources merge only when all of these hold:
   - same make, model and year;
-  - odometer within max(300 km, 0.5 %);
-  - price within 10 %;
-  - colours equal when both are known.
-- The same dealer with different stock numbers is never merged.
+  - both odometers are known and within 100 km of each other;
+  - the exact same advertised price, or the same known colour;
+  - no conflicting VIN, plate or colour.
+- A similar title, price or mileage alone never merges two cars.
+- Groups use complete linkage: every member must match every other member, so A≈B and B≈C never chain A to C.
 - Representative listing: active first, then most recently verified, then cheapest advertised price.

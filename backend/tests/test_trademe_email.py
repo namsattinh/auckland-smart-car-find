@@ -443,3 +443,27 @@ def test_cli_trademe_check_is_read_only_and_never_prints_links_or_secrets(settin
     assert "@tm" not in out  # message ids are not printed
     monkeypatch.setattr(cli, "get_settings", lambda: settings)
     assert cli.main(["trademe-check"]) == 2  # not configured
+
+
+def test_cli_refresh_runs_refresh_now_and_reads_new_alerts(settings, monkeypatch, capsys):
+    import json as _json
+
+    from acf import cli
+
+    p, box = _provider(_msg())
+    monkeypatch.setattr(cli, "build_providers", lambda s: [p])
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    assert cli.main(["refresh"]) == 0
+    run = _json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert run["kind"] == "refresh" and run["status"] in ("succeeded", "partial")
+    c = db.connect(settings.db_path)
+    assert c.execute("SELECT count(*) FROM vehicle_listings WHERE source_id='trademe_email'").fetchone()[0] == 10
+    assert c.execute("SELECT count(*) FROM daily_reports").fetchone()[0] == 0  # Refresh Now never sends a report
+    c.close()
+
+
+def test_trash_after_30_days_is_on_by_default_and_only_for_processed_alerts(monkeypatch):
+    from acf.config import Settings
+
+    monkeypatch.delenv("ACF_TRADEME_TRASH_MODE", raising=False)
+    assert Settings().trademe_trash_mode == "on"

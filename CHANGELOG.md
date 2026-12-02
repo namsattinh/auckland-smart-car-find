@@ -1,6 +1,16 @@
 # Changelog
 
 ## v3.3.1 — 2026-12-03 (production check fix + owner's additional Trade Me requirement)
+- **New source: Southern Autos** (Botany, AutoPlay platform like Andrew Simms; robots allows `/stock`, no terms found).
+  It is enabled by default, also on an existing VM whose `ACF_PROVIDERS` still lists the three earlier sources;
+  `-southernautos` disables it.
+- **Strict cross-provider dedupe:** VIN or plate decide; without them, make/model/year, odometers within 100 km and the
+  exact price or the same colour are all required; complete linkage (no chaining); never within one source.
+- **Mailbox clean-up is on by default** (`ACF_TRADEME_TRASH_MODE=on`): only alerts that were processed and archived
+  more than 30 days ago go to Gmail Trash (Gmail empties it after 30 more days); nothing else is touched.
+- `acf-admin refresh` and the Deploy workflow action `refresh` run the app's Refresh Now (re-check all tracked
+  listings + read new Trade Me alerts; never e-mails).
+- Source re-investigation (2026-12-03) in PROVIDER_COVERAGE.md; missing Trade Me prices stay unknown (no authorised source).
 - **Several Trade Me saved searches.** Trade Me puts at most 10 listings in each saved-search alert e-mail. The owner's
   search has 2,864 cars on the website, but its daily e-mail shows only 10.
   - Every genuine alert in the mailbox is read, with no limit on alerts or listings per day. Alerts can come from any

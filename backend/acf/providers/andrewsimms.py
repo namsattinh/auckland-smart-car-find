@@ -78,6 +78,8 @@ class AndrewSimms(Provider):
         "Drive-away prices; VIN and plate published; dealer comments often list equipment."
     )
 
+    dealer_name = "Andrew Simms"  # fallback dealer label; AutoPlay-platform subclasses set their own
+
     def __init__(self, min_year: int = 2016):
         self.min_year = min_year
 
@@ -180,7 +182,7 @@ class AndrewSimms(Provider):
         comments = soup.select_one(".sdc-dealer-comments") or soup.select_one(".sd-description")
         description = comments.get_text("\n", strip=True)[:6000] if comments else ""
         addr = re.search(r"A:\s*\|?\s*([^|\n]*?Auckland[^|\n]*)", " | ".join(lines))
-        contact = re.search(r"Contact (Andrew Simms[^|\n]*)", text)
+        contact = re.search(rf"Contact ({re.escape(self.dealer_name)}[^|\n]*)", text)
         location = addr.group(1).strip() if addr else None
         brand = car.get("brand")
         odo = car.get("mileageFromOdometer") or {}
@@ -203,7 +205,7 @@ class AndrewSimms(Provider):
             orc_included=orc_included,
             location=location,
             region="Auckland" if location and "auckland" in location.lower() else None,
-            dealer=contact.group(1).strip() if contact else "Andrew Simms",
+            dealer=contact.group(1).strip() if contact else self.dealer_name,
             vin=car.get("vehicleIdentificationNumber") or details.get("vin"),
             registration=details.get("reg plate"),
             stock_number=details.get("stock #") or ref.source_listing_id,

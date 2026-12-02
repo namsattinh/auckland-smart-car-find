@@ -23,7 +23,7 @@ Mailbox housekeeping (owner requirement P1, Gmail only - needs the X-GM-EXT-1 ca
 - after the listings of a successfully parsed alert are durably stored in the database, the message gets the label
   `CarFinder/Processed` and leaves the Inbox (archive). Failed or empty messages stay in the Inbox for a retry;
 - 30 days after successful processing a processed alert is moved to Gmail Trash (never permanently deleted); the
-  mode is `ACF_TRADEME_TRASH_MODE` = off | dry-run (default: counts only) | on;
+  mode is `ACF_TRADEME_TRASH_MODE` = off | dry-run (counts only) | on (default since v3.3.1, owner request);
 - every state change is recorded in `trademe_messages` (durable, idempotent retries).
 """
 

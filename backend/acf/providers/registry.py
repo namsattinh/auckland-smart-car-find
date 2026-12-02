@@ -6,6 +6,7 @@ from acf.config import Settings
 from acf.providers.andrewsimms import AndrewSimms
 from acf.providers.base import Provider, UnavailableSource
 from acf.providers.hyundainz import HyundaiNZ
+from acf.providers.southernautos import SouthernAutos
 from acf.providers.twocheapcars import TwoCheapCars
 
 CHECKED = "2026-11-30"
@@ -163,8 +164,17 @@ UNAVAILABLE: list[UnavailableSource] = [
 ]
 
 
+LEGACY_DEFAULT_PROVIDERS = frozenset({"twocheapcars", "hyundainz", "andrewsimms"})
+NEW_DEFAULT_PROVIDERS = frozenset({"southernautos"})  # added 2026-12-03
+
+
 def build_providers(settings: Settings) -> list[Provider]:
     wanted = {p.strip() for p in settings.providers_enabled.split(",") if p.strip()}
+    if LEGACY_DEFAULT_PROVIDERS <= wanted:
+        # the VM env file still lists the v2 default set: providers added to the default later are enabled too
+        # (remove one explicitly with "-name" in ACF_PROVIDERS)
+        wanted |= NEW_DEFAULT_PROVIDERS
+    wanted -= {p[1:] for p in wanted if p.startswith("-")}
     out: list[Provider] = []
     if "twocheapcars" in wanted:
         out.append(TwoCheapCars(min_year=settings.min_year))
@@ -172,6 +182,8 @@ def build_providers(settings: Settings) -> list[Provider]:
         out.append(AndrewSimms(min_year=settings.min_year))
     if "hyundainz" in wanted:
         out.append(HyundaiNZ(min_year=settings.min_year))
+    if "southernautos" in wanted:
+        out.append(SouthernAutos(min_year=settings.min_year))
     if settings.trademe_imap_user and settings.trademe_imap_password:
         from acf.providers.trademe_email import TradeMeEmail
 
