@@ -8,12 +8,10 @@ Open: 11 | Done: 5 | Updated: 2026-12-02 21:25 UTC
 <!-- AUTO:END summary -->
 
 ## Open
-- [ ] v3.3.0: integrate ACF_TRADEME_PATCH.zip and the v3.3.0 requirements agreed with ChatGPT — waiting for the owner to upload both (the ACF_SOURCE.zip received on 2026-12-03 was identical to main v3.2.1 and contained no patch).
-- [ ] Production Trade Me test with the owner's existing alert mailbox: Deploy workflow action `trademe-check` (v3.2.2) after acf-deploy has the `admin` action on the VM.
-- [ ] Import, validate in CI, release and verify the daily collection SQLite fix on production (next scheduled run or controlled full collection). Local backend tests: 229 passed; production not yet verified.
-- [ ] Owner: Trade Me — dedicated Gmail + App Password + Trade Me saved searches + `sudo acf-admin set-trademe-mail` on the VM; then validate the parser on the first real alert e-mail (format not yet verified).
-- [ ] Owner: add an email recipient in Settings; then verify a real email delivery.
-- [ ] Owner: confirm on the phone that the km Min/Max dialog and the Body label work (v3.2.0).
+- [ ] Owner (once): reinstall `/usr/local/sbin/acf-deploy` from the current release (command in HANDOVER.md); then run Deploy workflow `trademe-check` / `app-status` and record the real Trade Me message + listing counts and archive results.
+- [ ] Review the Gmail Trash dry-run counts after 30 days of processed alerts; the owner decides whether to set `ACF_TRADEME_TRASH_MODE=on`.
+- [ ] Owner: install APK v3.3.0 and check the Size filter, History diagnostics and Guide on the phone.
+- [ ] Owner: add an email recipient in Settings if none; then verify a real email delivery.
 - [ ] Knowledge: cited dimensions for Toyota Corolla Fielder (E160), Jeep Renegade, GWM Haval H6; cited ADAS equipment for Haval H6 HEV.
 - [ ] Knowledge: cited reliability / running-cost / NVH data so the score is not mostly neutral.
 - [ ] Sources: look for more permitted Auckland dealer sites with hybrid SUVs; record real reasons for unusable ones.
@@ -21,6 +19,8 @@ Open: 11 | Done: 5 | Updated: 2026-12-02 21:25 UTC
 - [ ] NASDAQ Scanner: install the transfer kit there from a NASDAQ session (`tools/transfer/Install-Transfer.ps1`); not done from this project because its rules forbid modifying the NASDAQ repo.
 
 ## Done
+- [x] v3.3.0 (2026-12-03): Trade Me patch integrated + all v3.3.0 requirements; CI green; released; deployed to the VM (backup ok, NASDAQ 200); first mail poll ran on production.
+- [x] Daily collection SQLite fix released (v3.2.1) and verified by a succeeded production collection (2026-12-02 20:49 UTC).
 - [x] Reproduce and fix scheduled collection SQLite thread-affinity error: snapshot saved searches before provider threads start; regression test passes.
 - [x] Dual AI Project Transfer kit (`tools/transfer`): export, import, save-progress, installer, managed docs, GitHub workflow, tests.
 - [x] v3.2.0 bilingual app, Body label, km Min/Max dialog.

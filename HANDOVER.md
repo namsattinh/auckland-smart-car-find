@@ -4,35 +4,35 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
 `CHANGELOG.md`; full implementation description: `docs/ACF_cach_hoat_dong_latest.txt`.
 
 ## Current focus
-- v3.2.0 is live (2026-12-02): bilingual app (English default / Vietnamese), country-of-origin and engine-size filters,
-  km filter Min:/Max: entered in a dialog, Body label fix.
-- Dual AI Project Transfer kit (`tools/transfer/`) added for Claude Code ⇄ ChatGPT hand-overs.
+- v3.3.0 is live (deployed 2026-12-02 22:06 UTC = 2026-12-03 11:06 NZDT, CI 5/5 green, pre-deploy backup + restore
+  drill ok, NASDAQ /healthz 200 before/after, schema 8). Trade Me alert e-mails are a live source; the first mail
+  poll ran right after the start (collection run succeeded 22:06:03Z).
 
 ## Done recently
-- v3.2.0: language switch (Settings → Language), Body label, km Min/Max dialog.
-- v3.1.0: origin (brand home region; default Europe/Japan/Korea) and engine size (≥ choice; default 2.0 L) filters.
-- v3.0.x: owner's complete requirements (`docs/REQUIREMENTS.md`): HEV/PHEV, size ≥ Evoque, colour rule, score rubric,
-  three lists, My Car Search, Refresh Now with progress/ETA, incremental daily search, Trade Me e-mail provider, Guide.
+- v3.3.0: Trade Me card parser (owner patch) + genuine-alert filter (sender/subject/DKIM-DMARC), server-side IMAP
+  search, stable identity, `trademe_messages` (label `CarFinder/Processed` + archive after storing, ≤3 retries, 30-day
+  Trash in dry-run), Refresh Now reads alerts, 20-min late poll (no report), defaults NZD 35,000 + Hatchback/Station
+  wagon/RV-SUV + separate size rule (legacy `suv_evoque` filter migrated), `/api/v1/diagnostics` + History section and
+  start–finish times, `acf-admin ci tools-version`, Maven mirror in CI/release. 243 backend + 30 Flutter tests.
+- v3.2.x: language switch, origin/engine filters, SQLite thread-affinity fix for the daily collection.
 
 ## Unfinished work (exact state)
-- Production daily collection of 2026-12-02 07:13 NZDT failed with SQLite thread-affinity errors for all three dealer sources (owner History screenshot). Root cause reproduced locally: Worker.extra_tracked queried the main-thread connection from provider threads. Worker.run_job now builds mysearch.make_tracker on the owning thread and passes the in-memory predicate to both collection paths. Saved searches are snapshotted at job start. New regression test reproduces the failure before the fix and passes after it. Full backend suite: 229 passed (Python 3.13.5). Ruff unavailable locally; Android unchanged and not tested. Import, CI, release and production verification remain pending.
-- Two potential cars (Corolla Fielder Hybrid with dealer body "Rv/suv", Jeep Renegade 4xe) are probably smaller than
-  the Evoque but have no cited dimensions yet.
+- The VM's root tool `/usr/local/sbin/acf-deploy` is still the v3.2.1 copy (no self-update, no `admin` action), so the
+  Deploy-workflow actions `trademe-check`, `collect`, `app-status` and `tools-version` answer "unknown command".
+  acf-admin itself is current (installed by each deploy). Fix = owner action below (once; later deploys update it).
+- Real Trade Me message/listing counts on production therefore not yet read back (ingestion itself ran).
+- Two potential cars (Corolla Fielder Hybrid, Jeep Renegade 4xe) still lack cited dimensions.
 
 ## Next steps
-1. Integrate the validated import branch, release through normal CI, and verify a real scheduled/full collection on production. Do not resend the failed daily email automatically.
-2. Owner actions below (Trade Me Gmail, VM tool update, email recipient).
-3. Knowledge: cited dimensions for more models (Corolla Fielder, Jeep Renegade, Haval H6), cited reliability/cost
-   data for the score.
-4. Look for more permitted dealer sources (record real reasons for unusable ones).
+1. After the owner reinstalls acf-deploy: run Deploy workflow `trademe-check` and `app-status`
+   (confirm `I APPROVE <action> v3.3.0`) and record message/listing counts, archive results and tools-version.
+2. Keep `ACF_TRADEME_TRASH_MODE=dry-run` until the dry-run counts have been reviewed; then the owner decides on `on`.
+3. Knowledge: cited dimensions (Corolla Fielder, Jeep Renegade, Haval H6), reliability/cost data for the score.
+4. More permitted dealer sources.
 
 ## Blockers and owner actions
-- **Trade Me:** create a dedicated Gmail + App Password, create Trade Me saved searches that e-mail it, then on the VM
-  run `sudo acf-admin set-trademe-mail` (hidden prompt).
-- **VM tools (once):** reinstall `/usr/local/sbin/acf-deploy` and `acf-admin` from `/opt/auckland-smart-car-finder/current/deployment/vm/`
-  (enables pre-deploy backup + restore drill and the resource report in production).
-- **Email:** add at least one recipient in Settings.
-- **Phone:** install the latest APK; confirm the km dialog and Body label on the real device.
+- **VM tool (once):** `sudo install -m 0755 /opt/auckland-smart-car-finder/current/deployment/vm/acf-deploy /usr/local/sbin/acf-deploy && sudo acf-admin ci tools-version`
+- **Phone:** install APK v3.3.0 (release asset; sha256 5726d328…48a4).
 
 ## Notes for the next AI
 - Communicate with the owner in Vietnamese; code/docs in English; the app UI is bilingual (`lib/l10n.dart`).
