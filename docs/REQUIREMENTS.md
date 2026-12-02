@@ -150,3 +150,17 @@ Summary of the owner's document (where each item is implemented in brackets):
   - Back up before migrations; do not deploy on failing checks.
   - Verify real IMAP ingestion, production health, diagnostics, APK and settings.
   - Final consolidated report.
+
+### v3.3.0 additional requirement (owner, 2026-12-03): several Trade Me saved searches
+Trade Me shows at most 10 listings per saved-search e-mail (the owner's search has 2,864 cars on the website).
+The owner asked for the following; how each item is handled is in brackets:
+1. Support many saved-search e-mails across makes, models and price ranges. [`trademe_email`: every genuine alert is read]
+2. No global limit of 10 Trade Me listings per day. [done]
+3. Process all matching alerts automatically. [done]
+4. Deduplicate across overlapping searches and e-mails. [done]
+5. Track e-mail counts, listings extracted, unique listings, duplicates and parsing failures. [stats + `/diagnostics` + History]
+6. The app states that Trade Me coverage is partial. [Cars tab note, per-car source line, Guide]
+7. Investigate official API access. [TRADEME_INTEGRATION_REPORT.md, 2026-12-03: not available without written permission]
+8. No bypassing of restrictions and no scraping. [kept]
+9. Keep all earlier v3.3.0 requirements. [kept]
+The owner approves before any new APK build.

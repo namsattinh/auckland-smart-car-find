@@ -56,7 +56,9 @@ log = logging.getLogger(__name__)
 HOST = "www.trademe.co.nz"
 TRACKING_HOST = "link.mail.trademe.co.nz"
 SENDERS = ("motors-favourites@mail.trademe.co.nz", "favourites@trademe.co.nz")
-SUBJECT_RX = re.compile(r"^\s*(latest|new)\s+listings\b", re.I)
+# one alert per saved search ("Latest listings in Hatchback, Station Wagon, RV/SUV", "Latest listings in Toyota RAV4",
+# "3 new listings in ..."); the sender + Gmail authentication checks are the real gate
+SUBJECT_RX = re.compile(r"^\s*(\d+\s+)?(latest|new)\s+listings?\b", re.I)
 AUTH_DOMAIN_RX = re.compile(r"(^|\.)trademe\.co\.nz$", re.I)
 PROCESSED_LABEL = "CarFinder/Processed"
 TRASH_AFTER_DAYS = 30
@@ -302,7 +304,10 @@ class TradeMeEmail(Provider):
         "Owner's own alert e-mails (owner decision 2026-12-01); trademe.co.nz is never requested (site terms forbid "
         "robots/scrapers; API not available for personal use)"
     )
-    coverage_note = "Only listings Trade Me puts in the owner's alerts (new listings matching the owner's saved searches)"
+    coverage_note = (
+        "Partial: only the listings Trade Me puts in the owner's saved-search alert e-mails (at most 10 per e-mail; "
+        "every saved search sends its own alert, all are read and merged). Not the full Trade Me inventory."
+    )
 
     def __init__(
         self,
@@ -394,9 +399,23 @@ class TradeMeEmail(Provider):
         finally:
             with contextlib.suppress(Exception):
                 imap.logout()
+        # Gmail shows one message in every label it carries (Inbox + CarFinder/Processed): count and process it once,
+        # preferring the Inbox copy (that is the one to archive)
+        unique: dict[str, AlertMessage] = {}
+        for m in self.messages:
+            if m.message_id not in unique or (m.folder == self.folder and unique[m.message_id].folder != self.folder):
+                unique[m.message_id] = m
+        self.messages = list(unique.values())
+        cards = sum(len(m.listing_ids) for m in self.messages)
+        # every saved search sends its own alert (Trade Me shows at most 10 listings per alert): there is no
+        # limit on the number of alerts or listings; overlapping searches and repeated alerts are merged here
         self.stats["alerts"] = len(self.messages)
         self.stats["alerts_with_listings"] = sum(1 for m in self.messages if m.listing_ids)
-        self.stats["listings"] = len(self._cache)
+        self.stats["parse_failures"] = sum(1 for m in self.messages if m.status != "parsed")
+        self.stats["cards"] = cards
+        self.stats["listings"] = len(self._cache)  # unique listings
+        self.stats["duplicates"] = cards - len(self._cache)
+        self.stats["saved_searches"] = len({m.subject.casefold() for m in self.messages})
         self.stats["without_price"] = sum(1 for x in self._cache.values() if x.price_nzd is None)
         return [ListingRef(lid, lst.url, hint_title=lst.title, hint_year=lst.year) for lid, lst in self._cache.items()]
 

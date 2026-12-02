@@ -266,6 +266,71 @@ def test_archive_failure_keeps_the_message_in_the_inbox(conn, settings):
     assert conn.execute("SELECT count(*) FROM vehicle_listings").fetchone()[0] == 10  # listings kept
 
 
+TITLES = [
+    "2023 Subaru Crosstrek Hybrid Touring 4WD E-Boxer",
+    "2023 BYD Dolphin Grade 4.5 Range UP2 400KM 24M War",
+    "2016 Suzuki Baleno XG / Push Start / Heated Se",
+    "2017 Suzuki Swift Hybrid RS",
+    "2022 Nissan Note E-Power Better Hybrid New Shape",
+    "2018 Nissan Cube 15X Distinctive Design / Fina",
+    "2021 Mazda CX-30 20S PROACTIVE",
+    "2018 Suzuki Swift Hybrid RS",
+    "2021 Nissan Kicks Hybrid E-Power X",
+]  # the Honda Vezel card is left unchanged: it is in both saved searches
+
+
+def _second_search():
+    html = CARDS
+    for x in TITLES:
+        assert x in html
+        html = html.replace(x, x.replace(" ", " B ", 1))  # other cars
+    return _msg(html=html, subject="Latest listings in Honda, Toyota", mid="<alert-2@mail.trademe.co.nz>")
+
+
+def test_several_saved_searches_are_all_read_and_overlaps_are_merged(conn, settings):
+    third = _msg(subject="3 new listings in Toyota RAV4", mid="<alert-3@mail.trademe.co.nz>", sent=SENT + timedelta(hours=2))
+    p, box = _provider(_msg(), _second_search(), third)  # the third repeats the first search's cars, two hours later
+    refs = p.discover(None)
+    st = p.stats
+    assert st["alerts"] == 3 and st["saved_searches"] == 3 and st["parse_failures"] == 0
+    assert st["cards"] == 30 and st["listings"] == len(refs) == 19 and st["duplicates"] == 11  # no 10-per-day limit
+    pipeline.run_collection(conn, settings, [p], kind="scheduled", now_fn=lambda: SENT + timedelta(hours=3))
+    assert conn.execute("SELECT count(*) FROM vehicle_listings WHERE source_id='trademe_email'").fetchone()[0] == 19
+    assert conn.execute("SELECT count(*) FROM trademe_messages WHERE status='processed'").fetchone()[0] == 3
+    # the newest alert wins for a car seen twice (its time is the availability evidence)
+    vezel = conn.execute("SELECT verified_at FROM vehicle_listings WHERE title LIKE '2017 Honda Vezel%'").fetchone()[0]
+    assert vezel == "2026-12-02T20:54:51Z"
+    assert all(PROCESSED_LABEL in m["labels"] and "INBOX" not in m["labels"] for m in box.msgs.values())
+
+
+def test_a_message_in_inbox_and_label_is_counted_once(conn, settings):
+    p, box = _provider(_msg())
+    box.msgs[b"1"]["labels"].add(PROCESSED_LABEL)  # Gmail lists one message in each of its labels
+    p.discover(None)
+    assert p.stats["alerts"] == 1 and p.stats["cards"] == 10 and p.stats["duplicates"] == 0
+    assert p.messages[0].folder == "INBOX"  # the Inbox copy is kept: it is the one to archive
+
+
+def test_diagnostics_report_counts_unique_duplicates_and_partial_coverage(settings):
+    from fastapi.testclient import TestClient
+
+    from acf import api, auth
+
+    c = db.connect(settings.db_path)
+    db.migrate(c)
+    p, _ = _provider(_msg(), _second_search())
+    pipeline.run_collection(c, settings, [p], kind="scheduled", now_fn=_now)
+    code = auth.new_enrollment_code(c, 15)
+    c.close()
+    client = TestClient(api.create_app(settings))
+    token = client.post("/api/v1/auth/enroll", json={"code": code, "device_name": "Pixel"}).json()["token"]
+    j = client.get("/api/v1/diagnostics", headers={"Authorization": f"Bearer {token}"}).json()["trademe_mail"]
+    assert j["messages_total"] == 2 and j["listings_in_alerts"] == 20 and j["unique_listings"] == 19
+    assert j["duplicates"] == 1 and j["parse_failures"] == 0 and j["saved_searches"] == 2 and j["coverage"] == "partial"
+    about = client.get("/api/v1/about", headers={"Authorization": f"Bearer {token}"}).json()["trademe"]
+    assert about["coverage"] == "partial" and about["max_listings_per_email"] == 10
+
+
 def test_archive_moves_to_all_mail_and_is_verified(conn, settings):
     # production 2026-12-03: removing the \\Inbox label answered OK but the alert stayed in the Inbox
     p, box = _provider(_msg(), sticky_inbox=True)

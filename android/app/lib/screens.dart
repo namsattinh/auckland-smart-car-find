@@ -565,9 +565,15 @@ class DiagnosticsCard extends StatelessWidget {
             'Thư ${_v(tm['messages_total'])}: đã xử lý ${_v(by['processed'])} · không có xe ${_v(by['empty'])} · lỗi ${_v(by['failed'])} · đã lưu trữ ${_v(tm['archived'])} · đã chuyển vào Thùng rác ${_v(tm['trashed'])}',
           ),
           L.t(
-            'Listings in alerts: ${_v(tm['listings_in_alerts'])} · latest alert ${_v(tm['latest_alert_local'])}',
-            'Xe trong email: ${_v(tm['listings_in_alerts'])} · email mới nhất ${_v(tm['latest_alert_local'])}',
+            'Saved searches ${_v(tm['saved_searches'])} · cars extracted ${_v(tm['listings_in_alerts'])} · unique ${_v(tm['unique_listings'])} · duplicates ${_v(tm['duplicates'])} · parsing failures ${_v(tm['parse_failures'])}',
+            'Saved search ${_v(tm['saved_searches'])} · xe trích xuất ${_v(tm['listings_in_alerts'])} · xe khác nhau ${_v(tm['unique_listings'])} · trùng ${_v(tm['duplicates'])} · lỗi đọc ${_v(tm['parse_failures'])}',
           ),
+          L.t('Latest alert: ${_v(tm['latest_alert_local'])}', 'Email mới nhất: ${_v(tm['latest_alert_local'])}'),
+          if (tm['coverage'] == 'partial')
+            L.t(
+              'Coverage: partial (at most 10 cars per Trade Me e-mail)',
+              'Phạm vi: một phần (tối đa 10 xe mỗi email Trade Me)',
+            ),
           L.t(
             'Last cleanup ${_v(tm['last_cleanup_local'])}: archived ${_v(c['archived'])} · Trash mode ${_v(c['trash_mode'])} · due ${_v(c['trash_due'])}',
             'Dọn dẹp ${_v(tm['last_cleanup_local'])}: lưu trữ ${_v(c['archived'])} · chế độ Thùng rác ${_v(c['trash_mode'])} · đến hạn ${_v(c['trash_due'])}',

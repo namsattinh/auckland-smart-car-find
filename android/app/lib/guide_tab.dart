@@ -189,6 +189,24 @@ class _GuideTabState extends State<GuideTab> {
           if (i.trademeStatus == 'active')
             b(
               L.t(
+                'Trade Me coverage is PARTIAL: Trade Me puts at most ${i.trademe['max_listings_per_email'] ?? 10} cars in '
+                    'each saved-search alert e-mail, while the same search can have thousands of cars on the website. Every '
+                    'alert e-mail in the mailbox is read (there is no daily limit) and a car that appears in several '
+                    'searches is shown once. For more Trade Me cars, create more saved searches on Trade Me, split by make, '
+                    'model or price range, all sending their alerts to the same Gmail. Saved searches seen so far: '
+                    '${i.trademe['saved_searches_seen'] ?? 0}.',
+                'Trade Me chỉ được bao phủ MỘT PHẦN: mỗi email cảnh báo saved search có tối đa '
+                    '${i.trademe['max_listings_per_email'] ?? 10} xe, trong khi cùng một tìm kiếm trên website có thể có hàng '
+                    'nghìn xe. Mọi email cảnh báo trong hộp thư đều được đọc (không giới hạn mỗi ngày) và xe xuất hiện ở nhiều '
+                    'tìm kiếm chỉ hiện một lần. Muốn có thêm xe Trade Me, hãy tạo thêm saved search trên Trade Me, chia theo '
+                    'hãng, dòng xe hoặc khoảng giá, tất cả gửi về cùng Gmail. Số saved search đã nhận: '
+                    '${i.trademe['saved_searches_seen'] ?? 0}.',
+              ),
+              key: const Key('guide-trademe-coverage'),
+            ),
+          if (i.trademeStatus == 'active')
+            b(
+              L.t(
                 'Mailbox clean-up: after the cars from an alert e-mail are safely saved, the e-mail gets the label '
                     '"${i.trademe['processed_label'] ?? 'CarFinder/Processed'}" and is archived (it leaves the Inbox, nothing is '
                     'deleted). E-mails that failed stay in the Inbox. Processed e-mails older than '

@@ -4,6 +4,7 @@ Public: GET /api/v1/health, POST /api/v1/auth/enroll (rate-limited, one-time cod
 Everything else requires `Authorization: Bearer <device token>`.
 """
 
+import contextlib
 import json
 import re
 import sqlite3
@@ -552,6 +553,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "trash_after_days": 30,
                 "poll_minutes": s.trademe_poll_minutes,
                 "processed_label": "CarFinder/Processed",
+                "coverage": "partial",  # Trade Me shows at most 10 listings per alert e-mail
+                "max_listings_per_email": 10,
+                "saved_searches_seen": conn.execute("SELECT count(DISTINCT subject_hash) FROM trademe_messages").fetchone()[0],
             },
             "timings": {"last_refresh": last_run(("refresh",)), "last_search": last_run(("scheduled", "manual"))},
             "my_search_count": len(mysearch.list_searches(conn)),
@@ -638,6 +642,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ).fetchone()
             audit = db.kv_get(conn, "trademe_email_last_audit") or {}
             poll = db.kv_get(conn, "trademe_last_poll_result") or {}
+            unique_ids: set[str] = set()
+            for (ids,) in conn.execute("SELECT listing_ids_json FROM trademe_messages"):  # small table (≤ ~30 days)
+                with contextlib.suppress(ValueError, TypeError):
+                    unique_ids.update(json.loads(ids or "[]"))
             tm = {
                 "configured": any(p.id == "trademe_email" for p in providers),
                 "messages_total": agg[0] or 0,
@@ -645,7 +653,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "archived": agg[1] or 0,
                 "trashed": agg[2] or 0,
                 "latest_alert_local": timeutil.fmt_local(db.parse_iso(agg[3])),
-                "listings_in_alerts": agg[4] or 0,
+                "listings_in_alerts": agg[4] or 0,  # cards extracted, all alerts (a car in two alerts counts twice)
+                "unique_listings": len(unique_ids),
+                "duplicates": max(0, (agg[4] or 0) - len(unique_ids)),
+                "parse_failures": counts.get("failed", 0),
+                "saved_searches": conn.execute("SELECT count(DISTINCT subject_hash) FROM trademe_messages").fetchone()[0],
+                "coverage": "partial",
+                "coverage_note": (
+                    "Only the cars Trade Me puts in the owner's saved-search alert e-mails (at most 10 per e-mail; "
+                    "more saved searches give more cars). Not the full Trade Me inventory."
+                ),
                 "last_run_stats": audit.get("stats", {}),
                 "last_cleanup": {
                     k: audit.get(k) for k in ("archived", "archive_failed", "trash_due", "trashed", "trash_mode", "note")

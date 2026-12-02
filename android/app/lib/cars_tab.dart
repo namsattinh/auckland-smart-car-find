@@ -454,13 +454,26 @@ class _CarsTabState extends State<CarsTab> {
               const SizedBox(height: 4),
               Text(
                 L.t(
-                  'Refresh Now re-checks every listing already being tracked (usually 1–5 minutes) and never sends email. '
-                      'New cars are found by the automatic daily search.',
-                  'Refresh Now kiểm tra lại mọi tin đang được theo dõi (thường 1–5 phút) và không gửi email. '
-                      'Xe mới do lần tìm kiếm tự động hằng ngày tìm ra.',
+                  'Refresh Now re-checks every listing already being tracked (usually 1–5 minutes), also reads new Trade Me '
+                      'alert e-mails, and never sends email. New dealer cars are found by the automatic daily search.',
+                  'Refresh Now kiểm tra lại mọi tin đang được theo dõi (thường 1–5 phút), đọc thêm email cảnh báo Trade Me mới '
+                      'và không gửi email. Xe mới của các đại lý do lần tìm kiếm tự động hằng ngày tìm ra.',
                 ),
                 key: const Key('refresh-hint'),
                 style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                L.t(
+                  'Partial coverage, not the whole market: permitted dealer websites plus Trade Me alert e-mails. Trade Me '
+                      'shows at most 10 cars per alert e-mail, so only part of Trade Me is seen; more saved searches '
+                      '(by make, model or price) give more cars.',
+                  'Chỉ bao phủ một phần, không phải toàn bộ thị trường: website các đại lý được phép cộng với email cảnh báo '
+                      'Trade Me. Mỗi email Trade Me chỉ có tối đa 10 xe nên chỉ thấy một phần Trade Me; tạo thêm saved search '
+                      '(theo hãng, dòng xe hoặc khoảng giá) sẽ có thêm xe.',
+                ),
+                key: const Key('coverage-note'),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic),
               ),
             ],
           );
@@ -631,6 +644,15 @@ class CarCard extends StatelessWidget {
               ),
             if (c.matchedSearches.isNotEmpty)
               Text('Matches: ${c.matchedSearches.join(', ')}', key: Key('matched-${c.id}'), style: small),
+            if (c.source == 'trademe_email')
+              Text(
+                L.t(
+                  'Source: Trade Me alert e-mail (partial coverage; availability not re-checked)',
+                  'Nguồn: email cảnh báo Trade Me (chỉ bao phủ một phần; chưa kiểm tra lại còn bán)',
+                ),
+                key: Key('tm-source-${c.id}'),
+                style: small,
+              ),
             if (c.uncertainties.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),

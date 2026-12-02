@@ -279,6 +279,9 @@ class FakeServer {
                     'processed_label': 'CarFinder/Processed',
                     'trash_after_days': 30,
                     'trash_mode': 'dry-run',
+                    'coverage': 'partial',
+                    'max_listings_per_email': 10,
+                    'saved_searches_seen': 2,
                   }
                 : {'status': 'awaiting_owner_setup'},
             'timings': {
@@ -326,7 +329,12 @@ class FakeServer {
               'archived': 1,
               'trashed': 0,
               'latest_alert_local': '2026-12-03 07:54 NZDT',
-              'listings_in_alerts': 10,
+              'listings_in_alerts': 20,
+              'unique_listings': 19,
+              'duplicates': 1,
+              'parse_failures': 0,
+              'saved_searches': 2,
+              'coverage': 'partial',
               'last_cleanup': {'archived': 1, 'trash_mode': 'dry-run', 'trash_due': 0},
               'last_cleanup_local': '2026-12-03 08:10 NZDT',
               'last_poll_local': '2026-12-03 08:10 NZDT',
@@ -925,6 +933,7 @@ void main() {
   });
 
   testWidgets('Language: English by default; Vietnamese switches the whole app and is remembered', (t) async {
+    tall(t);
     final s = FakeServer();
     final store = await signedIn();
     await t.pumpWidget(appWith(s, store, FakeLauncher()));
@@ -978,6 +987,7 @@ void main() {
   });
 
   testWidgets('offline shows an error and retry, never fake data', (t) async {
+    tall(t);
     final s = FakeServer()..offline = true;
     await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
     await t.pumpAndSettle();
@@ -1047,6 +1057,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('Trash mode dry-run'), findsOneWidget);
+    expect(
+      find.textContaining('Saved searches 2 · cars extracted 20 · unique 19 · duplicates 1 · parsing failures 0'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Coverage: partial'), findsOneWidget);
     expect(find.textContaining('Daily report e-mail (outgoing)'), findsOneWidget);
     expect(find.textContaining('link.mail'), findsNothing);
     expect(find.textContaining('http'), findsNothing);
@@ -1073,8 +1088,44 @@ void main() {
     await t.scrollUntilVisible(find.byKey(const Key('guide-trademe-rules')), 120, scrollable: sc);
     expect(find.textContaining('checked every 20 minutes'), findsOneWidget);
     expect(find.textContaining('never given a guessed price'), findsOneWidget);
+    await t.scrollUntilVisible(find.byKey(const Key('guide-trademe-coverage')), 120, scrollable: sc);
+    expect(find.textContaining('Trade Me coverage is PARTIAL'), findsOneWidget);
+    expect(find.textContaining('Saved searches seen so far: 2'), findsOneWidget);
     await t.scrollUntilVisible(find.byKey(const Key('guide-trademe-cleanup')), 120, scrollable: sc);
     expect(find.textContaining('in test mode only (counts, moves nothing)'), findsOneWidget);
     await t.scrollUntilVisible(find.textContaining('applies to every selected body style'), 120, scrollable: sc);
+  });
+
+  testWidgets('Trade Me e-mail cars say they come from a partial source; the Cars tab says coverage is partial', (
+    t,
+  ) async {
+    tall(t);
+    final s = FakeServer()
+      ..cars = []
+      ..potential = [
+        {
+          'id': 31,
+          'name': 'Honda Vezel Hybrid X',
+          'year': 2017,
+          'odometer_km': 67276,
+          'fuel': 'Hybrid',
+          'price_nzd': 18900,
+          'url': 'https://link.mail.trademe.co.nz/ls/click?upn=synthetic-0',
+          'classification': 'potential',
+          'source': 'trademe_email',
+          'uncertainties': ['availability not re-checked (Trade Me alert e-mail)'],
+        },
+      ];
+    final l = FakeLauncher();
+    await t.pumpWidget(appWith(s, await signedIn(), l));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('coverage-note')), findsOneWidget);
+    expect(find.textContaining('Partial coverage, not the whole market'), findsOneWidget);
+    expect(find.text('Source: Trade Me alert e-mail (partial coverage; availability not re-checked)'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('view-31')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('view-31')));
+    await t.pumpAndSettle();
+    expect(l.opened, ['https://link.mail.trademe.co.nz/ls/click?upn=synthetic-0']); // only the owner's tap opens it
   });
 }

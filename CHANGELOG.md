@@ -1,6 +1,24 @@
 # Changelog
 
-## v3.3.1 — 2026-12-03 (fix found in the production check)
+## v3.3.1 — 2026-12-03 (production check fix + owner's additional Trade Me requirement)
+- **Several Trade Me saved searches.** Trade Me puts at most 10 listings in each saved-search alert e-mail. The owner's
+  search has 2,864 cars on the website, but its daily e-mail shows only 10.
+  - Every genuine alert in the mailbox is read, with no limit on alerts or listings per day. Alerts can come from any
+    number of saved searches, split by make, model or price range.
+  - Accepted subjects are "Latest listings in …", "New listings …" and "N new listings …"; the sender and Gmail
+    authentication checks are unchanged.
+  - A car in several alerts or overlapping searches is stored once; the newest alert is its availability evidence.
+  - One message carrying several Gmail labels (Inbox + `CarFinder/Processed`) is counted once.
+- **Counters.** Per run and in `/api/v1/diagnostics`: e-mails, saved searches, cars extracted, unique cars,
+  duplicates and parsing failures. `/about` reports coverage "partial" and 10 listings per e-mail.
+- **App.**
+  - The Cars tab states that coverage is partial (dealer sites + Trade Me alert e-mails, at most 10 cars per e-mail).
+  - Each Trade Me car shows "Source: Trade Me alert e-mail (partial coverage; availability not re-checked)".
+  - History diagnostics show the new counters.
+  - The Guide explains the limit and how more saved searches give more cars.
+  - The Refresh Now hint mentions that it reads new Trade Me alerts.
+- **Official Trade Me API** re-checked on 2026-12-03 (TRADEME_INTEGRATION_REPORT.md): not available for this use
+  without Trade Me's written permission. Nothing is scraped.
 - Gmail archive: on production the alert received the `CarFinder/Processed` label, but it stayed in the Inbox. Gmail
   answered OK to removing the `\Inbox` label without acting on it.
   - Archiving now uses Gmail's own archive, a `UID MOVE` to the All Mail folder, found by its special-use flag `\All`.

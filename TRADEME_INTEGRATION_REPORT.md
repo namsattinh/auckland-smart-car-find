@@ -8,6 +8,23 @@
 > - After 30 days they may be moved to Trash; this is dry-run by default and nothing is ever deleted permanently.
 > - Such cars are at most "potential": availability cannot be re-checked, and freshness is 26 h from the alert.
 > - Coverage is limited to what the owner's saved searches send (up to about 10 listings per e-mail).
+> - **10 listings per e-mail (2026-12-03):** Trade Me puts at most 10 listings in each saved-search alert e-mail.
+>   The owner's search lists 2,864 cars on the website, but its daily e-mail shows 10.
+>   - The app reads every alert from any number of saved searches and merges overlaps, with no daily limit.
+>   - Coverage still stays partial. The practical lever is more, narrower saved searches (by make, model or price
+>     range); the owner creates these on Trade Me.
+> - **Official API re-checked 2026-12-03** (developer.trademe.co.nz, read directly):
+>   - "Registering an application": "From 10 April 2026 application registration for API access for Marketplace is
+>     limited to in-trade sellers only"; all applications need Trade Me's approval.
+>   - "Business rules": "Our data is not to be combined or presented alongside listings from other sites, or used in
+>     data mining, data aggregation systems, price comparison services…". This app shows Trade Me cars next to
+>     dealer cars, which is exactly such a combination.
+>   - "Get started": the Motors REST API is offered to car dealers and vehicle-management-system integrators
+>     (motorsapi@trademe.co.nz), not to buyers.
+>   - **Conclusion:** a full initial inventory plus incremental collection through the official API is not available
+>     to this app without Trade Me's written permission for this specific use. The permission request in
+>     docs/PERMISSION_REQUESTS.md §1 remains the only route; the owner sends it.
+>   - Scraping the website is not used and never will be.
 > - The text below is the original 2026-11-30 investigation, kept for the record.
 
 # Trade Me Motors — integration report
