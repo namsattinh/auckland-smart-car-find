@@ -522,6 +522,9 @@ class AboutInfo {
   int? get maxPriceNzd => criteria['max_price_nzd'] as int?;
   double get verifiedWithinHours => ((criteria['verified_within_hours'] ?? 26) as num).toDouble();
   int get presendMinutes => (criteria['presend_verify_minutes'] ?? 60) as int;
+  // Daily email limits remain configured separately; the app's Cars lists are uncapped.
+  int get confirmedShown => (criteria['confirmed_shown'] ?? 5) as int;
+  int get potentialShown => (criteria['potential_shown'] ?? 10) as int;
   String get resultListPolicy => (criteria['result_list_policy'] ?? 'All currently verified qualifying vehicles are shown.') as String;
   String get deliveryTime => (criteria['delivery_time_local'] ?? '08:00') as String;
   Map<String, dynamic> get reference => (criteria['reference_vehicle'] ?? <String, dynamic>{}) as Map<String, dynamic>;
