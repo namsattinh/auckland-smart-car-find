@@ -163,7 +163,7 @@ Each unresolved mandatory item of a potential match creates or refreshes a `rese
 
 | Model / exact scope | Source-backed dimensions (mm) | Size vs 2013 Evoque rule | Notes |
 |---|---:|---|---|
-| Toyota Corolla Fielder E160 (hybrid dimensions included in Toyota's 2022 table) | 4,400 length / 2,600 wheelbase | **Fail** (wheelbase below 2,660) | Toyota Japan official September 2021 specifications. |
+| Toyota Corolla Fielder E160 (hybrid grade included in Toyota's September 2021 table) | 4,400 length / 2,600 wheelbase | **Fail** (wheelbase below 2,660) | Toyota Japan official September 2021 specifications. |
 | Jeep Renegade 4xe (NZ brochure scope, 2023–2024) | 4,249 / 2,570 | **Fail** | Jeep New Zealand official technical specifications. |
 | GWM Haval H6 B01 (NZ-new, 2022–2023) | 4,653 / 2,738 | **Pass** | GWM NZ brochure; same dimensions shown for Lux Hybrid and Ultra Hybrid. |
 
