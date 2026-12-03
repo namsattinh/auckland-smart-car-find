@@ -28,6 +28,24 @@ def test_collect_confirm_and_public_fields(conn, settings, provider, clock):
     assert pub["price_nzd"] == 27000 and pub["orc_nzd"] == 755 and pub["price_includes_orc"] is False
 
 
+def test_confirmed_and_potential_ranking_prioritises_price_after_open_items():
+    # Among equally complete matches, the cheaper advertised price is the primary ranking key.
+    confirmed = [
+        {"id": 1, "price_nzd": 28000, "score": 95, "completeness": 80},
+        {"id": 2, "price_nzd": 24000, "score": 70, "completeness": 60},
+        {"id": 3, "price_nzd": 24000, "score": 90, "completeness": 80},
+    ]
+    assert [r["id"] for r in pipeline._rank_confirmed(confirmed)] == [3, 2, 1]
+
+    # For Potential, fewer unresolved mandatory items remains the first priority; price breaks that grouping.
+    potential = [
+        {"id": 4, "price_nzd": 22000, "score": 90, "completeness": 80, "uncertainties_json": '["ACC", "BSM"]'},
+        {"id": 5, "price_nzd": 26000, "score": 90, "completeness": 80, "uncertainties_json": '["ACC"]'},
+        {"id": 6, "price_nzd": 23000, "score": 70, "completeness": 60, "uncertainties_json": '["ACC"]'},
+    ]
+    assert [r["id"] for r in pipeline._rank_potential(potential)] == [6, 5, 4]
+
+
 def test_sold_listing_removed_on_next_run(conn, settings, site, provider, clock):
     run(conn, settings, [provider], clock)
     site.cars["20001"].state = "removed"
