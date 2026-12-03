@@ -362,10 +362,10 @@ class _GuideTabState extends State<GuideTab> {
           ),
           b(
             L.t(
-              'Closest Potential: the basics match but some items are not verified yet (listed under each car so you can '
-                  'ask the seller). Up to ${i.potentialShown} closest cars are shown.',
-              'Gần đạt (Closest Potential): điều kiện cơ bản đạt nhưng còn mục chưa xác minh được (ghi dưới mỗi xe để bạn hỏi '
-                  'người bán). Hiện tối đa ${i.potentialShown} xe gần đạt nhất.',
+              'Potential: the basic criteria match but some items are not verified yet (listed under each car so you can '
+                  'ask the seller). All currently verified potential matches are shown.',
+              'Xe gần đạt (Potential): đạt điều kiện cơ bản nhưng còn mục chưa xác minh (ghi dưới mỗi xe để bạn hỏi '
+                  'người bán). Hiện tất cả xe Potential đã được xác minh còn rao.',
             ),
           ),
           b(
@@ -384,8 +384,8 @@ class _GuideTabState extends State<GuideTab> {
             for (final e in w.entries) b('${_weight(e.key)}: ${e.value} ${L.t('points', 'điểm')}'),
             p(
               L.t(
-                'An item without evidence counts as average; "evidence complete" (%) is shown under each car. Equal scores '
-                    'are ordered by evidence, then the lower price.',
+                'An item without evidence counts as average; "evidence complete" (%) is shown under each car. Qualifying cars '
+                    'are ordered by advertised price, lowest first.',
                 'Mục chưa có bằng chứng được tính ở mức trung bình; "độ đầy đủ bằng chứng" (%) ghi riêng dưới mỗi xe. Xe bằng '
                     'điểm được xếp theo độ đầy đủ, rồi giá thấp hơn.',
               ),
