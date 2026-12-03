@@ -348,8 +348,8 @@ class _GuideTabState extends State<GuideTab> {
           h(L.t('Three result lists', 'Ba danh sách kết quả')),
           b(
             L.t(
-              'Confirmed: every requirement is evidenced. Up to ${i.confirmedShown} cars with the best score are shown.',
-              'Xe đạt (Confirmed): mọi điều kiện đều có bằng chứng. Hiện tối đa ${i.confirmedShown} xe điểm cao nhất.',
+              'Confirmed: every requirement is evidenced. All currently verified qualifying cars remain in the list; new matches are added and still-active cars are kept.',
+              'Xe đạt (Confirmed): mọi điều kiện đều có bằng chứng. Giữ tất cả xe còn được xác minh đang rao; xe mới phù hợp sẽ được bổ sung.',
             ),
             key: const Key('guide-lists'),
           ),
