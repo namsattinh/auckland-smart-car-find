@@ -1,0 +1,932 @@
+{
+    "format":  "project-transfer/1",
+    "kit_version":  "1.0.0",
+    "project":  "Auckland Smart Car Finder",
+    "repository":  "namsattinh/auckland-smart-car-find",
+    "version":  "3.3.2",
+    "branch":  "main",
+    "base_commit":  "76761748eea57cad2719e44f5ed9d2eaaafc95a0",
+    "uncommitted_changes":  [
+
+                            ],
+    "created_utc":  "2026-12-03 14:59:30 UTC",
+    "open_tasks":  [
+                       "Owner: install APK v3.3.2 and try \"Trade Me cars without a price\"; the next APK adds Settings → Update.",
+                       "Owner: add an email recipient in Settings if none; then verify a real email delivery.",
+                       "[ChatGPT] Knowledge: cited dimensions for Toyota Corolla Fielder (E160), Jeep Renegade, GWM Haval H6; cited ADAS equipment for Haval H6 HEV.",
+                       "[ChatGPT] Knowledge: cited reliability / running-cost / NVH data so the score is not mostly neutral.",
+                       "[Claude] Sources (Southern Autos added 2026-12-03; candidates 13Autos, GVI): look for more permitted Auckland dealer sites with hybrid SUVs; record real reasons for unusable ones.",
+                       "[Claude] Testing: independent equipment check (4 mandatory features) on a sample of real listings; false-positive rate of Confirmed once confirmed cars exist.",
+                       "[Claude] Release v3.3.3 (in-app Update button) when the owner approves an APK build.",
+                       "NASDAQ Scanner: install the transfer kit there from a NASDAQ session (`tools/transfer/Install-Transfer.ps1`); not done from this project because its rules forbid modifying the NASDAQ repo."
+                   ],
+    "read_first":  [
+                       "HANDOVER.md",
+                       "TASKS.md",
+                       "PROJECT_STATUS.md",
+                       "PROJECT_REQUIREMENTS.md",
+                       "CHATGPT.md"
+                   ],
+    "reply_with":  "CHATGPT_UPDATE.zip as described in CHATGPT.md",
+    "files":  [
+                  {
+                      "path":  ".claude/settings.json",
+                      "sha256":  "3e1723ac4765f763e3c2762ba3cd0deb5cc6c841f4747a5b263f640a8dfced7b",
+                      "bytes":  897
+                  },
+                  {
+                      "path":  ".env.example",
+                      "sha256":  "d797d7adb3edc16bb7c180d3462eeac2ab5db7e5737cd87de7a9648c4641d606",
+                      "bytes":  1088
+                  },
+                  {
+                      "path":  ".github/workflows/auto-deploy.yml",
+                      "sha256":  "603c2f4372e5b61fdbf8d1bca56c6dd55c453b65f72a352b2f364382c03d5868",
+                      "bytes":  2693
+                  },
+                  {
+                      "path":  ".github/workflows/ci.yml",
+                      "sha256":  "0b8a130801435eecd11effcd61fadb9bd11f491fad826c5077baff68721fa288",
+                      "bytes":  8667
+                  },
+                  {
+                      "path":  ".github/workflows/deploy.yml",
+                      "sha256":  "ec9281a7e38bf7d5a624784a5f9bbadc248d9a19c40ce3993b9967d238c3b2ef",
+                      "bytes":  5177
+                  },
+                  {
+                      "path":  ".github/workflows/release.yml",
+                      "sha256":  "0d67f33b126602d371784c5a488225d15a4fbf4a3b1e031d6d9b24aaec6af890",
+                      "bytes":  4497
+                  },
+                  {
+                      "path":  ".github/workflows/transfer.yml",
+                      "sha256":  "53af2ad5a14ccdeb1173caf15b998dcadb607a1e08a1508dbf426d112df9e80b",
+                      "bytes":  5173
+                  },
+                  {
+                      "path":  ".gitignore",
+                      "sha256":  "51d26649a2462207f3c620518934608e9e033336bbdd2e4e68f5099ea6761029",
+                      "bytes":  544
+                  },
+                  {
+                      "path":  "android/app/.gitignore",
+                      "sha256":  "0581d23086f7283dc97d2d5bde4f60724f8115f67baa76949596790ab9800dd7",
+                      "bytes":  794
+                  },
+                  {
+                      "path":  "android/app/.metadata",
+                      "sha256":  "c5ddf2515158828ccd15051cabd26a3adcb090119b396c6538f48e0b3b7f9a12",
+                      "bytes":  998
+                  },
+                  {
+                      "path":  "android/app/analysis_options.yaml",
+                      "sha256":  "81326dc8eb2ce39eb2e00ed1a5e44b692aae9ae9bcec15e6e131f0cac213e4cb",
+                      "bytes":  1507
+                  },
+                  {
+                      "path":  "android/app/android/.gitignore",
+                      "sha256":  "c9af75dbc2c8aa867476a09426c80b178c4aeed8b9393ae48503eedfa3273d71",
+                      "bytes":  267
+                  },
+                  {
+                      "path":  "android/app/android/app/build.gradle.kts",
+                      "sha256":  "83a008476bb3b8ef5e666422f5fc0a3fdcf08eff744ded0e257f581e07c266f0",
+                      "bytes":  2848
+                  },
+                  {
+                      "path":  "android/app/android/app/src/debug/AndroidManifest.xml",
+                      "sha256":  "b01a4541a8144c15bc617bab7eb267c99fa1476368fbbda5a12cdbf4e316a34c",
+                      "bytes":  385
+                  },
+                  {
+                      "path":  "android/app/android/app/src/main/AndroidManifest.xml",
+                      "sha256":  "4b83933b3b0c03dfa5caad83b68e2649e98de50f80c703390d7df3b0eb2344a3",
+                      "bytes":  2705
+                  },
+                  {
+                      "path":  "android/app/android/app/src/main/kotlin/nz/aucklandsmartcarfinder/auckland_smart_car_finder/MainActivity.kt",
+                      "sha256":  "ef9d5e7c134361c5b356945cb41a1bc75fd91a7a970db57edf7bffa57d397133",
+                      "bytes":  158
+                  },
+                  {
+                      "path":  "android/app/android/app/src/main/res/drawable/launch_background.xml",
+                      "sha256":  "2df60e2cfbee873ce2858088cf003e6b93498f2f568476da437610467ea1a9d7",
+                      "bytes":  446
+                  },
+                  {
+                      "path":  "android/app/android/app/src/main/res/drawable-v21/launch_background.xml",
+                      "sha256":  "dca312ec77de83e43ef70a825c299b51451247286c29167d62f19165750b8793",
+                      "bytes":  450
+                  },
+                  {
+                      "path":  "android/app/android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
+                      "sha256":  "6a7c8f0d703e3682108f9662f813302236240d3f8f638bb391e32bfb96055fef",
+                      "bytes":  544
+                  },
+                  {
+                      "path":  "android/app/android/app/src/main/res/mipmap-mdpi/ic_launcher.png",
+                      "sha256":  "c7c0c0189145e4e32a401c61c9bdc615754b0264e7afae24e834bb81049eaf81",
+                      "bytes":  442
+                  },
+                  {
+                      "path":  "android/app/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+                      "sha256":  "e14aa40904929bf313fded22cf7e7ffcbf1d1aac4263b5ef1be8bfce650397aa",
+                      "bytes":  721
+                  },
+                  {
+                      "path":  "android/app/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+                      "sha256":  "4d470bf22d5c17d84edc5f82516d1ba8a1c09559cd761cefb792f86d9f52b540",
+                      "bytes":  1031
+                  },
+                  {
+                      "path":  "android/app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+                      "sha256":  "3c34e1f298d0c9ea3455d46db6b7759c8211a49e9ec6e44b635fc5c87dfb4180",
+                      "bytes":  1443
+                  },
+                  {
+                      "path":  "android/app/android/app/src/main/res/values/styles.xml",
+                      "sha256":  "cca15a99b59380a548bf6a890f7ca5380ee509b1f9bbb2f5f9ec3589fa25c2f7",
+                      "bytes":  1014
+                  },
+                  {
+                      "path":  "android/app/android/app/src/main/res/values-night/styles.xml",
+                      "sha256":  "ea763597dc1a84c8034251caee98d7753e0fbf57340ffc94677427de4b537516",
+                      "bytes":  1013
+                  },
+                  {
+                      "path":  "android/app/android/app/src/main/res/xml/network_security_config.xml",
+                      "sha256":  "a553a37d52acbcff344c2290afde351150e21c37ddcdad51617f21dc6065d4c8",
+                      "bytes":  325
+                  },
+                  {
+                      "path":  "android/app/android/app/src/profile/AndroidManifest.xml",
+                      "sha256":  "b01a4541a8144c15bc617bab7eb267c99fa1476368fbbda5a12cdbf4e316a34c",
+                      "bytes":  385
+                  },
+                  {
+                      "path":  "android/app/android/build.gradle.kts",
+                      "sha256":  "218f400e3fff31c9c986a2535dfb974560e1b4d33cc27b7c1fee96a2b7e44454",
+                      "bytes":  561
+                  },
+                  {
+                      "path":  "android/app/android/gradle.properties",
+                      "sha256":  "7714698de712a7872e371f0dbae626c255fc83ac1c15e52e7cd9fcaa241b5092",
+                      "bytes":  306
+                  },
+                  {
+                      "path":  "android/app/android/gradle/wrapper/gradle-wrapper.properties",
+                      "sha256":  "594a00250ef7a36609a01f3263bf5ed63963afaf9ca9f82f2cd1de0f6f056383",
+                      "bytes":  207
+                  },
+                  {
+                      "path":  "android/app/android/settings.gradle.kts",
+                      "sha256":  "092ba880c8d4a07591aafc082f45deedc9afcf60c113a4bb3d13cbe1a1fce9de",
+                      "bytes":  796
+                  },
+                  {
+                      "path":  "android/app/lib/api.dart",
+                      "sha256":  "eea7bb7fd435b2843bd8c841d4bc11e3c19693852d54db2d9f8e66674834516b",
+                      "bytes":  32569
+                  },
+                  {
+                      "path":  "android/app/lib/app_update.dart",
+                      "sha256":  "d4c55e9070d99778d1908db666992c3c94048452ef772b179b200a0763714e39",
+                      "bytes":  5037
+                  },
+                  {
+                      "path":  "android/app/lib/cars_tab.dart",
+                      "sha256":  "5f2a50bea98297b69a3a095ed1d28eb14787ee98b15950bea98a6b0e72d88251",
+                      "bytes":  30204
+                  },
+                  {
+                      "path":  "android/app/lib/guide_tab.dart",
+                      "sha256":  "e7163d6681cd33411e5f7b807260aed671fa09a67bde83ba7808db100056efc0",
+                      "bytes":  29753
+                  },
+                  {
+                      "path":  "android/app/lib/l10n.dart",
+                      "sha256":  "14a5075ef406039af77821c45d88c869acc065e00d5904235a05df785a6f623d",
+                      "bytes":  4643
+                  },
+                  {
+                      "path":  "android/app/lib/main.dart",
+                      "sha256":  "906ffe3d99e9090e5689418a5255d7e3213cecf65dce0320f2b8800d21c9d56e",
+                      "bytes":  4219
+                  },
+                  {
+                      "path":  "android/app/lib/missing_prices.dart",
+                      "sha256":  "44012f17974145114b2550b4ce48099ae14b8a4e8f112695e5aa589b9de3f789",
+                      "bytes":  8032
+                  },
+                  {
+                      "path":  "android/app/lib/mysearch_tab.dart",
+                      "sha256":  "2287ccb8fc62415c10a4a4093a3e5e19f0bc9a28c139b1682610efdecd364589",
+                      "bytes":  17415
+                  },
+                  {
+                      "path":  "android/app/lib/screens.dart",
+                      "sha256":  "b825e1a3857bd8403dc1521c9d1fb4f22fef12e0d5a203d91d433ce3b07676dc",
+                      "bytes":  26684
+                  },
+                  {
+                      "path":  "android/app/lib/storage.dart",
+                      "sha256":  "a16444105cafb2e9b3c296518f7d7d5d7b3a12f203fd18b6f547ec72843215b9",
+                      "bytes":  1224
+                  },
+                  {
+                      "path":  "android/app/lib/widgets.dart",
+                      "sha256":  "3160f023c592ba80c5b8ab97541b302c3454d428f63e3ea1257989bb055de18a",
+                      "bytes":  8310
+                  },
+                  {
+                      "path":  "android/app/pubspec.lock",
+                      "sha256":  "6795054dd9cb9e6f82371987734188123a12d4efe5681e11e0429bed2400fcf4",
+                      "bytes":  17468
+                  },
+                  {
+                      "path":  "android/app/pubspec.yaml",
+                      "sha256":  "c72c8bc96dbd2709ae737434c1aaaba401f1df473ef8ac9fa93358cc44ae17e3",
+                      "bytes":  4114
+                  },
+                  {
+                      "path":  "android/app/README.md",
+                      "sha256":  "ef011f176dd83cf05f510757e686d8d5844def40d9fa94f6f2257c662274bdfe",
+                      "bytes":  664
+                  },
+                  {
+                      "path":  "android/app/test/app_test.dart",
+                      "sha256":  "c15ea688198e9300915b5dd9b0b3aed5aab4fcc551b463d909b7c2deaf1cc2ba",
+                      "bytes":  54553
+                  },
+                  {
+                      "path":  "ARCHITECTURE.md",
+                      "sha256":  "a368b48a03c5d71dfdb1cb93d6123cd00490c878644a05f9fcc004a41383c391",
+                      "bytes":  5559
+                  },
+                  {
+                      "path":  "backend/acf/__init__.py",
+                      "sha256":  "dbe3f6eeb256e9d5c3042128004daf993fa62051be8e4b63da2b042e22a4d860",
+                      "bytes":  67
+                  },
+                  {
+                      "path":  "backend/acf/api.py",
+                      "sha256":  "766faef5b03f75cd1c2ac0ad97e012fa772a8e6443aeb6a3bb2ee225b8a76407",
+                      "bytes":  40124
+                  },
+                  {
+                      "path":  "backend/acf/auth.py",
+                      "sha256":  "c8b8c27d579ea3f3c0a60a0ceba3bcca9e88afbaf7249ab6592079fa9e263b4f",
+                      "bytes":  3244
+                  },
+                  {
+                      "path":  "backend/acf/backup.py",
+                      "sha256":  "92ae09923e6c5ed2b7549dbb83798e0327db2c91bd52d812eec294db816d0a87",
+                      "bytes":  2816
+                  },
+                  {
+                      "path":  "backend/acf/cli.py",
+                      "sha256":  "c39eeb3e732bb7931bee728e6cc33e94b38c37a8b7d8ad987a14844f60febffa",
+                      "bytes":  7054
+                  },
+                  {
+                      "path":  "backend/acf/colour.py",
+                      "sha256":  "6bd5173c1856d2f01aa2a09fd58698cda704b00287aa0cb06bcc0c192c269681",
+                      "bytes":  3166
+                  },
+                  {
+                      "path":  "backend/acf/config.py",
+                      "sha256":  "7a50104d2e70de7bbd0b0a167a841de271d07c7f946076d4833c44842014c3e0",
+                      "bytes":  6009
+                  },
+                  {
+                      "path":  "backend/acf/data/__init__.py",
+                      "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "bytes":  0
+                  },
+                  {
+                      "path":  "backend/acf/data/makes_models.json",
+                      "sha256":  "a0f3a87632f032e1ef6ccd6e01cc9693040a3d4b57b4778d41f4fc463efae434",
+                      "bytes":  5596
+                  },
+                  {
+                      "path":  "backend/acf/data/vehicle_knowledge.json",
+                      "sha256":  "76dc9b7a60f11dae9db957be195cf5a1283e556db5fca5ed9751a6f3472ebe2f",
+                      "bytes":  63092
+                  },
+                  {
+                      "path":  "backend/acf/db.py",
+                      "sha256":  "53f8943cb24e5c9a0ea8f53ab72e7921944932082edb08692ed52f1e6a799a59",
+                      "bytes":  4343
+                  },
+                  {
+                      "path":  "backend/acf/dedup.py",
+                      "sha256":  "af3313c14357c28b52aa6b709107902d4b0722252d36a5386ce004ca26d21f3c",
+                      "bytes":  5179
+                  },
+                  {
+                      "path":  "backend/acf/emailer.py",
+                      "sha256":  "d6fe4cebd1626e2a45dc42dc1533e766abea73804102705f81482834aa33bb87",
+                      "bytes":  9930
+                  },
+                  {
+                      "path":  "backend/acf/equipment.py",
+                      "sha256":  "a7b77eea999e6a81ef45870cb9564a6b96645dc0e290d8679940b7efd3310db8",
+                      "bytes":  10286
+                  },
+                  {
+                      "path":  "backend/acf/filters.py",
+                      "sha256":  "f98ba4786f39fc5e682a5bd838a06d133af5bb3131541b6f700d82f330168234",
+                      "bytes":  12070
+                  },
+                  {
+                      "path":  "backend/acf/http.py",
+                      "sha256":  "07238b450355e98674844181553bb3db7bff4a1d27870bb5d198ce0d7723c943",
+                      "bytes":  8310
+                  },
+                  {
+                      "path":  "backend/acf/imports.py",
+                      "sha256":  "516532dd0d8c151d877d5b041980e5d1f47b9c5bfb16ca9578c2f530d8b7dd4d",
+                      "bytes":  5114
+                  },
+                  {
+                      "path":  "backend/acf/jobs.py",
+                      "sha256":  "b66146d6b5eb0255f7ff90e548c994cefd09faf5c5fadb21f74c53c087a9d6c4",
+                      "bytes":  5516
+                  },
+                  {
+                      "path":  "backend/acf/knowledge.py",
+                      "sha256":  "ea0dec518054729ce997e73b45c8a9548a6d6d464e5fb5ac142b57a566eb90a3",
+                      "bytes":  14316
+                  },
+                  {
+                      "path":  "backend/acf/matching.py",
+                      "sha256":  "95a5df3e63b6ea7ae88ddffb8e2bdc31f2a86a0300df56949aec59c01b2dbf76",
+                      "bytes":  15713
+                  },
+                  {
+                      "path":  "backend/acf/migrations/__init__.py",
+                      "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "bytes":  0
+                  },
+                  {
+                      "path":  "backend/acf/migrations/0001_init.sql",
+                      "sha256":  "1bce7f67a7d9d4b8f561155a9805c98e7dfd9fc544d841ccbf1bd198dbfb28f9",
+                      "bytes":  8156
+                  },
+                  {
+                      "path":  "backend/acf/migrations/0002_knowledge.sql",
+                      "sha256":  "cfae3918c2b8e031852e9086e3ba636dc56ffb04ff754cd16b3c52c0f49df17c",
+                      "bytes":  3931
+                  },
+                  {
+                      "path":  "backend/acf/migrations/0003_upgrade_scoring.sql",
+                      "sha256":  "e6455293542eed44f110d1cf52425e267a52ecffd34757f5f88c166c8a43b94b",
+                      "bytes":  515
+                  },
+                  {
+                      "path":  "backend/acf/migrations/0004_refresh_progress.sql",
+                      "sha256":  "317e4013336465d60189e05ce4d0dd97c4d8f03506664723604f4c77bda149b1",
+                      "bytes":  485
+                  },
+                  {
+                      "path":  "backend/acf/migrations/0005_owner_filters.sql",
+                      "sha256":  "67aa003a0139ac0bb932f9ed079f1a5e58b0b4a76ff2e54735d87f09971b27a5",
+                      "bytes":  263
+                  },
+                  {
+                      "path":  "backend/acf/migrations/0006_my_car_search.sql",
+                      "sha256":  "31829adc9f8c08acda4bb39666fc5f1149588d28df63614a24c50459a2243f7d",
+                      "bytes":  898
+                  },
+                  {
+                      "path":  "backend/acf/migrations/0007_engine_size.sql",
+                      "sha256":  "f459cf003b97cf506e4243ace1cc10f4970a81bc68511127242d44c6a52139eb",
+                      "bytes":  184
+                  },
+                  {
+                      "path":  "backend/acf/migrations/0008_trademe_messages.sql",
+                      "sha256":  "083e86e7823da87cf86b3155c0abd1457b381de0368b31d8cf7b1342146344b3",
+                      "bytes":  846
+                  },
+                  {
+                      "path":  "backend/acf/migrations/0009_owner_prices.sql",
+                      "sha256":  "b6f1802457a984cf14e6129294f6238d8333a7da3b58b94cbb3fff535d3a08a1",
+                      "bytes":  661
+                  },
+                  {
+                      "path":  "backend/acf/mysearch.py",
+                      "sha256":  "62c80669be7f7092aa85ee86df3db3d511a5d0507ca4e98dc1867522c0186485",
+                      "bytes":  10953
+                  },
+                  {
+                      "path":  "backend/acf/pipeline.py",
+                      "sha256":  "dc1271f05b34348bf00026158dd65ff0b1173792264919081c2f9ba51d3a0d84",
+                      "bytes":  46975
+                  },
+                  {
+                      "path":  "backend/acf/providers/__init__.py",
+                      "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "bytes":  0
+                  },
+                  {
+                      "path":  "backend/acf/providers/andrewsimms.py",
+                      "sha256":  "94f38b84870fb9a6282fa28df0f30da27b6df073f067f2ea9d172fe443bb4f45",
+                      "bytes":  11278
+                  },
+                  {
+                      "path":  "backend/acf/providers/base.py",
+                      "sha256":  "b947caa2545f73f46d207fc7b9d3d02956ea167b12c35003df623bc6fc4cb55d",
+                      "bytes":  3067
+                  },
+                  {
+                      "path":  "backend/acf/providers/fixture.py",
+                      "sha256":  "fe5b8ede7509ff00bfc33024c38fb004406d78454a3d39d03d4dfb15665220e0",
+                      "bytes":  897
+                  },
+                  {
+                      "path":  "backend/acf/providers/hyundainz.py",
+                      "sha256":  "5fa9a34e4a23d6ddf45da7593ca6aa3baea97b5fe96f89aee7b59c2835c2348b",
+                      "bytes":  10016
+                  },
+                  {
+                      "path":  "backend/acf/providers/registry.py",
+                      "sha256":  "7668dc86e9885437b82cbfa0e8b6c63a33fc419b1cb99457337ad50e85063aa5",
+                      "bytes":  9154
+                  },
+                  {
+                      "path":  "backend/acf/providers/southernautos.py",
+                      "sha256":  "a07b8f61a97f9c96114c03fbf110d22565a1635e01a76cbead496233555a837f",
+                      "bytes":  1726
+                  },
+                  {
+                      "path":  "backend/acf/providers/trademe_email.py",
+                      "sha256":  "28eb1fc50523eaea15f0e15e53f92fb6600099a4bbdd1ccfd6329c471d680204",
+                      "bytes":  33402
+                  },
+                  {
+                      "path":  "backend/acf/providers/twocheapcars.py",
+                      "sha256":  "ee68ebe699ad9a3855281f114584d8571bb8f4657701aa31f27057085563322a",
+                      "bytes":  13418
+                  },
+                  {
+                      "path":  "backend/acf/scoring.py",
+                      "sha256":  "6d7ace51dc6fb05a68e73d01a7d3dfb140cf51f29ac2aae78a35ab9524a1caa6",
+                      "bytes":  6328
+                  },
+                  {
+                      "path":  "backend/acf/synthetic.py",
+                      "sha256":  "c2a5b504ddd5fba6cb2970b55a2148c4cb1d56d415963a52713d5d7014b5ed7e",
+                      "bytes":  7841
+                  },
+                  {
+                      "path":  "backend/acf/timeutil.py",
+                      "sha256":  "912c772f975bdff95d6f908cedee7e1242de8fd2dadb0aa15489f31a1d3cea99",
+                      "bytes":  3097
+                  },
+                  {
+                      "path":  "backend/acf/worker.py",
+                      "sha256":  "4bc9a9a3509430bdfc6eb12b04134842c4dfcd33aa52c586c339e35976fd68ef",
+                      "bytes":  20986
+                  },
+                  {
+                      "path":  "backend/pyproject.toml",
+                      "sha256":  "6900979c36e7d91bc2c7a33f7fdf06e232ea1f39ba615f6d725e53dea0d5b809",
+                      "bytes":  410
+                  },
+                  {
+                      "path":  "backend/requirements.in",
+                      "sha256":  "2c52155d5fe47144bcb2efd970f9213d2378c433b046e3418b511cff0b4feb43",
+                      "bytes":  59
+                  },
+                  {
+                      "path":  "backend/requirements.txt",
+                      "sha256":  "a10cf7bd2b6275bbb60b5a4edf78b7c4b0091924ebdd75874fe663925ee889a9",
+                      "bytes":  16653
+                  },
+                  {
+                      "path":  "backend/requirements-dev.in",
+                      "sha256":  "d4d91640207155ac0029045eb23343b1c014a3a15d4676484b72dce7c41b0027",
+                      "bytes":  25
+                  },
+                  {
+                      "path":  "backend/requirements-dev.txt",
+                      "sha256":  "444ebaf8bef837091780081f28b49ca6ad320d5385bf58c026aa404fd598e009",
+                      "bytes":  36491
+                  },
+                  {
+                      "path":  "backend/tests/__init__.py",
+                      "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "bytes":  0
+                  },
+                  {
+                      "path":  "backend/tests/conftest.py",
+                      "sha256":  "3f143e21b7d6335bbce898e92deddd095bbb74c4ee628fc03eb53cccd9558bd1",
+                      "bytes":  1650
+                  },
+                  {
+                      "path":  "backend/tests/fixtures/trademe_cards.html",
+                      "sha256":  "38b46bb5e563535ce255e878c92cf16b751d58a6c45e99eb39c171971514fe18",
+                      "bytes":  38615
+                  },
+                  {
+                      "path":  "backend/tests/test_andrewsimms.py",
+                      "sha256":  "4c8cfac0f78bb1fc7c00d97c0bf45e038ce39716b578c7cdf5715cafd5450bfd",
+                      "bytes":  6449
+                  },
+                  {
+                      "path":  "backend/tests/test_api.py",
+                      "sha256":  "f9b91fdbac69db058790151c9670ca691c24b3ebabeb2058155138ca43dc51be",
+                      "bytes":  15451
+                  },
+                  {
+                      "path":  "backend/tests/test_app_update.py",
+                      "sha256":  "734e6fe43bc756fe8c4a86d629caa097ff20898ddb6a49931aead1e3a84f136c",
+                      "bytes":  2650
+                  },
+                  {
+                      "path":  "backend/tests/test_backup_security.py",
+                      "sha256":  "9a7e292b7029b0417b07a828658c11bd2d5279e1a9113be961858b7f179db2e2",
+                      "bytes":  3210
+                  },
+                  {
+                      "path":  "backend/tests/test_dedup.py",
+                      "sha256":  "a68faa67ec3ffdc70f9f2e0bc77031a71b99a7b9964fd1384cb0c9d2a5ba92f3",
+                      "bytes":  2827
+                  },
+                  {
+                      "path":  "backend/tests/test_email.py",
+                      "sha256":  "258e4635881eab55c678478006bad50e7fd3fb3abf69eb637252f3240996fc66",
+                      "bytes":  5502
+                  },
+                  {
+                      "path":  "backend/tests/test_equipment.py",
+                      "sha256":  "6ba7c2f86869d6ece8ad471e8e016823af3fa990406f63ee27a87e5fd51ecfc0",
+                      "bytes":  3108
+                  },
+                  {
+                      "path":  "backend/tests/test_http.py",
+                      "sha256":  "2b576f06ba9b7036b76b0b463689d2a56d269b32fdbc676f83511d6f1cce2b7a",
+                      "bytes":  3438
+                  },
+                  {
+                      "path":  "backend/tests/test_hyundainz.py",
+                      "sha256":  "380efe5f10565f9f79d0996d7b2a358ad2ad325951af372f5742dfa4559e3e05",
+                      "bytes":  4349
+                  },
+                  {
+                      "path":  "backend/tests/test_jobs.py",
+                      "sha256":  "7630019ee74fb28af952b42c040bc403c806c2a6e820375551a315646be58700",
+                      "bytes":  1905
+                  },
+                  {
+                      "path":  "backend/tests/test_knowledge.py",
+                      "sha256":  "dcfeef4504ed446a1355d4f4f659fa9ea3d55a2c059ab3a0ae5349ec13d57fd4",
+                      "bytes":  12983
+                  },
+                  {
+                      "path":  "backend/tests/test_matching.py",
+                      "sha256":  "718751cb7b837e7dba1dd1fd5e2a0a9152784d09309160f3d2b34dee247b5422",
+                      "bytes":  17445
+                  },
+                  {
+                      "path":  "backend/tests/test_mysearch.py",
+                      "sha256":  "1a8e1a8ad127b5f78f4a19b8cdd17bfaa4bc2e4380cbe0bf115e532ebbf92cfb",
+                      "bytes":  4914
+                  },
+                  {
+                      "path":  "backend/tests/test_owner_price.py",
+                      "sha256":  "13f46780a4605eac08f3e0fbba24ffa773a1cb6c00282f31bea25be060bda354",
+                      "bytes":  4645
+                  },
+                  {
+                      "path":  "backend/tests/test_pipeline.py",
+                      "sha256":  "9fa1ac46ca826a6d455ef2ccc94514d1eed305aaf018ba026f753e10ae333818",
+                      "bytes":  6670
+                  },
+                  {
+                      "path":  "backend/tests/test_southernautos.py",
+                      "sha256":  "8313e609604f7d9222d93a01b1c324b64fe8785d7ef254d541fe19d1eb02eafd",
+                      "bytes":  4579
+                  },
+                  {
+                      "path":  "backend/tests/test_timeutil.py",
+                      "sha256":  "ded18fcc1c20d9814f08302af28f42fe715c1288d4516983255fa4ba0d640157",
+                      "bytes":  2120
+                  },
+                  {
+                      "path":  "backend/tests/test_trademe_email.py",
+                      "sha256":  "189ddfaf441b13ba36dfb919530d0a36659c32bf22adbb4c8b32870780621e30",
+                      "bytes":  25216
+                  },
+                  {
+                      "path":  "backend/tests/test_validation.py",
+                      "sha256":  "f69c51361208bc44d968c04c6b37657f112ffceeebecceec8c72884b71abe72e",
+                      "bytes":  2953
+                  },
+                  {
+                      "path":  "backend/tests/test_worker.py",
+                      "sha256":  "754e00b9d3024f89f108396a4651018f80b5190593f1b67370e698549482dc7f",
+                      "bytes":  17910
+                  },
+                  {
+                      "path":  "CHANGELOG.md",
+                      "sha256":  "e45f39a0bf15c360db2215ef6573fe0f80830b9406530b638a5102184be17e87",
+                      "bytes":  19029
+                  },
+                  {
+                      "path":  "CHATGPT.md",
+                      "sha256":  "7f0dee113b5f8aa5ce3f7e6d43d1ab8168f09ecbcec0bc7cc8f4f632e4ad7a4a",
+                      "bytes":  8446
+                  },
+                  {
+                      "path":  "CLAUDE.md",
+                      "sha256":  "b4350eeccfe079744601f673a73ddbb5ec0e75ca437a713773daf410bfed7c4f",
+                      "bytes":  15407
+                  },
+                  {
+                      "path":  "DEPLOYMENT.md",
+                      "sha256":  "1957278ddde9a2935fca011e719280263c3380871843611e2cf129d2ff55014c",
+                      "bytes":  6999
+                  },
+                  {
+                      "path":  "deployment/oci/acf_android_signing_setup.sh",
+                      "sha256":  "f4395a140ffbd696c6b0225e5f4dd01e9f924399ff565e838d75879e8ebf1508",
+                      "bytes":  1905
+                  },
+                  {
+                      "path":  "deployment/oci/acf_cloudshell_setup.sh",
+                      "sha256":  "8607ca42ca83c226f097a21d952b82a669a47eb768de7b27a9c407368fec6ed3",
+                      "bytes":  4854
+                  },
+                  {
+                      "path":  "deployment/systemd/acf.slice",
+                      "sha256":  "702ad126df8646dd5cfe8cf82d598afe8189ecc8207754fbc6144cd319ed85ea",
+                      "bytes":  220
+                  },
+                  {
+                      "path":  "deployment/systemd/acf-api.service",
+                      "sha256":  "23d96187def5fd5f45d594ac72ef7c4eabc694041aa4338c47a18f6edd172172",
+                      "bytes":  1106
+                  },
+                  {
+                      "path":  "deployment/systemd/acf-backup.service",
+                      "sha256":  "6db092d3e969c2a31ec030cf0f8fa07a8547d541dc7ea4a6b9dfc5f9d9511165",
+                      "bytes":  523
+                  },
+                  {
+                      "path":  "deployment/systemd/acf-backup.timer",
+                      "sha256":  "a54000f1e65d296d9f06bcc5ac4e4c5d75848760892cfd64efb37f642063994a",
+                      "bytes":  241
+                  },
+                  {
+                      "path":  "deployment/systemd/acf-worker.service",
+                      "sha256":  "b1e8a3902bacc0df69f818e0e9c3849175e5e77cc8206cd47aa397512aac9e4b",
+                      "bytes":  928
+                  },
+                  {
+                      "path":  "deployment/vm/acf_caddy_route.sh",
+                      "sha256":  "edc092376f2a060e299960a528e5933f1a937934b0cd773eeed6fe4d1632f1b7",
+                      "bytes":  3280
+                  },
+                  {
+                      "path":  "deployment/vm/acf_deploy_key.sh",
+                      "sha256":  "a699334eae33ed4c611b897f9cfcee8548935328dcd0b6a90ff5b2836eda0e12",
+                      "bytes":  1867
+                  },
+                  {
+                      "path":  "deployment/vm/acf_inspect.sh",
+                      "sha256":  "613dc8314f365096f0958d42f5ba7c918e24bcd945bb307a78a36bf4e759111b",
+                      "bytes":  3412
+                  },
+                  {
+                      "path":  "deployment/vm/acf_setup_host.sh",
+                      "sha256":  "db308c69fd2ec3006a82cda7e09028e45343a5186a578ff047e0bbb08c7eb542",
+                      "bytes":  5252
+                  },
+                  {
+                      "path":  "deployment/vm/acf-admin",
+                      "sha256":  "e0fed083ba01c38c0860a54abb98a28b016b4da41a1a0c5a4395ebe63d740592",
+                      "bytes":  3888
+                  },
+                  {
+                      "path":  "deployment/vm/acf-deploy",
+                      "sha256":  "c36a3f13b7a9637b0a2a068021fbad94dfa1e7a360e6346efc9a4ca87ba5c4c8",
+                      "bytes":  9387
+                  },
+                  {
+                      "path":  "docs/ACF_cach_hoat_dong_latest.txt",
+                      "sha256":  "853fdb1c28d4f8c2ef5f61a89989592d4e0b7f8e14a2958ff869514da9044d12",
+                      "bytes":  45483
+                  },
+                  {
+                      "path":  "docs/CHATGPT_START_PROMPT.md",
+                      "sha256":  "dad980e1eb2820caec75e4cb1a986238d8a4065b68d2a376b2c92833100b3efc",
+                      "bytes":  1978
+                  },
+                  {
+                      "path":  "docs/MATCHING.md",
+                      "sha256":  "e5d13c1a2d7e801feae3241e64c85597a7644e4b0f2eedc7d0b35f5db5f982f6",
+                      "bytes":  14301
+                  },
+                  {
+                      "path":  "docs/openapi.json",
+                      "sha256":  "f8b5354883531dab492eadf054f4e26aa6cbb42fde6e19527938d8ea1439a122",
+                      "bytes":  29949
+                  },
+                  {
+                      "path":  "docs/PERMISSION_REQUESTS.md",
+                      "sha256":  "f939567b1a1fe8276116186fb424f5bcd10a2b9d16cd82a4a11ec6cd88ceffaa",
+                      "bytes":  3243
+                  },
+                  {
+                      "path":  "docs/REQUIREMENTS.md",
+                      "sha256":  "019a80300a35ead3d0dafce1c7eb965bfb8b60f470106eb9ebc57b48c3faba71",
+                      "bytes":  27127
+                  },
+                  {
+                      "path":  "docs/SCHEDULER.md",
+                      "sha256":  "3d0f077a4c49904534af184feeb1111a598ae39d68686ab69a947dccd0d61ed9",
+                      "bytes":  4988
+                  },
+                  {
+                      "path":  "docs/SECURITY.md",
+                      "sha256":  "83f6574ef0a9025fef258a628ba4aef28b869c3a0e638649affc5a5b6904252a",
+                      "bytes":  2401
+                  },
+                  {
+                      "path":  "HANDOVER.md",
+                      "sha256":  "9493028efdb5f89578da41f7595a9a00306ffb5b71b3ecc0b0a43c16b0d9bc23",
+                      "bytes":  8103
+                  },
+                  {
+                      "path":  "PROJECT_HANDOVER.md",
+                      "sha256":  "6d6920200c8ec479ea18466240a0a282b94cb41e6c299c0a2df1e5f564ae52e1",
+                      "bytes":  11191
+                  },
+                  {
+                      "path":  "PROJECT_REQUIREMENTS.md",
+                      "sha256":  "d62f4aab7962f8147e9bdb14ea94322044ee734a25490e3b8ef8c41ff0d72320",
+                      "bytes":  27324
+                  },
+                  {
+                      "path":  "PROJECT_STATUS.md",
+                      "sha256":  "e1ae2acc1daff67fc0542b7ee6072ee5fc5b83d15b38f8317bdc83144eee3d42",
+                      "bytes":  2227
+                  },
+                  {
+                      "path":  "PROVIDER_COVERAGE.md",
+                      "sha256":  "ddb215b51ec1727d82645fe84535b057d201dfdff18bf5ffee844e02be75c3d2",
+                      "bytes":  12636
+                  },
+                  {
+                      "path":  "README.md",
+                      "sha256":  "f5a3da2deed071ae3306bcb0ebb07cfc68de58fb7099165903fe7e27795a6819",
+                      "bytes":  2734
+                  },
+                  {
+                      "path":  "REQUIREMENTS.md",
+                      "sha256":  "9223d07e0fb8d3d2f67dbf382b29529f335d963e54862b989f45259a5c4ce268",
+                      "bytes":  10146
+                  },
+                  {
+                      "path":  "scripts/build_apk.sh",
+                      "sha256":  "938ddbc4d7f88ea5921418577926dbaab1bd379a1e16eae4304c53ac61670c98",
+                      "bytes":  810
+                  },
+                  {
+                      "path":  "scripts/build_release.sh",
+                      "sha256":  "59e0d97fc3de7b94e42d3be8e9d8a3da61b6ade4006187ea384574334b083e6b",
+                      "bytes":  1245
+                  },
+                  {
+                      "path":  "scripts/dev.sh",
+                      "sha256":  "7b6536014356118c42b23b08eb3d410d99876c715c51b76b73d74290935237a3",
+                      "bytes":  1938
+                  },
+                  {
+                      "path":  "scripts/gradle/sandbox-maven-mirror.gradle",
+                      "sha256":  "fa114ea51df84b7217a63a55fd26beb3f1c312724a33ade9db7ca28e0579d0fa",
+                      "bytes":  747
+                  },
+                  {
+                      "path":  "scripts/membench.py",
+                      "sha256":  "e8dbbb1a0e3bc853aabb57b5de9cb1cd6d81350f21d59d7a7627de21dfc7aa64",
+                      "bytes":  2893
+                  },
+                  {
+                      "path":  "scripts/package_zip.sh",
+                      "sha256":  "02389f9dbf427bbee26d830f9ccecad15d67c61d9f4fbe6b30258b6b76b36a0c",
+                      "bytes":  1292
+                  },
+                  {
+                      "path":  "scripts/setup_dev_env.sh",
+                      "sha256":  "bab38afbdf17e27a93c23aa73fe2f8b289ab6f3cffac576fbb013d6c53aa37fc",
+                      "bytes":  5915
+                  },
+                  {
+                      "path":  "scripts/windows/dev.ps1",
+                      "sha256":  "9dda43842b7b1c1ca9f4e8080c734221dcedee77e0dff7af5b9ba5e33e1778a5",
+                      "bytes":  1177
+                  },
+                  {
+                      "path":  "TASKS.md",
+                      "sha256":  "0feb28de3e3443d6b0c8f48ffc340b728d442705967bf80f09e7fbfeca9cd0fb",
+                      "bytes":  2901
+                  },
+                  {
+                      "path":  "TEST_REPORT.md",
+                      "sha256":  "65cf29f2198ed64080a0d3da9540ed58355d2b5be4a97f747f21925079a27137",
+                      "bytes":  16358
+                  },
+                  {
+                      "path":  "tools/transfer/Export-Project.ps1",
+                      "sha256":  "e63acb03d063f50ca10ba4c215261405e31515d17185a9a86e571379f4765fe2",
+                      "bytes":  6006
+                  },
+                  {
+                      "path":  "tools/transfer/Import-Project.ps1",
+                      "sha256":  "7c8933c93995d7f838b8212cea4a70f582abd4c4cb2b4967ba6514178746f0df",
+                      "bytes":  18930
+                  },
+                  {
+                      "path":  "tools/transfer/Install-Transfer.ps1",
+                      "sha256":  "b77b087831274e4dc98db959cf0b6d5a94d5f751fcdbdc455d6be64215351a92",
+                      "bytes":  6887
+                  },
+                  {
+                      "path":  "tools/transfer/README.md",
+                      "sha256":  "40bdc2e5029d75ccaa28822bc25c3e64a7f3b6962407f07aa4c9319a0a82e801",
+                      "bytes":  4725
+                  },
+                  {
+                      "path":  "tools/transfer/Save-Progress.ps1",
+                      "sha256":  "814e44c4faf193198e61f4f69d535224eeea18c6c4f7bc676e0a2fd04076ba02",
+                      "bytes":  4095
+                  },
+                  {
+                      "path":  "tools/transfer/templates/CHATGPT.md",
+                      "sha256":  "1d6954560d9778a29ab9525ec7c83b82c01e0f055f2d64d7f9d420dd7b09419d",
+                      "bytes":  3309
+                  },
+                  {
+                      "path":  "tools/transfer/templates/HANDOVER.md",
+                      "sha256":  "6c5c11eb8928bb1b0b0769f9c8c3a6990eb749fd6b887bf1af04e360dd7f6c28",
+                      "bytes":  578
+                  },
+                  {
+                      "path":  "tools/transfer/templates/PROJECT_STATUS.md",
+                      "sha256":  "4f3286df0e37fbe85d14f5a9d3ca518cef92be3f708de36f3cc43d6e66eb4a20",
+                      "bytes":  452
+                  },
+                  {
+                      "path":  "tools/transfer/templates/PROTOCOL.md",
+                      "sha256":  "f469d23b79b717654d42a79d73fe58bebfcf8e5a1f9f99c9f1a9e726bdc2f682",
+                      "bytes":  3935
+                  },
+                  {
+                      "path":  "tools/transfer/templates/TASKS.md",
+                      "sha256":  "7755fd1c55c6776e8348e27eb0a45b148948f9c13ecbfeef99c5c3590f30c0e2",
+                      "bytes":  342
+                  },
+                  {
+                      "path":  "tools/transfer/templates/transfer.yml",
+                      "sha256":  "f386c4d7f8e8f38f6fe9982605b59a7f7afda8073e7714b3f20320e75ed5da16",
+                      "bytes":  5311
+                  },
+                  {
+                      "path":  "tools/transfer/tests/Test-Transfer.ps1",
+                      "sha256":  "09a7a06da170755c5e343a090855ecb68ee9a977711a8b3d410fc0ca8cb2f825",
+                      "bytes":  16762
+                  },
+                  {
+                      "path":  "tools/transfer/TransferKit.psm1",
+                      "sha256":  "0e01ced152f7e6d0c084b1d3de616cf3006f8d848d4df1a3f314e8440c673b0c",
+                      "bytes":  20125
+                  },
+                  {
+                      "path":  "TRADEME_INTEGRATION_REPORT.md",
+                      "sha256":  "3b9f4eef87e2938d3d2fca732160d82875c070b62d22bb570b74a7d441192ea1",
+                      "bytes":  9992
+                  },
+                  {
+                      "path":  "transfer.config.json",
+                      "sha256":  "ad8b13c8d7cb394a4828af4003d58edbaa1127c578742c47f1998c5386546cc1",
+                      "bytes":  1621
+                  },
+                  {
+                      "path":  "VEHICLE_KNOWLEDGE_REPORT.md",
+                      "sha256":  "2ca8d2795c47e7a7062508fbaf22bfa5715f8b1dc30a6c473f42efcf9f7c1b08",
+                      "bytes":  11993
+                  }
+              ],
+    "excluded":  [
+                     {
+                         "path":  "transfer/inbox/README.md",
+                         "reason":  "excluded pattern"
+                     }
+                 ],
+    "warnings":  [
+
+                 ]
+}
