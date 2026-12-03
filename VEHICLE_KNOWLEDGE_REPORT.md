@@ -163,21 +163,21 @@ Each unresolved mandatory item of a potential match creates or refreshes a `rese
 
 | Model / exact scope | Source-backed dimensions (mm) | Size vs 2013 Evoque rule | Notes |
 |---|---:|---|---|
-| Toyota Corolla Fielder E160 (hybrid dimensions included in Toyota's 2022 table) | 4,400 length / 2,600 wheelbase | **Fail** (wheelbase below 2,660) | Toyota Japan official 2022 specifications. |
+| Toyota Corolla Fielder E160 (hybrid dimensions included in Toyota's 2022 table) | 4,400 length / 2,600 wheelbase | **Fail** (wheelbase below 2,660) | Toyota Japan official September 2021 specifications. |
 | Jeep Renegade 4xe (NZ brochure scope, 2023–2024) | 4,249 / 2,570 | **Fail** | Jeep New Zealand official technical specifications. |
 | GWM Haval H6 B01 (NZ-new, 2022–2023) | 4,653 / 2,738 | **Pass** | GWM NZ brochure; same dimensions shown for Lux Hybrid and Ultra Hybrid. |
 
 ### GWM Haval H6 HEV equipment (NZ-new, 2022–2023)
 
-The GWM NZ brochure and GWM NZ Lux Hybrid launch announcement support the following STANDARD facts for the matching grades:
+The GWM NZ brochure and GWM NZ Lux Hybrid launch announcement support the following facts for the matching grades:
 
 | Grade | Touchscreen | ACC | BSM | AEB |
 |---|---|---|---|---|
 | Lux Hybrid | STANDARD | STANDARD | STANDARD | STANDARD |
-| Ultra Hybrid | STANDARD | STANDARD | STANDARD | STANDARD |
+| Ultra Hybrid | STANDARD | STANDARD | UNKNOWN (grade-specific fitment not proven) | STANDARD |
 
-Evidence scope is intentionally grade-specific: Lux Hybrid touchscreen is supported by the GWM NZ launch announcement; Ultra's 12.3-inch multimedia touchscreen is identified as an Ultra feature in the brochure. The brochure's specification table marks ACC with Stop and Go and AEB standard for both hybrid grades; the safety section explicitly identifies Blind Spot Detection.
+Evidence scope is intentionally grade-specific: Lux Hybrid touchscreen is supported by the GWM NZ launch announcement; Ultra's 12.3-inch multimedia touchscreen is identified as an Ultra feature in the brochure. The brochure's specification table marks ACC with Stop and Go and AEB standard for both hybrid grades. GWM's Lux Hybrid launch announcement explicitly lists Blind Spot Detection as standard on Lux Hybrid. The brochure's general safety paragraph mentions Blind Spot Detection, but it does not establish Ultra Hybrid grade-specific fitment; Ultra remains UNKNOWN pending individual evidence.
 
 These facts do **not** automatically apply to petrol grades, PHEV grades, non-NZ-new imports, or the 2025 facelift. They do not make a listing confirmed unless the listing also satisfies every other mandatory requirement and is independently verified active.
 
-Source records added: `toyota-jp-corolla-fielder-e160-202208`, `jeep-nz-renegade-4xe-2023`, `gwm-nz-h6-2023-brochure`, `gwm-nz-h6-lux-hybrid-launch`.
+Source records added: `toyota-jp-corolla-fielder-e160-202109`, `jeep-nz-renegade-4xe-2023`, `gwm-nz-h6-2023-brochure`, `gwm-nz-h6-lux-hybrid-launch`.
