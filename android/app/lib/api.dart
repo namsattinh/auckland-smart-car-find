@@ -34,6 +34,7 @@ class Car {
     this.completeness,
     this.powertrain,
     this.source,
+    this.sourceName,
     this.matchedSearches = const [],
   });
   final int id;
@@ -53,6 +54,7 @@ class Car {
   final double? completeness; // 0..100: share of the score rubric backed by evidence
   final String? powertrain;
   final String? source;
+  final String? sourceName;
   final List<String> matchedSearches;
 
   factory Car.fromJson(Map<String, dynamic> j) => Car(
@@ -73,13 +75,14 @@ class Car {
     completeness: (j['evidence_completeness'] as num?)?.toDouble(),
     powertrain: j['powertrain'] as String?,
     source: j['source'] as String?,
+    sourceName: j['source_name'] as String?,
     matchedSearches: ((j['matched_searches'] ?? []) as List).cast<String>(),
   );
 
   /// Everything the card shows; used to skip rebuilding cards that did not change.
   String get signature =>
       '$id|$name|$year|$odometerKm|$fuel|$priceNzd|$priceIncludesOrc|$orcNzd|$classification|'
-      '${uncertainties.join(',')}|$score|$completeness|${matchedSearches.join(',')}';
+      '${uncertainties.join(',')}|$score|$completeness|${sourceName ?? source}|${matchedSearches.join(',')}';
 }
 
 class SourceProgress {
