@@ -174,3 +174,13 @@ Every check is stored (`listing_verifications`) with time, HTTP status, final UR
 - A similar title, price or mileage alone never merges two cars.
 - Groups use complete linkage: every member must match every other member, so A≈B and B≈C never chain A to C.
 - Representative listing: active first, then most recently verified, then cheapest advertised price.
+
+
+## Recently sourced model dimensions (2026-12-04)
+
+The reference comparison remains length **and** wheelbase against the 2013 Evoque (4,355 mm / 2,660 mm). New exact-scope evidence in `backend/acf/data/vehicle_knowledge.json`:
+- Toyota Corolla Fielder E160: 4,400 / 2,600 mm — fails on wheelbase.
+- Jeep Renegade 4xe (NZ brochure years 2023–2024): 4,249 / 2,570 mm — fails both.
+- GWM Haval H6 B01 (NZ-new, 2022–2023): 4,653 / 2,738 mm — passes size only; eligibility still depends on all other filters and evidence.
+
+Do not generalise the H6 HEV equipment facts to petrol, PHEV, non-NZ-new or 2025-facelift vehicles.
