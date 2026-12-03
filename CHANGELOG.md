@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.3.2 — 2026-12-03 (owner-entered prices for Trade Me alert cars)
+- Some Trade Me alert e-mails show a car without a price, while the Trade Me page shows one. The server still never
+  opens Trade Me pages or tracking links.
+- New Cars-tab entry **"Trade Me cars without a price"**: the owner opens each car with one tap (user click only),
+  reads the price on Trade Me and types it in (NZD 1,000–1,000,000), or removes it again.
+- The price is stored separately (`owner_prices`, migration 0009, additive), marked `price_source = "owner"`, and the
+  car is re-evaluated at once. The e-mail shows it as "entered by you from the Trade Me page". Trade Me cars stay
+  "potential" at most.
+- A later alert with no price keeps the owner's price; a later alert with a price replaces it.
+- Dealer prices and prices present in an alert can never be overridden (HTTP 409).
+- API: `GET /api/v1/trademe/missing-prices`, `PUT /api/v1/cars/{id}/owner-price`.
+
 ## v3.3.1 — 2026-12-03 (production check fix + owner's additional Trade Me requirement)
 - **New source: Southern Autos** (Botany, AutoPlay platform like Andrew Simms; robots allows `/stock`, no terms found).
   It is enabled by default, also on an existing VM whose `ACF_PROVIDERS` still lists the three earlier sources;

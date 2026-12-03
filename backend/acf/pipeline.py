@@ -80,6 +80,58 @@ def detect_market(provider_market: str | None, title: str, description: str) -> 
     return "unknown"
 
 
+def set_owner_price(
+    conn: sqlite3.Connection, s: Settings, lid: int, price: int | None, dev: int | None, now: datetime
+) -> dict | None:
+    """Store (or clear, price=None) the owner's price for a Trade Me alert listing whose alert had no price, then
+    re-evaluate that listing. Returns the listing row, or None when it is not eligible for an owner price."""
+    r = conn.execute("SELECT id, source_id, price_source, market FROM vehicle_listings WHERE id=?", (lid,)).fetchone()
+    if not r or r["source_id"] not in OWNER_PRICE_SOURCES or r["price_source"] == "source":
+        return None  # dealer prices and prices present in the alert are never overridden
+    with db.tx(conn):
+        if price is None:
+            conn.execute("DELETE FROM owner_prices WHERE listing_id=?", (lid,))
+            conn.execute("UPDATE vehicle_listings SET price_nzd=NULL, total_price_nzd=NULL, price_source=NULL WHERE id=?", (lid,))
+        else:
+            conn.execute(
+                "INSERT INTO owner_prices(listing_id, price_nzd, entered_at, device_id) VALUES (?,?,?,?) "
+                "ON CONFLICT(listing_id) DO UPDATE SET price_nzd=excluded.price_nzd, entered_at=excluded.entered_at, device_id=excluded.device_id",
+                (lid, price, db.iso(now), dev),
+            )
+            conn.execute("UPDATE vehicle_listings SET price_nzd=?, price_source='owner' WHERE id=?", (price, lid))
+        db.event(conn, "owner_price", f"listing {lid}: owner price {price} (device {dev})")
+        evaluate_listing(conn, lid, s, user_settings(conn), now, None, r["market"] or "unknown")
+    assign_vehicles(conn)
+    return dict(conn.execute("SELECT * FROM vehicle_listings WHERE id=?", (lid,)).fetchone())
+
+
+def missing_prices(conn: sqlite3.Connection, include_synthetic: bool) -> list[dict]:
+    """Trade Me alert listings still advertised whose alert had no price (or whose price the owner typed in)."""
+    rows = conn.execute(
+        "SELECT l.*, o.entered_at AS owner_price_at FROM vehicle_listings l LEFT JOIN owner_prices o ON o.listing_id=l.id "
+        "WHERE l.source_id IN ({}) AND (l.price_source IS NULL OR l.price_source='owner') "
+        "AND l.status NOT IN ('sold','expired','withdrawn') AND (? OR l.is_synthetic=0) "
+        "ORDER BY l.verified_at DESC, l.id".format(",".join("?" * len(OWNER_PRICE_SOURCES))),
+        (*sorted(OWNER_PRICE_SOURCES), int(include_synthetic)),
+    ).fetchall()
+    return [
+        {
+            "id": r["id"],
+            "title": r["title"],
+            "year": r["year"],
+            "odometer_km": r["odometer_km"],
+            "fuel": r["fuel"],
+            "body": r["body"],
+            "location": r["location"],
+            "url": r["url"],
+            "alert_at": r["verified_at"],
+            "owner_price_nzd": r["price_nzd"] if r["price_source"] == "owner" else None,
+            "owner_price_at": r["owner_price_at"],
+        }
+        for r in rows
+    ]
+
+
 def apply_result(conn: sqlite3.Connection, p: Provider, ref: ListingRef, res: PageResult, now: datetime) -> str | None:
     """Persist one fetch outcome. Returns the previous status (to count removals)."""
     now_s = db.iso(now)
@@ -94,9 +146,19 @@ def apply_result(conn: sqlite3.Connection, p: Provider, ref: ListingRef, res: Pa
         if row:
             for k in ("price_nzd", "odometer_km", "year"):
                 old, new = row[k], getattr(lst, k)
+                if k == "price_nzd" and new is None:
+                    continue
                 if old is not None and new is not None and old != new:
                     changes[k] = [old, new]
-        total = matching.total_price(lst.price_nzd, lst.orc_nzd, lst.orc_included, 0)
+        price, price_source = lst.price_nzd, ("source" if lst.price_nzd is not None else None)
+        if row and p.id in OWNER_PRICE_SOURCES:
+            op = conn.execute("SELECT price_nzd FROM owner_prices WHERE listing_id=?", (row["id"],)).fetchone()
+            if op and price is None:
+                price, price_source = op[0], "owner"  # the alert still has no price: keep the owner's
+            elif op:
+                conn.execute("DELETE FROM owner_prices WHERE listing_id=?", (row["id"],))  # the alert's price wins
+                db.event(conn, "owner_price", f"listing {row['id']}: alert price {price} replaces owner price {op[0]}")
+        total = matching.total_price(price, lst.orc_nzd, lst.orc_included, 0)
         vals = dict(
             url=ref.url,
             title=lst.title,
@@ -110,7 +172,8 @@ def apply_result(conn: sqlite3.Connection, p: Provider, ref: ListingRef, res: Pa
             transmission=lst.transmission,
             colour=lst.colour,
             engine_cc=lst.engine_cc or filters.engine_cc(lst.title, lst.variant),
-            price_nzd=lst.price_nzd,
+            price_nzd=price,
+            price_source=price_source,
             orc_nzd=lst.orc_nzd,
             orc_included=None if lst.orc_included is None else int(lst.orc_included),
             total_price_nzd=total,
@@ -169,6 +232,7 @@ def apply_result(conn: sqlite3.Connection, p: Provider, ref: ListingRef, res: Pa
 
 
 UNVERIFIABLE_SOURCES = {"trademe_email"}
+OWNER_PRICE_SOURCES = {"trademe_email"}  # alerts may omit the price; the owner can type it in
 
 
 def evaluate_listing(
@@ -910,6 +974,7 @@ def car_public(r: dict) -> dict:
         "orc_nzd": r.get("orc_nzd") if orc_known and not r.get("orc_included") else None,
         "orc_known": orc_known,
         "advertised_price_nzd": r["price_nzd"],
+        "price_source": r.get("price_source"),  # "source" (advertised) | "owner" (typed in by the owner) | None
         "score": r.get("score"),
         "evidence_completeness": r.get("completeness"),
         "powertrain": r.get("powertrain"),

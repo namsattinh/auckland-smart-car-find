@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Auckland Smart Car Finder API",
-    "version": "3.3.1"
+    "version": "3.3.2"
   },
   "paths": {
     "/api/v1/health": {
@@ -640,6 +640,69 @@
         }
       }
     },
+    "/api/v1/trademe/missing-prices": {
+      "get": {
+        "summary": "Missing Prices Ep",
+        "operationId": "missing_prices_ep_api_v1_trademe_missing_prices_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cars/{listing_id}/owner-price": {
+      "put": {
+        "summary": "Owner Price Ep",
+        "operationId": "owner_price_ep_api_v1_cars__listing_id__owner_price_put",
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Listing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerPriceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/imports": {
       "get": {
         "summary": "Imports List",
@@ -913,6 +976,25 @@
           "url"
         ],
         "title": "ImportIn"
+      },
+      "OwnerPriceIn": {
+        "properties": {
+          "price_nzd": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 1000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Nzd"
+          }
+        },
+        "type": "object",
+        "title": "OwnerPriceIn"
       },
       "SettingsIn": {
         "properties": {

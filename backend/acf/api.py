@@ -61,6 +61,10 @@ class SettingsIn(BaseModel):
         return out
 
 
+class OwnerPriceIn(BaseModel):
+    price_nzd: int | None = Field(default=None, ge=1000, le=1_000_000)  # None clears the owner's price
+
+
 class ImportIn(BaseModel):
     url: str = Field(min_length=10, max_length=500)
     title: str | None = Field(default=None, max_length=200)
@@ -718,6 +722,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "equipment_facts_by_state": by_state,
             "listings_by_identification_confidence": matched,
             "open_research_tasks": q("SELECT COUNT(*) FROM research_tasks WHERE status='open'"),
+        }
+
+    # ---- v3.3.2: owner-entered prices for Trade Me alert cars whose e-mail had no price ---------------------
+    @app.get("/api/v1/trademe/missing-prices")
+    def missing_prices_ep(dev: Device, conn: Conn):
+        return {
+            "listings": pipeline.missing_prices(conn, include_syn),
+            "note": "The alert e-mail had no price. Open the link yourself, then type the price shown on Trade Me. "
+            "The server never opens Trade Me pages; a price in a later alert replaces yours.",
+        }
+
+    @app.put("/api/v1/cars/{listing_id}/owner-price")
+    def owner_price_ep(listing_id: int, body: OwnerPriceIn, dev: Device, conn: Conn):
+        r = conn.execute("SELECT is_synthetic FROM vehicle_listings WHERE id=?", (listing_id,)).fetchone()
+        if not r or (r[0] and not include_syn):
+            raise HTTPException(404, "not found")
+        row = pipeline.set_owner_price(conn, s, listing_id, body.price_nzd, dev, db.utcnow())
+        if row is None:
+            raise HTTPException(409, "only Trade Me alert cars without an advertised price take an owner price")
+        cls = conn.execute("SELECT classification FROM vehicle_matching_results WHERE listing_id=?", (listing_id,)).fetchone()
+        return {
+            "id": listing_id,
+            "price_nzd": row["price_nzd"],
+            "price_source": row["price_source"],
+            "classification": cls[0] if cls else None,
         }
 
     @app.get("/api/v1/imports")

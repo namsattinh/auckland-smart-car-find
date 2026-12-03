@@ -207,6 +207,20 @@ class _GuideTabState extends State<GuideTab> {
           if (i.trademeStatus == 'active')
             b(
               L.t(
+                'Some alert e-mails show a car without a price. The server never opens Trade Me, so the price stays unknown '
+                    'and the car is not listed. On the Cars tab, "Trade Me cars without a price" lets you open each car '
+                    'yourself and type the price shown on Trade Me; the car is then evaluated with your price (marked '
+                    '"entered by you"). A price in a later alert replaces yours.',
+                'Một số email cảnh báo có xe không ghi giá. Máy chủ không bao giờ mở Trade Me nên giá để trống và xe không '
+                    'được liệt kê. Ở tab Xe, mục "Xe Trade Me thiếu giá" cho bạn tự mở từng xe và nhập giá hiển thị trên '
+                    'Trade Me; sau đó xe được đánh giá với giá bạn nhập (ghi là "do bạn nhập"). Giá trong email cảnh báo '
+                    'sau sẽ thay thế giá của bạn.',
+              ),
+              key: const Key('guide-trademe-owner-price'),
+            ),
+          if (i.trademeStatus == 'active')
+            b(
+              L.t(
                 'Mailbox clean-up: after the cars from an alert e-mail are safely saved, the e-mail gets the label '
                     '"${i.trademe['processed_label'] ?? 'CarFinder/Processed'}" and is archived (it leaves the Inbox, nothing is '
                     'deleted). E-mails that failed stay in the Inbox. Processed e-mails older than '

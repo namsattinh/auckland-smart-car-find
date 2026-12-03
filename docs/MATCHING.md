@@ -156,6 +156,12 @@ Trade Me e-mail listings and "New" condition (no current source lists new cars) 
 
 Every check is stored (`listing_verifications`) with time, HTTP status, final URL, outcome and price changes. Price changes also create an `application_events` row. Online verification shows the listing was live **when checked**; it cannot guarantee that the dealer still physically has the car.
 
+## Owner-entered prices (v3.3.2, Trade Me alert cars only)
+- A Trade Me alert card without a price has an unknown price ("price unknown"), so the car is not listed.
+- The owner may type the price shown on the Trade Me page after opening the link themselves. It is used as the
+  advertised price, labelled "entered by you", and stored in `owner_prices`.
+- A price in a later alert for the same car replaces the owner's price. Dealer prices are never overridden.
+
 ## Duplicates (`backend/acf/dedup.py`; strict since v3.3.1)
 - A matching VIN merges two listings, unless their plates conflict (then they are never merged).
 - A matching plate merges two listings, unless their VINs conflict.

@@ -35,6 +35,8 @@ def _km(v: int | None) -> str:
 
 def _price(c: dict) -> str:
     # Upgrade 2026-12-01: the advertised price is shown as advertised; on-road costs are only described
+    if c.get("price_source") == "owner":
+        return _money(c["price_nzd"]) + " (entered by you from the Trade Me page; on-road costs not stated)"
     if c.get("price_includes_orc"):
         return _money(c["price_nzd"]) + " (advertised; incl. on-road costs)"
     if c.get("orc_nzd"):

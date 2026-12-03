@@ -144,6 +144,18 @@ class FakeServer {
       'verified_at': '2026-12-01T18:00:00Z',
     },
   ];
+  List<Map<String, dynamic>> missing = [
+    {
+      'id': 41,
+      'title': '2016 Suzuki Baleno XG / Push Start / Heated Se',
+      'year': 2016,
+      'odometer_km': 63000,
+      'fuel': 'Petrol',
+      'location': 'North Shore, Auckland',
+      'url': 'https://link.mail.trademe.co.nz/ls/click?upn=synthetic-4',
+      'owner_price_nzd': null,
+    },
+  ];
   final requests = <http.Request>[];
 
   MockClient client() => MockClient((req) async {
@@ -170,7 +182,26 @@ class FakeServer {
       searches = [for (final x in searches) x['id'] == id ? b : x];
       return http.Response(jsonEncode({'search': b, 'job': job()}), 200);
     }
+    final op = RegExp(r'^/cars/(\d+)/owner-price$').firstMatch(path);
+    if (op != null && req.method == 'PUT') {
+      final id = int.parse(op.group(1)!);
+      final price = (jsonDecode(req.body) as Map)['price_nzd'] as int?;
+      missing = [
+        for (final x in missing) x['id'] == id ? {...x, 'owner_price_nzd': price} : x,
+      ];
+      return http.Response(
+        jsonEncode({
+          'id': id,
+          'price_nzd': price,
+          'price_source': price == null ? null : 'owner',
+          'classification': 'potential',
+        }),
+        200,
+      );
+    }
     switch ('${req.method} $path') {
+      case 'GET /trademe/missing-prices':
+        return http.Response(jsonEncode({'listings': missing, 'note': 'synthetic'}), 200);
       case 'GET /cars':
         return http.Response(
           jsonEncode({
@@ -1127,5 +1158,39 @@ void main() {
     await t.tap(find.byKey(const Key('view-31')));
     await t.pumpAndSettle();
     expect(l.opened, ['https://link.mail.trademe.co.nz/ls/click?upn=synthetic-0']); // only the owner's tap opens it
+  });
+
+  testWidgets('Trade Me cars without a price: the owner opens the link and types the price', (t) async {
+    tall(t);
+    final s = FakeServer();
+    final l = FakeLauncher();
+    await t.pumpWidget(appWith(s, await signedIn(), l));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('missing-prices')));
+    await t.tap(find.byKey(const Key('missing-prices')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('mp-hint')), findsOneWidget);
+    expect(find.text('2016 Suzuki Baleno XG / Push Start / Heated Se'), findsOneWidget);
+    expect(l.opened, isEmpty); // nothing is opened until the owner taps
+    await t.tap(find.byKey(const Key('mp-open-41')));
+    await t.pumpAndSettle();
+    expect(l.opened, ['https://link.mail.trademe.co.nz/ls/click?upn=synthetic-4']);
+    await t.enterText(find.byKey(const Key('mp-price-41')), '500');
+    await t.tap(find.byKey(const Key('mp-save-41')));
+    await t.pumpAndSettle();
+    expect(s.requests.where((r) => r.url.path.endsWith('/owner-price')), isEmpty); // out of range: not sent
+    await t.enterText(find.byKey(const Key('mp-price-41')), '14990');
+    await t.tap(find.byKey(const Key('mp-save-41')));
+    await t.pumpAndSettle();
+    final put = s.requests.lastWhere((r) => r.url.path.endsWith('/cars/41/owner-price'));
+    expect(jsonDecode(put.body), {'price_nzd': 14990});
+    expect(find.byKey(const Key('mp-current-41')), findsOneWidget);
+    await t.tap(find.byKey(const Key('mp-clear-41')));
+    await t.pumpAndSettle();
+    expect(
+      jsonDecode(s.requests.last.method == 'GET' ? s.requests[s.requests.length - 2].body : s.requests.last.body),
+      {'price_nzd': null},
+    );
+    expect(find.byKey(const Key('mp-current-41')), findsNothing);
   });
 }

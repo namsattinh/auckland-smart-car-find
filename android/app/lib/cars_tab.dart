@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'l10n.dart';
+import 'missing_prices.dart';
 import 'widgets.dart';
 
 abstract class LinkLauncher {
@@ -474,6 +475,21 @@ class _CarsTabState extends State<CarsTab> {
                 ),
                 key: const Key('coverage-note'),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const Key('missing-prices'),
+                  onPressed: () => Navigator.of(context)
+                      .push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => MissingPricesScreen(api: widget.api, launcher: widget.launcher),
+                        ),
+                      )
+                      .then((_) => _load()),
+                  icon: const Icon(Icons.price_change_outlined, size: 18),
+                  label: Text(L.t('Trade Me cars without a price', 'Xe Trade Me thiếu giá')),
+                ),
               ),
             ],
           );

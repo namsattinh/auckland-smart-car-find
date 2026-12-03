@@ -700,6 +700,17 @@ class ApiClient {
   }
 
   Future<void> deleteSearch(int id) async => _send('DELETE', '/searches/$id');
+  Future<List<MissingPrice>> missingPrices() async {
+    final d = (await _send('GET', '/trademe/missing-prices')) as Map<String, dynamic>;
+    return ((d['listings'] ?? []) as List).map((e) => MissingPrice.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  /// Stores (or, with null, removes) the owner's price; returns the car's new classification.
+  Future<String> setOwnerPrice(int id, int? priceNzd) async {
+    final d = (await _send('PUT', '/cars/$id/owner-price', {'price_nzd': priceNzd})) as Map<String, dynamic>;
+    return (d['classification'] ?? '-') as String;
+  }
+
   Future<Diagnostics> diagnostics() async => Diagnostics((await _send('GET', '/diagnostics')) as Map<String, dynamic>);
   Future<List<HistoryRun>> history() async {
     final d = (await _send('GET', '/history?limit=30')) as Map<String, dynamic>;
@@ -775,6 +786,33 @@ String formatDuration(Duration d) {
 }
 
 String formatKm(int? v) => v == null ? L.t('Odometer unknown', 'Chưa rõ số km') : '${formatThousands(v)} km';
+
+class MissingPrice {
+  MissingPrice({
+    required this.id,
+    required this.title,
+    required this.url,
+    this.year,
+    this.odometerKm,
+    this.fuel,
+    this.location,
+    this.ownerPriceNzd,
+  });
+  final int id;
+  final String title, url;
+  final int? year, odometerKm, ownerPriceNzd;
+  final String? fuel, location;
+  factory MissingPrice.fromJson(Map<String, dynamic> j) => MissingPrice(
+    id: j['id'] as int,
+    title: (j['title'] ?? '') as String,
+    url: (j['url'] ?? '') as String,
+    year: j['year'] as int?,
+    odometerKm: j['odometer_km'] as int?,
+    fuel: j['fuel'] as String?,
+    location: j['location'] as String?,
+    ownerPriceNzd: j['owner_price_nzd'] as int?,
+  );
+}
 
 bool isSafeListingUrl(String url) {
   final u = Uri.tryParse(url);
