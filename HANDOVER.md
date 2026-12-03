@@ -13,8 +13,7 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
   The owner opens the link and types the price; the server never opens Trade Me. Migration 0009 (additive).
 
 ## Branch and commit / production (2026-12-03 NZDT, Claude)
-- `main` = v3.3.1, released (tarball + APK) and auto-deployed 2026-12-02 23:14 UTC; schema 8; pre-deploy backup and
-  restore drill ok; NASDAQ /healthz 200 before/after; ACF memory peak 154 MB of 230 MB.
+- `main` = v3.3.2, release tag `v3.3.2`, release-signed APK and backend tarball published and deployed 2026-12-03 03:21 UTC (Actions run 47026308769); schema 9. Production log: pre-deploy backup + restore drill (27 tables) passed; NASDAQ `/healthz` 200 before/after; ACF MemoryPeak 153,845,760 bytes of 230,686,720 bytes.
 - Production checks on real Gmail (Deploy workflow):
   - `trademe-check`: 1 genuine alert, 10 cards (4 without price). After `refresh` it left the Inbox and is only under
     `CarFinder/Processed`; `archived_at` 23:17:15Z; clean-up mode `on`; nothing due for Trash yet (30 days).
