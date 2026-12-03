@@ -98,6 +98,11 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
       status = L.t('Could not check for updates.', 'Không kiểm tra được bản mới.');
     } else if (newer) {
       status = L.t('New version $latest is available.', 'Đã có bản mới $latest.');
+    } else if (latest == null) {
+      status = L.t(
+        'No newer APK has been published to the server yet.',
+        'Máy chủ hiện chưa có gói APK phiên bản mới hơn để tải.',
+      );
     } else {
       status = L.t('You have the latest version.', 'Bạn đang dùng bản mới nhất.');
     }
@@ -109,7 +114,13 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              L.t('App version $appVersion', 'Phiên bản app $appVersion'),
+              L.t('Version & Updates', 'Phiên bản & Cập nhật'),
+              key: const Key('app-update-heading'),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              L.t('Installed version: $appVersion', 'Phiên bản đang cài: $appVersion'),
               key: const Key('app-version'),
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
