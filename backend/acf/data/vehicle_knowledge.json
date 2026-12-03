@@ -330,13 +330,6 @@
    "publisher": "GWM New Zealand",
    "retrieved": "2026-12-01"
   },
-  "toyota-jp-corolla-fielder-e160-202208": {
-   "url": "https://toyota.jp/pages/contents/carlineup/archive/corollafielder/2021-09/pdf/corollafielder_main_s_202109.pdf",
-   "title": "Toyota Japan, Corolla Fielder official specifications (Sep 2021), hybrid grade dimensions and powertrain",
-   "type": "manufacturer",
-   "publisher": "Toyota Motor Corporation",
-   "retrieved": "2026-12-04"
-  },
   "jeep-nz-renegade-4xe-2023": {
    "url": "https://jeep.co.nz/uploads/28df56dc0c8bf7aca497a1016350938d.pdf",
    "title": "Jeep New Zealand, Renegade 4xe brochure: specifications and dimensions",
@@ -356,6 +349,13 @@
    "title": "GWM New Zealand, The Arrival of Haval H6 Lux Hybrid",
    "type": "manufacturer",
    "publisher": "GWM New Zealand",
+   "retrieved": "2026-12-04"
+  },
+  "toyota-jp-corolla-fielder-e160-202109": {
+   "url": "https://toyota.jp/pages/contents/carlineup/archive/corollafielder/2021-09/pdf/corollafielder_main_s_202109.pdf",
+   "title": "Toyota Japan, Corolla Fielder official specifications (Sep 2021), hybrid grade dimensions and powertrain",
+   "type": "manufacturer",
+   "publisher": "Toyota Motor Corporation",
    "retrieved": "2026-12-04"
   }
  },
@@ -1652,7 +1652,7 @@
    "dimensions": {
     "length_mm": 4400,
     "wheelbase_mm": 2600,
-    "source": "toyota-jp-corolla-fielder-e160-202208",
+    "source": "toyota-jp-corolla-fielder-e160-202109",
     "evidence": "Official Toyota Japan 2022 specification table: Corolla Fielder overall length 4,400 mm; wheelbase 2,600 mm. Hybrid 2WD is listed in the same specification table."
    }
   },
@@ -1743,10 +1743,8 @@
      "evidence": "The specifications table marks ACC (Adaptive Cruise Control) with Stop and Go as standard for Ultra Hybrid."
     },
     "blind_spot": {
-     "state": "STANDARD",
-     "source": "gwm-nz-h6-2023-brochure",
-     "confidence": "high",
-     "evidence": "The H6 safety description explicitly lists Blind Spot Detection; the brochure applies the safety suite to the H6 range, including Ultra Hybrid."
+     "state": "UNKNOWN",
+     "evidence": "The 2023 brochure describes Blind Spot Detection for the H6 generally but does not establish grade-specific standard fitment for Ultra Hybrid. Verify the individual vehicle."
     },
     "aeb": {
      "state": "STANDARD",
