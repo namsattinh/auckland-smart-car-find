@@ -2,6 +2,8 @@
 
 The single task list shared by Claude Code and ChatGPT. `- [ ]` = open, `- [x]` = done. Keep unfinished work here
 with enough detail to continue without the previous conversation. Newest priorities first.
+Owner tag at the start of a task: `[ChatGPT]` or `[Claude]` (that assistant only); untagged = unassigned (the
+owner decides). An assistant never works on a task tagged for the other one.
 
 <!-- AUTO:BEGIN summary -->
 Open: 11 | Done: 5 | Updated: 2026-12-02 21:25 UTC
@@ -10,12 +12,13 @@ Open: 11 | Done: 5 | Updated: 2026-12-02 21:25 UTC
 ## Open
 - [x] Owner (once): reinstall `/usr/local/sbin/acf-deploy` from the current release (command in HANDOVER.md); then run Deploy workflow `trademe-check` / `app-status` and record the real Trade Me message + listing counts and archive results.
 - [x] Gmail Trash after 30 days turned on by default (v3.3.1, owner request); first real trash due ~2027-01-02 — check `trademe-check` then.
-- [ ] Owner: install APK v3.3.1 and check the Size filter, History diagnostics and Guide on the phone.
+- [ ] Owner: install APK v3.3.2 and try "Trade Me cars without a price"; the next APK adds Settings → Update.
 - [ ] Owner: add an email recipient in Settings if none; then verify a real email delivery.
-- [ ] Knowledge: cited dimensions for Toyota Corolla Fielder (E160), Jeep Renegade, GWM Haval H6; cited ADAS equipment for Haval H6 HEV.
-- [ ] Knowledge: cited reliability / running-cost / NVH data so the score is not mostly neutral.
-- [ ] Sources (Southern Autos added 2026-12-03; candidates 13Autos, GVI): look for more permitted Auckland dealer sites with hybrid SUVs; record real reasons for unusable ones.
-- [ ] Testing: independent equipment check (4 mandatory features) on a sample of real listings; false-positive rate of Confirmed once confirmed cars exist.
+- [ ] [ChatGPT] Knowledge: cited dimensions for Toyota Corolla Fielder (E160), Jeep Renegade, GWM Haval H6; cited ADAS equipment for Haval H6 HEV.
+- [ ] [ChatGPT] Knowledge: cited reliability / running-cost / NVH data so the score is not mostly neutral.
+- [ ] [Claude] Sources (Southern Autos added 2026-12-03; candidates 13Autos, GVI): look for more permitted Auckland dealer sites with hybrid SUVs; record real reasons for unusable ones.
+- [ ] [Claude] Testing: independent equipment check (4 mandatory features) on a sample of real listings; false-positive rate of Confirmed once confirmed cars exist.
+- [ ] [Claude] Release v3.3.3 (in-app Update button) when the owner approves an APK build.
 - [ ] NASDAQ Scanner: install the transfer kit there from a NASDAQ session (`tools/transfer/Install-Transfer.ps1`); not done from this project because its rules forbid modifying the NASDAQ repo.
 
 ## Done

@@ -104,6 +104,9 @@ bash scripts/dev.sh setup|start|enroll|collect    # local run (synthetic provide
 ```
 
 ## Dual AI transfer (Claude Code ⇄ ChatGPT) — owner request 2026-12-02
+- Since 2026-12-03 a second ChatGPT account works **in parallel** (`docs/CHATGPT_START_PROMPT.md`). Tasks in
+  `TASKS.md` are tagged `[ChatGPT]` / `[Claude]`; never work on a `[ChatGPT]` task. At the start of each session
+  check `chatgpt/import-*` branches, and merge each one into `main` once its CI is green and it respects the rules.
 - Kit: `tools/transfer/` (README there). Shared state lives in `HANDOVER.md`, `TASKS.md`, `PROJECT_STATUS.md`,
   `PROJECT_REQUIREMENTS.md` (generated from `docs/REQUIREMENTS.md`), `CHATGPT.md`; protocol in the AUTO block below.
 - **After every meaningful milestone** (and before ending a session) update `TASKS.md` + `HANDOVER.md`, then run
