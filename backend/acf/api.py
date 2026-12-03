@@ -213,6 +213,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         now = db.utcnow()
         lists = pipeline.current_lists(conn, s, now, include_synthetic=include_syn)
         rows = lists["confirmed"]  # retain every qualifying vehicle; daily searches add, they do not replace
+        source_names = {r["id"]: r["name"] for r in conn.execute("SELECT id, name FROM listing_sources")}
+
+        def public_car(row: dict) -> dict:
+            return pipeline.car_public(row) | {"source_name": source_names.get(row["source_id"], row["source_id"])}
+
         last_ok = conn.execute(
             "SELECT finished_at FROM collection_runs WHERE status IN ('succeeded','partial') ORDER BY id DESC LIMIT 1"
         ).fetchone()
@@ -222,14 +227,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "count": len(rows),
             "confirmed_total": len(lists["confirmed"]),  # every currently verified qualifying match is returned
-            "cars": [pipeline.car_public(r) for r in rows],  # all confirmed matches (kept as 'cars' for compatibility)
+            "cars": [public_car(r) for r in rows],  # all confirmed matches with human-readable source names
             "potential_count": len(lists["potential"]),
             "potential_total": len(lists["potential"]),  # every potential match is returned
             "my_search": [
-                pipeline.car_public(r) | {"matched_searches": r["matched_searches"]}
+                public_car(r) | {"matched_searches": r["matched_searches"]}
                 for r in mysearch.matches(conn, s, now, include_synthetic=include_syn)
             ],
-            "potential": [pipeline.car_public(r) for r in lists["potential"]],
+            "potential": [public_car(r) for r in lists["potential"]],
             "last_successful_update_utc": last_ok[0] if last_ok else None,
             "last_successful_update_local": timeutil.fmt_local(db.parse_iso(last_ok[0])) if last_ok else None,
             "last_full_search_local": timeutil.fmt_local(db.parse_iso(lf)) if (lf := pipeline.last_full_search(conn)) else None,
