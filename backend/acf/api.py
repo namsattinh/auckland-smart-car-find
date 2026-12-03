@@ -537,6 +537,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "reference_vehicle": {k: ref[k] for k in ("name", "length_mm", "wheelbase_mm", "luggage_l")},
                 "verified_within_hours": s.verify_max_age_hours,
                 "presend_verify_minutes": s.pre_send_verify_max_age_minutes,
+                "confirmed_shown": s.confirmed_shown,  # daily email limit only; app list is uncapped
+                "potential_shown": s.potential_shown,  # daily email limit only; app list is uncapped
                 "result_list_policy": "all currently verified active matches; newly found cars are added, with no daily replacement or result-count cap",
                 "email_only_when_confirmed": s.email_only_when_confirmed,
                 "delivery_time_local": us["delivery_time"],
