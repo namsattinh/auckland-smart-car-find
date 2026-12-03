@@ -289,6 +289,7 @@ def test_all_confirmed_matches_are_returned_without_a_top_five_cap(settings, cli
     j = client.get("/api/v1/cars", headers=H(token)).json()
     assert j["confirmed_total"] == 7
     assert j["count"] == 7 and len(j["cars"]) == 7
+    assert all(car["source_name"] for car in j["cars"])
 
 
 def test_about_lists_criteria_and_sources(settings, client, token):
