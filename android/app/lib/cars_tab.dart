@@ -638,6 +638,12 @@ class CarCard extends StatelessWidget {
             Text(L.t('Odometer: ', 'Số km: ') + formatKm(c.odometerKm)),
             Text(L.t('Fuel: ', 'Nhiên liệu: ') + (c.fuel ?? L.t('unknown', 'chưa rõ'))),
             Text(L.t('Price: ', 'Giá: ') + formatCarPrice(c)),
+            if ((c.sourceName ?? c.source)?.isNotEmpty == true)
+              Text(
+                L.t('Search source: ', 'Nguồn tìm kiếm: ') + (c.sourceName ?? c.source!),
+                key: Key('source-name-${c.id}'),
+                style: small,
+              ),
             if (c.score != null || c.completeness != null)
               Text(
                 [
