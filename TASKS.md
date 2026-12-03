@@ -16,7 +16,7 @@ Open: 10 | Done: 7 | Updated: 2026-12-04
 - [ ] Owner: add an email recipient in Settings if none; then verify a real email delivery.
 - [x] [ChatGPT] Knowledge: sourced dimensions for Toyota Corolla Fielder E160, Jeep Renegade 4xe and GWM Haval H6; grade-specific NZ-new Lux/Ultra HEV equipment evidence and regression test (2026-12-04). Ultra Hybrid BSM intentionally remains UNKNOWN pending grade-specific proof.
 - [x] [ChatGPT] Scope reset (owner direction 2026-12-04): stop reliability / running-cost / NVH research; focus on matching cars to the owner's filters and advertised-price ranking.
-- [ ] [ChatGPT] Verify price-first ranking change in CI; then audit advertised-price accuracy and refresh behaviour across permitted live sources (no deployment without owner approval).
+- [ ] [ChatGPT] Verify price-first ranking and the new uncapped, accumulating app lists in CI; confirm daily collection retains still-active matches and adds new ones, removing only sold/expired/withdrawn or no-longer-matching listings. No deployment without owner approval.
 - [ ] [Claude] Sources (Southern Autos added 2026-12-03; candidates 13Autos, GVI): look for more permitted Auckland dealer sites with hybrid SUVs; record real reasons for unusable ones.
 - [ ] [Claude] Testing: independent equipment check (4 mandatory features) on a sample of real listings; false-positive rate of Confirmed once confirmed cars exist.
 - [ ] [Claude] Release v3.3.3 (in-app Update button) when the owner approves an APK build.
