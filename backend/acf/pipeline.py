@@ -925,23 +925,39 @@ def current_lists(
             rep = dedup.representative(items)
             picked.append(next(r for r in conf if r["id"] == rep.listing_id))
         out = picked
-    # Stable ranking (docs/MATCHING.md): confirmed by suitability, then evidence completeness, then price, then id;
-    # potential by the number of unverified mandatory items first, then the same keys.
-    confirmed = sorted(
-        (r for r in out if r["classification"] == "confirmed"),
-        key=lambda r: (-(r["score"] or 0), -(r["completeness"] or 0), r["price_nzd"] or 0, r["id"]),
-    )
-    potential = sorted(
-        (r for r in out if r["classification"] == "potential"),
+    # Owner priority: first satisfy the mandatory criteria (classification above), then show the lowest
+    # advertised price first. Suitability/evidence are stable tie-breakers, not a reason to rank a pricier car above
+    # a cheaper qualifying car. Potential matches still prioritise fewer unresolved mandatory items before price.
+    confirmed = _rank_confirmed(r for r in out if r["classification"] == "confirmed")
+    potential = _rank_potential(r for r in out if r["classification"] == "potential")
+    return {"confirmed": confirmed, "potential": potential}
+
+
+def _rank_confirmed(rows):
+    return sorted(
+        rows,
         key=lambda r: (
-            len(json.loads(r["uncertainties_json"] or "[]")),
+            r["price_nzd"] is None,
+            r["price_nzd"] or 0,
             -(r["score"] or 0),
             -(r["completeness"] or 0),
-            r["price_nzd"] or 0,
             r["id"],
         ),
     )
-    return {"confirmed": confirmed, "potential": potential}
+
+
+def _rank_potential(rows):
+    return sorted(
+        rows,
+        key=lambda r: (
+            len(json.loads(r["uncertainties_json"] or "[]")),
+            r["price_nzd"] is None,
+            r["price_nzd"] or 0,
+            -(r["score"] or 0),
+            -(r["completeness"] or 0),
+            r["id"],
+        ),
+    )
 
 
 def current_cars(
