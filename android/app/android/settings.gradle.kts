@@ -15,6 +15,16 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
     }
+
+    // Resolve the Android plugin directly from Google's Maven repository.
+    // This avoids relying on the plugin-marker lookup path in restricted CI egress.
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "com.android.application") {
+                useModule("com.android.tools.build:gradle:${requested.version}")
+            }
+        }
+    }
 }
 
 plugins {
