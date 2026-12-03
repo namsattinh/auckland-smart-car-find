@@ -996,6 +996,7 @@ def car_public(r: dict) -> dict:
         "powertrain": r.get("powertrain"),
         "url": r["url"],
         "source": r["source_id"],
+        "source_name": r.get("source_name"),
         "verified_at": r["verified_at"],
         "classification": r.get("classification", "confirmed"),
         "uncertainties": json.loads(r.get("uncertainties_json") or "[]"),
