@@ -5,8 +5,10 @@ Everything else requires `Authorization: Bearer <device token>`.
 """
 
 import contextlib
+import hashlib
 import json
 import re
+import secrets
 import sqlite3
 import threading
 import time
@@ -15,7 +17,7 @@ from datetime import timedelta
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from acf import __version__, auth, db, filters, imports, knowledge, mysearch, pipeline, timeutil
@@ -723,6 +725,72 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "listings_by_identification_confidence": matched,
             "open_research_tasks": q("SELECT COUNT(*) FROM research_tasks WHERE status='open'"),
         }
+
+    # ---- v3.3.3: in-app update. acf-deploy stores the release APK in ACF_APK_DIR (latest.json + acf-vX.Y.Z.apk).
+    # The phone gets a short-lived link (the browser cannot send the device token), opens it, and Android installs
+    # the APK as an update (same signing key). The repository stays private; nothing is public without a link.
+    APK_LINK_TTL_S = 600
+
+    def _latest_apk() -> dict | None:
+        try:
+            meta = json.loads((s.apk_dir / "latest.json").read_text())
+        except (OSError, ValueError):
+            return None
+        ver = str(meta.get("version", ""))
+        f = s.apk_dir / f"acf-v{ver}.apk"
+        if not re.fullmatch(r"\d+\.\d+\.\d+", ver) or not f.is_file():
+            return None
+        return {"version": ver, "bytes": f.stat().st_size, "sha256": meta.get("sha256"), "path": f}
+
+    @app.get("/api/v1/app/latest")
+    def app_latest(dev: Device):
+        a = _latest_apk()
+        if not a:
+            return {"available": False, "server_version": __version__}
+        return {
+            "available": True,
+            "version": a["version"],
+            "bytes": a["bytes"],
+            "sha256": a["sha256"],
+            "server_version": __version__,
+        }
+
+    @app.post("/api/v1/app/download-link")
+    def app_download_link(dev: Device, conn: Conn):
+        a = _latest_apk()
+        if not a:
+            raise HTTPException(404, "no app update is available on the server")
+        tok = secrets.token_urlsafe(32)
+        with db.tx(conn):
+            db.kv_set(
+                conn,
+                "apk_link",
+                {
+                    "h": hashlib.sha256(tok.encode()).hexdigest(),
+                    "exp": time.time() + APK_LINK_TTL_S,
+                    "version": a["version"],
+                    "device": dev,
+                },
+            )
+            db.event(conn, "app_update", f"device {dev}: download link for app {a['version']}")
+        return {"path": f"/api/v1/app/apk/{tok}", "version": a["version"], "expires_in_s": APK_LINK_TTL_S}
+
+    @app.get("/api/v1/app/apk/{tok}")
+    def app_apk(tok: str, conn: Conn):
+        link = db.kv_get(conn, "apk_link") or {}
+        ok = (
+            len(tok) < 100
+            and link.get("exp", 0) > time.time()
+            and secrets.compare_digest(link.get("h", ""), hashlib.sha256(tok.encode()).hexdigest())
+        )
+        a = _latest_apk() if ok else None
+        if not a or a["version"] != link.get("version"):
+            raise HTTPException(404, "link expired; tap Update in the app again")
+        return FileResponse(
+            a["path"],
+            media_type="application/vnd.android.package-archive",
+            filename=f"auckland-smart-car-finder-v{a['version']}.apk",
+        )
 
     # ---- v3.3.2: owner-entered prices for Trade Me alert cars whose e-mail had no price ---------------------
     @app.get("/api/v1/trademe/missing-prices")

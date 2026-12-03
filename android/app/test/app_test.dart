@@ -1,7 +1,9 @@
 // Flutter unit + widget tests (synthetic data, mocked HTTP; no real server).
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:auckland_smart_car_finder/api.dart';
+import 'package:auckland_smart_car_finder/app_update.dart';
 import 'package:auckland_smart_car_finder/l10n.dart';
 import 'package:auckland_smart_car_finder/main.dart';
 import 'package:auckland_smart_car_finder/screens.dart';
@@ -156,6 +158,7 @@ class FakeServer {
       'owner_price_nzd': null,
     },
   ];
+  String? latestApp = '3.3.2';
   final requests = <http.Request>[];
 
   MockClient client() => MockClient((req) async {
@@ -200,6 +203,13 @@ class FakeServer {
       );
     }
     switch ('${req.method} $path') {
+      case 'GET /app/latest':
+        return http.Response(
+          jsonEncode(latestApp == null ? {'available': false} : {'available': true, 'version': latestApp, 'bytes': 1}),
+          200,
+        );
+      case 'POST /app/download-link':
+        return http.Response(jsonEncode({'path': '/api/v1/app/apk/synthetic-token', 'version': latestApp}), 200);
       case 'GET /trademe/missing-prices':
         return http.Response(jsonEncode({'listings': missing, 'note': 'synthetic'}), 200);
       case 'GET /cars':
@@ -814,6 +824,7 @@ void main() {
   });
 
   testWidgets('settings: defaults, change price/time/recipients, save', (t) async {
+    tall(t);
     final s = FakeServer();
     await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
     await t.pumpAndSettle();
@@ -858,6 +869,7 @@ void main() {
   });
 
   testWidgets('settings: remove recipient, toggle auto off, invalid input blocked', (t) async {
+    tall(t);
     final s = FakeServer()..settings['recipients'] = ['one@example.com', 'two@example.com'];
     await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
     await t.pumpAndSettle();
@@ -1192,5 +1204,44 @@ void main() {
       {'price_nzd': null},
     );
     expect(find.byKey(const Key('mp-current-41')), findsNothing);
+  });
+
+  test('appVersion matches pubspec.yaml', () {
+    final m = RegExp(
+      r'^version: (\d+\.\d+\.\d+)\+',
+      multiLine: true,
+    ).firstMatch(File('pubspec.yaml').readAsStringSync());
+    expect(appVersion, m!.group(1));
+    expect(isNewerVersion('3.10.0', '3.9.9'), isTrue);
+    expect(isNewerVersion('3.3.2', '3.3.2'), isFalse);
+    expect(isNewerVersion('3.3.1', '3.3.2'), isFalse);
+  });
+
+  testWidgets('Settings: Update button downloads the newer app through a short-lived link', (t) async {
+    tall(t);
+    final s = FakeServer()..latestApp = '99.0.0';
+    final l = FakeLauncher();
+    await t.pumpWidget(appWith(s, await signedIn(), l));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Settings'));
+    await t.pumpAndSettle();
+    expect(find.text('App version $appVersion'), findsOneWidget);
+    expect(find.text('New version 99.0.0 is available.'), findsOneWidget);
+    await t.tap(find.byKey(const Key('app-update-button')));
+    await t.pumpAndSettle();
+    expect(l.opened.single, endsWith('/api/v1/app/apk/synthetic-token'));
+    expect(l.opened.single, startsWith('https://'));
+  });
+
+  testWidgets('Settings: no Update button when the app is current', (t) async {
+    tall(t);
+    final s = FakeServer()..latestApp = appVersion;
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Settings'));
+    await t.pumpAndSettle();
+    expect(find.text('You have the latest version.'), findsOneWidget);
+    expect(find.byKey(const Key('app-update-button')), findsNothing);
+    expect(find.byKey(const Key('app-update-check')), findsOneWidget);
   });
 }

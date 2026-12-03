@@ -640,6 +640,75 @@
         }
       }
     },
+    "/api/v1/app/latest": {
+      "get": {
+        "summary": "App Latest",
+        "operationId": "app_latest_api_v1_app_latest_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/app/download-link": {
+      "post": {
+        "summary": "App Download Link",
+        "operationId": "app_download_link_api_v1_app_download_link_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/app/apk/{tok}": {
+      "get": {
+        "summary": "App Apk",
+        "operationId": "app_apk_api_v1_app_apk__tok__get",
+        "parameters": [
+          {
+            "name": "tok",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tok"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trademe/missing-prices": {
       "get": {
         "summary": "Missing Prices Ep",

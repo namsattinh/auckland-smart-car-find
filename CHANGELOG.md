@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased (ships with the next version; owner request 2026-12-03)
+- **In-app update.** Settings shows the installed app version and, when the server has a newer APK, an
+  **"Update to X.Y.Z"** button.
+  - Every deploy now also uploads the release APK, checksum-verified, to the VM (`acf-deploy apk`,
+    `/var/lib/auckland-smart-car-finder/app`; the two newest are kept).
+  - The button asks the server for a 10-minute download link (`POST /api/v1/app/download-link`; the browser cannot
+    send the device token, and the GitHub repository is private). The phone's browser downloads the APK and Android
+    installs it as an update of the same signed app; settings and enrollment are kept.
+  - A new link replaces the previous one. A wrong or expired link answers 404.
+  - `GET /api/v1/app/latest` reports the newest available version.
+- Version bumps must also update `appVersion` in `android/app/lib/app_update.dart` (checked by a Flutter test and by
+  the auto-release plan).
+
 ## v3.3.2 — 2026-12-03 (owner-entered prices for Trade Me alert cars)
 - Some Trade Me alert e-mails show a car without a price, while the Trade Me page shows one. The server still never
   opens Trade Me pages or tracking links.

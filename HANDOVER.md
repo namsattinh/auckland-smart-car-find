@@ -3,6 +3,11 @@
 Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. Detailed history: `PROJECT_HANDOVER.md`,
 `CHANGELOG.md`; full implementation description: `docs/ACF_cach_hoat_dong_latest.txt`.
 
+## In-app update (committed, not released; ships with the next version bump)
+- Owner request: future versions must be installable from an Update button in the app (Settings).
+- The v3.3.2 app has no button, so the owner installs the next APK by hand once; after that, Settings → Update.
+- Do not bump the version just for this: the owner asks to approve APK builds (quota).
+
 ## v3.3.2 (2026-12-03, owner approved incl. APK)
 - Owner-entered prices for Trade Me alert cars without a price (Cars tab → "Trade Me cars without a price").
   The owner opens the link and types the price; the server never opens Trade Me. Migration 0009 (additive).

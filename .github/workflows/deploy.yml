@@ -56,6 +56,13 @@ jobs:
         run: |
           gh release download "$V" -R "$GITHUB_REPOSITORY" -p "acf-$V.tar.gz" -p "acf-$V.tar.gz.sha256"
           sha256sum -c "acf-$V.tar.gz.sha256"
+          # the APK for the app's Update button (optional: a release without an APK still deploys)
+          apk="auckland-smart-car-finder-$V.apk"
+          if gh release download "$V" -R "$GITHUB_REPOSITORY" -p "$apk" -p "$apk.sha256" && sha256sum -c "$apk.sha256"; then
+            echo "APK=$apk" >> "$GITHUB_ENV"
+          else
+            echo "::warning::no verified APK in release $V; the in-app Update button keeps the previous version"
+          fi
       - name: Run on the VM (forced command; NASDAQ health is reported before/after)
         env:
           KEY: ${{ secrets.ACF_DEPLOY_SSH_KEY }}
@@ -70,7 +77,11 @@ jobs:
           trap 'rm -f ~/.ssh/acf' EXIT
           SSH="ssh -i $HOME/.ssh/acf -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes acfdeploy@${HOST}"
           case "$A" in
-            deploy) $SSH "deploy $V $(cut -d' ' -f1 "acf-$V.tar.gz.sha256")" < "acf-$V.tar.gz" ;;
+            deploy)
+              $SSH "deploy $V $(cut -d' ' -f1 "acf-$V.tar.gz.sha256")" < "acf-$V.tar.gz"
+              if [ -n "${APK:-}" ]; then
+                $SSH "apk $V $(cut -d' ' -f1 "$APK.sha256")" < "$APK" || echo "::warning::APK upload for the in-app update failed"
+              fi ;;
             rollback) $SSH "rollback $V" ;;
             status) ;;
             trademe-check) $SSH "admin trademe-check 7" | tee admin.txt ;;

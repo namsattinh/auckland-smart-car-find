@@ -700,6 +700,19 @@ class ApiClient {
   }
 
   Future<void> deleteSearch(int id) async => _send('DELETE', '/searches/$id');
+
+  /// The newest app version the server can install, or null when it has none.
+  Future<String?> latestAppVersion() async {
+    final d = (await _send('GET', '/app/latest')) as Map<String, dynamic>;
+    return d['available'] == true ? d['version'] as String? : null;
+  }
+
+  /// A short-lived (10 min) download link for the newest APK, to open in the phone's browser.
+  Future<String> appDownloadUrl() async {
+    final d = (await _send('POST', '/app/download-link')) as Map<String, dynamic>;
+    return '$baseUrl${d['path']}';
+  }
+
   Future<List<MissingPrice>> missingPrices() async {
     final d = (await _send('GET', '/trademe/missing-prices')) as Map<String, dynamic>;
     return ((d['listings'] ?? []) as List).map((e) => MissingPrice.fromJson(e as Map<String, dynamic>)).toList();

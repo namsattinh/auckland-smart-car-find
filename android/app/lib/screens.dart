@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
+import 'app_update.dart';
 import 'cars_tab.dart';
 import 'l10n.dart';
 import 'guide_tab.dart';
@@ -146,7 +147,7 @@ class _HomeShellState extends State<HomeShell> {
     final pages = [
       CarsTab(api: widget.api, launcher: widget.launcher, onUnauthorized: widget.onUnauthorized),
       MySearchTab(api: widget.api, launcher: widget.launcher, onUnauthorized: widget.onUnauthorized),
-      SettingsTab(api: widget.api, onUnauthorized: widget.onUnauthorized),
+      SettingsTab(api: widget.api, launcher: widget.launcher, onUnauthorized: widget.onUnauthorized),
       HistoryTab(api: widget.api, onUnauthorized: widget.onUnauthorized),
       GuideTab(api: widget.api, onUnauthorized: widget.onUnauthorized),
     ];
@@ -202,8 +203,9 @@ class _HomeShellState extends State<HomeShell> {
 
 // =================================================================================================
 class SettingsTab extends StatefulWidget {
-  const SettingsTab({super.key, required this.api, required this.onUnauthorized});
+  const SettingsTab({super.key, required this.api, required this.onUnauthorized, this.launcher});
   final ApiClient api;
+  final LinkLauncher? launcher;
   final Future<void> Function() onUnauthorized;
 
   @override
@@ -313,6 +315,8 @@ class _SettingsTabState extends State<SettingsTab> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          AppUpdateCard(api: widget.api, launcher: widget.launcher ?? const UrlLauncherLinkLauncher()),
+          const SizedBox(height: 16),
           Text(L.t('Language', 'Ngôn ngữ'), style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           SegmentedButton<String>(

@@ -2,6 +2,7 @@
 # Forced-command deploy tool for Auckland Smart Car Finder (runs as root via sudo for user acfdeploy).
 # SSH usage from CI:  ssh acfdeploy@vm "deploy v1.2.3 <sha256>" < release.tar.gz   (forced command)
 #                     ssh acfdeploy@vm "rollback v1.2.2" | "status" | "health"
+#                     ssh acfdeploy@vm "apk v1.2.3 <sha256>" < app.apk   (in-app update file, v3.3.3)
 # Local usage:        acf-deploy install-local <tarball> <sha256>
 # Releases are immutable: /opt/auckland-smart-car-finder/releases/<version>; `current` is a symlink.
 set -euo pipefail
@@ -9,6 +10,7 @@ APP=auckland-smart-car-finder
 OPT=/opt/$APP
 ETC=/etc/$APP
 MAX_BYTES=$((60 * 1024 * 1024))
+APK_MAX_BYTES=$((150 * 1024 * 1024))
 NSV2_HEALTH=http://127.0.0.1:8731/healthz
 
 log() { printf '[acf-deploy] %s\n' "$*"; }
@@ -126,6 +128,24 @@ case "$action" in
     head -c "$MAX_BYTES" > "$tb"
     install_release "$tb" "$sha"
     rm -f "$tb"
+    ;;
+  apk)
+    # store the release APK for the app's Update button (served only through short-lived links by the API)
+    ver=${2:-}; sha=${3:-}
+    valid_version "$ver" && valid_sha "$sha" || die "usage: apk vX.Y.Z <sha256>"
+    dir=/var/lib/$APP/app
+    install -d -m 0750 -o acf -g acf "$dir"
+    tmp=$(mktemp "$dir/.upload.XXXXXX")
+    head -c "$APK_MAX_BYTES" > "$tmp"
+    echo "$sha  $tmp" | sha256sum -c - >/dev/null || { rm -f "$tmp"; die "apk checksum mismatch"; }
+    [ "$(head -c 2 "$tmp")" = "PK" ] || { rm -f "$tmp"; die "not an APK (zip) file"; }
+    chown acf:acf "$tmp"; chmod 0640 "$tmp"
+    mv -f "$tmp" "$dir/acf-$ver.apk"
+    printf '{"version": "%s", "sha256": "%s"}\n' "${ver#v}" "$sha" > "$dir/latest.json.new"
+    chown acf:acf "$dir/latest.json.new"; chmod 0640 "$dir/latest.json.new"; mv -f "$dir/latest.json.new" "$dir/latest.json"
+    # keep the two newest APKs (the current one and the previous one)
+    ls -1t "$dir"/acf-v*.apk 2>/dev/null | tail -n +3 | while IFS= read -r old; do rm -f -- "$old"; done
+    log "app $ver stored for in-app update ($(stat -c %s "$dir/acf-$ver.apk") bytes)"
     ;;
   install-local)
     [ "$VIA_SSH" = 0 ] || die "install-local is not allowed over SSH"
