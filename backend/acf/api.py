@@ -212,7 +212,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def cars(dev: Device, conn: Conn):
         now = db.utcnow()
         lists = pipeline.current_lists(conn, s, now, include_synthetic=include_syn)
-        rows = lists["confirmed"][: s.confirmed_shown]
+        rows = lists["confirmed"]  # retain every qualifying vehicle; daily searches add, they do not replace
         last_ok = conn.execute(
             "SELECT finished_at FROM collection_runs WHERE status IN ('succeeded','partial') ORDER BY id DESC LIMIT 1"
         ).fetchone()
@@ -221,15 +221,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ).fetchone()
         return {
             "count": len(rows),
-            "confirmed_total": len(lists["confirmed"]),  # all confirmed matches; the best confirmed_shown are listed
-            "cars": [pipeline.car_public(r) for r in rows],  # confirmed matches (kept as 'cars' for compatibility)
-            "potential_count": min(len(lists["potential"]), s.potential_shown),
-            "potential_total": len(lists["potential"]),  # all potential matches; only the closest are shown
+            "confirmed_total": len(lists["confirmed"]),  # every currently verified qualifying match is returned
+            "cars": [pipeline.car_public(r) for r in rows],  # all confirmed matches (kept as 'cars' for compatibility)
+            "potential_count": len(lists["potential"]),
+            "potential_total": len(lists["potential"]),  # every potential match is returned
             "my_search": [
                 pipeline.car_public(r) | {"matched_searches": r["matched_searches"]}
                 for r in mysearch.matches(conn, s, now, include_synthetic=include_syn)
             ],
-            "potential": [pipeline.car_public(r) for r in lists["potential"][: s.potential_shown]],
+            "potential": [pipeline.car_public(r) for r in lists["potential"]],
             "last_successful_update_utc": last_ok[0] if last_ok else None,
             "last_successful_update_local": timeutil.fmt_local(db.parse_iso(last_ok[0])) if last_ok else None,
             "last_full_search_local": timeutil.fmt_local(db.parse_iso(lf)) if (lf := pipeline.last_full_search(conn)) else None,
@@ -537,8 +537,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "reference_vehicle": {k: ref[k] for k in ("name", "length_mm", "wheelbase_mm", "luggage_l")},
                 "verified_within_hours": s.verify_max_age_hours,
                 "presend_verify_minutes": s.pre_send_verify_max_age_minutes,
-                "confirmed_shown": s.confirmed_shown,
-                "potential_shown": s.potential_shown,
+                "result_list_policy": "all currently verified active matches; newly found cars are added, with no daily replacement or result-count cap",
                 "email_only_when_confirmed": s.email_only_when_confirmed,
                 "delivery_time_local": us["delivery_time"],
                 "auto_enabled": us["auto_enabled"],
