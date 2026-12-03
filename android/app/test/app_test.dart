@@ -1225,12 +1225,37 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Settings'));
     await t.pumpAndSettle();
-    expect(find.text('App version $appVersion'), findsOneWidget);
+    expect(find.text('Version & Updates'), findsOneWidget);
+    expect(find.text('Installed version: $appVersion'), findsOneWidget);
     expect(find.text('New version 99.0.0 is available.'), findsOneWidget);
     await t.tap(find.byKey(const Key('app-update-button')));
     await t.pumpAndSettle();
     expect(l.opened.single, endsWith('/api/v1/app/apk/synthetic-token'));
     expect(l.opened.single, startsWith('https://'));
+  });
+
+  testWidgets('Settings: update section explains when no newer APK is published', (t) async {
+    tall(t);
+    final s = FakeServer()..latestApp = null;
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Settings'));
+    await t.pumpAndSettle();
+    expect(find.text('Version & Updates'), findsOneWidget);
+    expect(find.text('No newer APK has been published to the server yet.'), findsOneWidget);
+    expect(find.byKey(const Key('app-update-check')), findsOneWidget);
+  });
+
+  testWidgets('Vehicle card displays the human-readable search source', (t) async {
+    final car = Car(
+      id: 99, name: 'Toyota RAV4 Hybrid', year: 2019, odometerKm: 60000,
+      fuel: 'Hybrid', priceNzd: 28000, url: 'https://example.com/car/99',
+      verifiedAt: '2026-12-04T00:00:00Z', source: 'dealer_a', sourceName: 'Example Motors',
+    );
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(body: CarCard(car: car, onOpen: (_) {})),
+    ));
+    expect(find.text('Search source: Example Motors'), findsOneWidget);
   });
 
   testWidgets('Settings: no Update button when the app is current', (t) async {
@@ -1240,6 +1265,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Settings'));
     await t.pumpAndSettle();
+    expect(find.text('Version & Updates'), findsOneWidget);
     expect(find.text('You have the latest version.'), findsOneWidget);
     expect(find.byKey(const Key('app-update-button')), findsNothing);
     expect(find.byKey(const Key('app-update-check')), findsOneWidget);
