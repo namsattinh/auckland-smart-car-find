@@ -4,7 +4,7 @@
 | Class | Rule | Shown |
 |---|---|---|
 | **confirmed** | Every mandatory rule below is evidenced; verified currently advertised within 26 h (app) or 60 min (email) | app "Confirmed Matches": all qualifying vehicles; email remains subject to its configured send limit |
-| **potential** | No evidenced failure, basic facts known, verified active, but at least one mandatory item not yet evidenced (listed per car as "Not yet verified: …") | app/email "Closest Potential Matches": the `ACF_POTENTIAL_SHOWN` (10) with the fewest open items |
+| **potential** | No evidenced failure, basic facts known, verified active, but at least one mandatory item not yet evidenced (listed per car as "Not yet verified: …") | app "Closest Potential Matches": all qualifying vehicles; email remains subject to its configured send limit |
 | **rejected** | An evidenced failure of a mandatory rule (incl. sold/expired/withdrawn) | never |
 | unverified | Location, year, body or price could not be read | never |
 | availability_unknown | Not verified active recently (temporarily unavailable, verification failed, stale) | never |
