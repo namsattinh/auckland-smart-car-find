@@ -329,6 +329,34 @@
    "type": "manufacturer",
    "publisher": "GWM New Zealand",
    "retrieved": "2026-12-01"
+  },
+  "toyota-jp-corolla-fielder-e160-202208": {
+   "url": "https://toyota.jp/pages/contents/carlineup/archive/corollafielder/2022-08/pdf/corollafielder_main_s_202208.pdf",
+   "title": "Toyota Japan, Corolla Fielder/Axio official specifications (Aug 2022), dimensions and hybrid grades",
+   "type": "manufacturer",
+   "publisher": "Toyota Motor Corporation",
+   "retrieved": "2026-12-04"
+  },
+  "jeep-nz-renegade-4xe-2023": {
+   "url": "https://jeep.co.nz/uploads/d0da67f86c891d910d296d0dcfdf2c52.pdf",
+   "title": "Jeep New Zealand, Renegade 4xe brochure: specifications and dimensions",
+   "type": "manufacturer",
+   "publisher": "Jeep New Zealand",
+   "retrieved": "2026-12-04"
+  },
+  "gwm-nz-h6-2023-brochure": {
+   "url": "https://www.timarugwm.co.nz/assets/new-vehicles/gwm/h6/h6-brochure-nz-2023.pdf",
+   "title": "GWM New Zealand, Haval H6 NZ brochure (edition 10 May 2023): Lux Hybrid and Ultra Hybrid specifications, dimensions and equipment",
+   "type": "manufacturer",
+   "publisher": "GWM New Zealand",
+   "retrieved": "2026-12-04"
+  },
+  "gwm-nz-h6-lux-hybrid-launch": {
+   "url": "https://www.gwmhaval.co.nz/nz/news/all-new-h6-lux-hybrid/",
+   "title": "GWM New Zealand, The Arrival of Haval H6 Lux Hybrid",
+   "type": "manufacturer",
+   "publisher": "GWM New Zealand",
+   "retrieved": "2026-12-04"
   }
  },
  "variants": [
@@ -1611,6 +1639,121 @@
     "wheelbase_mm": 2580,
     "source": "kia-nz-stonic-facelift-v14",
     "evidence": "Overall Length 4,165 mm; Wheelbase 2,580 mm"
+   }
+  },
+  {
+   "id": "dims-toyota-corolla-fielder-e160-hybrid",
+   "make": "Toyota",
+   "model": "Corolla Fielder",
+   "market": "any",
+   "year_from": 2012,
+   "year_to": 2025,
+   "match_regex": null,
+   "dimensions": {
+    "length_mm": 4400,
+    "wheelbase_mm": 2600,
+    "source": "toyota-jp-corolla-fielder-e160-202208",
+    "evidence": "Official Toyota Japan 2022 specification table: Corolla Fielder overall length 4,400 mm; wheelbase 2,600 mm. Hybrid 2WD is listed in the same specification table."
+   }
+  },
+  {
+   "id": "dims-jeep-renegade-4xe",
+   "make": "Jeep",
+   "model": "Renegade",
+   "market": "any",
+   "year_from": 2023,
+   "year_to": 2024,
+   "match_regex": "4xe|plug[ -]?in hybrid",
+   "dimensions": {
+    "length_mm": 4249,
+    "wheelbase_mm": 2570,
+    "source": "jeep-nz-renegade-4xe-2023",
+    "evidence": "Jeep New Zealand Renegade 4xe technical specifications: length 4,249 mm; wheelbase 2,570 mm."
+   }
+  },
+  {
+   "id": "dims-gwm-h6-b01",
+   "make": "GWM",
+   "model": "H6",
+   "market": "any",
+   "year_from": 2022,
+   "year_to": 2023,
+   "match_regex": null,
+   "dimensions": {
+    "length_mm": 4653,
+    "wheelbase_mm": 2738,
+    "source": "gwm-nz-h6-2023-brochure",
+    "evidence": "GWM NZ Haval H6 brochure (current 10 May 2023): length 4,653 mm and wheelbase 2,738 mm; specifications table lists the same dimensions for Lux Hybrid and Ultra Hybrid."
+   }
+  },
+  {
+   "id": "gwm-h6-lux-hev-nznew-2022-2023",
+   "make": "GWM",
+   "model": "H6",
+   "market": "NZ-new",
+   "year_from": 2022,
+   "year_to": 2023,
+   "match_regex": "\\blux\\b.*\\b(hybrid|hev)\\b|\\b(hybrid|hev)\\b.*\\blux\\b",
+   "equipment": {
+    "touchscreen": {
+     "state": "STANDARD",
+     "source": "gwm-nz-h6-lux-hybrid-launch",
+     "confidence": "high",
+     "evidence": "GWM NZ's Lux Hybrid launch announcement explicitly describes a touchscreen infotainment system."
+    },
+    "adaptive_cruise": {
+     "state": "STANDARD",
+     "source": "gwm-nz-h6-2023-brochure",
+     "confidence": "high",
+     "evidence": "The specifications table marks ACC (Adaptive Cruise Control) with Stop and Go as standard for Lux Hybrid."
+    },
+    "blind_spot": {
+     "state": "STANDARD",
+     "source": "gwm-nz-h6-2023-brochure",
+     "confidence": "high",
+     "evidence": "The H6 safety description explicitly lists Blind Spot Detection; the brochure applies the safety suite to the H6 range, including Lux Hybrid."
+    },
+    "aeb": {
+     "state": "STANDARD",
+     "source": "gwm-nz-h6-2023-brochure",
+     "confidence": "high",
+     "evidence": "The specifications table marks Automatic Emergency Braking (pedestrian, bicycle and crossroads) as standard for Lux Hybrid."
+    }
+   }
+  },
+  {
+   "id": "gwm-h6-ultra-hev-nznew-2022-2023",
+   "make": "GWM",
+   "model": "H6",
+   "market": "NZ-new",
+   "year_from": 2022,
+   "year_to": 2023,
+   "match_regex": "\\bultra\\b.*\\b(hybrid|hev)\\b|\\b(hybrid|hev)\\b.*\\bultra\\b",
+   "equipment": {
+    "touchscreen": {
+     "state": "STANDARD",
+     "source": "gwm-nz-h6-2023-brochure",
+     "confidence": "high",
+     "evidence": "The H6 brochure identifies the 12.3-inch multimedia touchscreen as an Ultra-variant feature."
+    },
+    "adaptive_cruise": {
+     "state": "STANDARD",
+     "source": "gwm-nz-h6-2023-brochure",
+     "confidence": "high",
+     "evidence": "The specifications table marks ACC (Adaptive Cruise Control) with Stop and Go as standard for Ultra Hybrid."
+    },
+    "blind_spot": {
+     "state": "STANDARD",
+     "source": "gwm-nz-h6-2023-brochure",
+     "confidence": "high",
+     "evidence": "The H6 safety description explicitly lists Blind Spot Detection; the brochure applies the safety suite to the H6 range, including Ultra Hybrid."
+    },
+    "aeb": {
+     "state": "STANDARD",
+     "source": "gwm-nz-h6-2023-brochure",
+     "confidence": "high",
+     "evidence": "The specifications table marks Automatic Emergency Braking (pedestrian, bicycle and crossroads) as standard for Ultra Hybrid."
+    }
    }
   }
  ],
