@@ -46,6 +46,20 @@ def test_confirmed_and_potential_ranking_prioritises_price_after_open_items():
     assert [r["id"] for r in pipeline._rank_potential(potential)] == [6, 5, 4]
 
 
+def test_daily_collection_keeps_yesterdays_matches_and_adds_new_ones(conn, settings, site, provider, clock):
+    run(conn, settings, [provider], clock)
+    assert len(cars(conn, settings, clock)) == 1
+
+    # Next day's discovery includes the same still-active listing plus a newly matching vehicle.
+    site.cars["20002"] = good_car("20002", km=65000, price=26000)
+    clock.advance(hours=24)
+    run(conn, settings, [provider], clock)
+
+    active = cars(conn, settings, clock)
+    assert len(active) == 2
+    assert {r["source_listing_id"] for r in active} == {"20001", "20002"}
+
+
 def test_sold_listing_removed_on_next_run(conn, settings, site, provider, clock):
     run(conn, settings, [provider], clock)
     site.cars["20001"].state = "removed"
