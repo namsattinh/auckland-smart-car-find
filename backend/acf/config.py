@@ -36,7 +36,7 @@ class Settings:
     preferred_max_km: int = field(default_factory=lambda: _int("ACF_PREFERRED_MAX_KM", 100_000))
     # Mandatory regulated fees a dealer adds on top of price + ORC (e.g. Tyrewise stewardship fee).
     extra_fee_allowance_nzd: int = field(default_factory=lambda: _int("ACF_EXTRA_FEE_ALLOWANCE_NZD", 40))
-    # Owner rules (upgrade 2026-12-01): at most 5 confirmed and 10 closest potential matches (app + email)
+    # Email report limits only; the app returns all currently verified qualifying matches.
     confirmed_shown: int = field(default_factory=lambda: max(1, min(50, _int("ACF_CONFIRMED_SHOWN", 5))))
     potential_shown: int = field(default_factory=lambda: max(0, min(50, _int("ACF_POTENTIAL_SHOWN", 10))))
 
