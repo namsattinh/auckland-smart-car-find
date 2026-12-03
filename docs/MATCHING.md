@@ -134,8 +134,12 @@ Each unresolved mandatory item of a potential match becomes a `research_tasks` r
 - A component without cited evidence counts as **0.5 (neutral)** for every car — no brand or country tiers
   (`test_no_brand_or_country_bias_without_evidence`).
 - **Evidence completeness** (0–100 %) = the weight of components that have evidence; shown next to the score.
-- Ranking — confirmed: score ↓, completeness ↓, price ↑, id. Potential: open items ↑, score ↓, completeness ↓,
-  price ↑, id. The score is shown in the app; the email shows only the six fields.
+- Ranking — confirmed: **advertised price ascending first**, then suitability score ↓, evidence completeness ↓, id.
+  Potential: unresolved mandatory items ↑ (fewer first), then **advertised price ascending**, suitability score ↓,
+  evidence completeness ↓, id. This implements the owner's priority: among cars meeting the selected criteria,
+  show the cheaper advertised car first; a higher score cannot push a more expensive car above a cheaper qualifying car.
+  On-road costs remain displayed separately and do not change the advertised-price eligibility or ranking.
+  The score and evidence completeness remain secondary information; they are not the primary price ranking.
 
 ## My Car Search (`acf/mysearch.py`)
 Owner's saved searches (max 20; New & Used / Used / New, make, model by make, year, price, km, body, fuel; no
