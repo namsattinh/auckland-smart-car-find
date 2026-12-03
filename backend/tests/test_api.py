@@ -254,7 +254,7 @@ def test_manual_import_permitted_provider_url_is_verified(client, token):
     assert j["status"] == "verified_via_provider" and j["classification"] == "confirmed"
 
 
-def test_only_the_closest_potential_matches_are_shown(settings, client, token):
+def test_all_potential_matches_are_returned_without_a_daily_top_ten_cap(settings, client, token):
     from acf.synthetic import SyntheticSite
     from tests.conftest import good_car
 
@@ -275,7 +275,21 @@ def test_only_the_closest_potential_matches_are_shown(settings, client, token):
     c.close()
     j = client.get("/api/v1/cars", headers=H(token)).json()
     assert j["count"] == 0
-    assert j["potential_total"] == 12 and j["potential_count"] == 10 and len(j["potential"]) == 10
+    assert j["potential_total"] == 12 and j["potential_count"] == 12 and len(j["potential"]) == 12
+
+
+def test_all_confirmed_matches_are_returned_without_a_top_five_cap(settings, client, token):
+    from acf.synthetic import SyntheticSite
+    from tests.conftest import good_car
+
+    cars = [good_car(str(i), km=50000 + i * 1000, price=24000 + i * 100) for i in range(1, 8)]
+    c = db.connect(settings.db_path)
+    pipeline.run_collection(c, settings, [FixtureProvider(SyntheticSite(cars))], kind="manual")
+    c.close()
+    j = client.get("/api/v1/cars", headers=H(token)).json()
+    assert j["confirmed_total"] == 7
+    assert j["count"] == 7 and len(j["cars"]) == 7
+    assert all(car["source_name"] for car in j["cars"])
 
 
 def test_about_lists_criteria_and_sources(settings, client, token):
@@ -284,8 +298,7 @@ def test_about_lists_criteria_and_sources(settings, client, token):
     assert cr["region"] == "Auckland" and cr["max_price_nzd"] == 35000 and cr["default_max_price_nzd"] == 35000
     assert (
         cr["filters"]["bodies"] == ["hatchback", "station_wagon", "suv"]
-        and cr["confirmed_shown"] == 5
-        and cr["potential_shown"] == 10
+        and "all currently verified active matches" in cr["result_list_policy"]
     )
     assert cr["reference_vehicle"]["wheelbase_mm"] == 2660 and sum(cr["score_weights"].values()) == 100
     assert j["trademe"]["status"] == "awaiting_owner_setup" and j["complete_market_coverage"] is False

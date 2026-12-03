@@ -13,8 +13,7 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
   The owner opens the link and types the price; the server never opens Trade Me. Migration 0009 (additive).
 
 ## Branch and commit / production (2026-12-03 NZDT, Claude)
-- `main` = v3.3.1, released (tarball + APK) and auto-deployed 2026-12-02 23:14 UTC; schema 8; pre-deploy backup and
-  restore drill ok; NASDAQ /healthz 200 before/after; ACF memory peak 154 MB of 230 MB.
+- `main` = v3.3.2, release tag `v3.3.2`, release-signed APK and backend tarball published and deployed 2026-12-03 03:21 UTC (Actions run 47026308769); schema 9. Production log: pre-deploy backup + restore drill (27 tables) passed; NASDAQ `/healthz` 200 before/after; ACF MemoryPeak 153,845,760 bytes of 230,686,720 bytes.
 - Production checks on real Gmail (Deploy workflow):
   - `trademe-check`: 1 genuine alert, 10 cards (4 without price). After `refresh` it left the Inbox and is only under
     `CarFinder/Processed`; `archived_at` 23:17:15Z; clean-up mode `on`; nothing due for Trash yet (30 days).
@@ -35,7 +34,7 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
   - `/api/v1/diagnostics` and a History section; start–finish times in Pacific/Auckland.
   - `acf-admin ci` allow-list (`trademe-check`, `collect`, `app-status`, `tools-version`); `acf-deploy` updates itself.
   - Maven mirror in CI.
-- v3.3.1 (wip branch, not deployed):
+- v3.3.1 (merged into `main`, included in v3.3.2 production):
   - Archive via `UID MOVE` to Gmail All Mail (found by the `\All` flag), recorded only after verifying the alert left
     the Inbox; bounded retries.
   - `trademe-check` prints the stored state.
@@ -48,13 +47,10 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
     make/model/year, odometer within 100 km, and the exact same price or the same colour; a colour/plate/VIN conflict
     vetoes; complete linkage, so no chaining through a third listing.
 
-## Outstanding v3.3.0 / v3.3.1 requirements (owner messages of 2026-12-03)
-1. Merge v3.3.1 to `main`, then CI, APK, release and deploy. **The owner approves APK builds.**
-2. Verify on production:
-   - the Gmail archive (the alert leaves the Inbox);
-   - the late poll and Refresh Now with real e-mails.
-   No `refresh` admin command exists yet; only `collect` and `trademe-check`.
-3. 30-day Gmail clean-up: code and tests exist, but production `ACF_TRADEME_TRASH_MODE` is still `dry-run`.
+## Outstanding requirements (reviewed 2026-12-04)
+1. v3.3.1 was merged into `main`; v3.3.2 passed CI, signed APK release, deploy, backup/restore drill and production health checks on 2026-12-03.
+2. Production Gmail archive, Refresh Now and collection checks were verified on real mail by the previous handover; the `refresh` admin action is now implemented.
+3. 30-day Gmail clean-up: enabled by default in v3.3.1; first processed messages become eligible around 2027-01-02. Re-check `trademe-check` then before relying on the cleanup audit.
    - The owner asked for automatic clean-up of processed alerts only.
    - Nothing is due before about 2027-01-02.
 4. Missing Trade Me prices (4 of 10): no authorised source found yet. Never invent a price.
@@ -78,9 +74,9 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
 - CI Gradle downloads occasionally fail with 429 or plugin resolution errors; re-running the failed job fixes it.
 
 ## Latest test results (2026-12-03, development sandbox)
-- Backend: **251 passed** (pytest, synthetic data only); ruff check + format clean.
-- App: **31 Flutter tests passed**; `flutter analyze` clean. No APK built for v3.3.1.
-- CI on `0ac70f1`: all green after one re-run of the flutter job.
+- Backend: **251 passed** (pytest, synthetic data only); ruff check + format clean (last recorded handover result).
+- App: **31 Flutter tests passed**; `flutter analyze` clean. v3.3.2 release-signed APK build succeeded.
+- CI on main commit `76761748eea57cad2719e44f5ed9d2eaaafc95a0` (2026-12-03): all 11 check-runs completed; backend, shell, gitleaks, Flutter and VM end-to-end succeeded. Release/deploy were correctly skipped on this later docs-only commit because v3.3.2 already exists.
 
 ## Notes for the next AI
 - Communicate with the owner in Vietnamese; code/docs in English; the app UI is bilingual (`lib/l10n.dart`).
@@ -93,11 +89,11 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
 | Item | Value |
 |---|---|
 | Project | Auckland Smart Car Finder |
-| Version | 3.2.2 |
-| Branch / commit | `main` / `f66b6a7ceed3` |
-| Working tree | 12 uncommitted change(s) (unfinished work is included in exports) |
+| Version | 3.3.2 |
+| Branch / commit | `main` / `76761748eea57cad2719e44f5ed9d2eaaafc95a0` |
+| Working tree | clean on `main`; ChatGPT knowledge-evidence work is isolated on `chatgpt/vehicle-knowledge-20261204` |
 | Open tasks | 11 (done: 5) |
-| Updated | 2026-12-02 21:25 UTC - v3.2.2 |
+| Updated | 2026-12-04 - production verified v3.3.2; sourced vehicle knowledge updated on development branch |
 
 **Open tasks (from TASKS.md):**
 - [ ] v3.3.0: integrate ACF_TRADEME_PATCH.zip and the v3.3.0 requirements agreed with ChatGPT — waiting for the owner to upload both (the ACF_SOURCE.zip received on 2026-12-03 was identical to main v3.2.1 and contained no patch).
@@ -106,7 +102,7 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
 - [ ] Owner: Trade Me — dedicated Gmail + App Password + Trade Me saved searches + `sudo acf-admin set-trademe-mail` on the VM; then validate the parser on the first real alert e-mail (format not yet verified).
 - [ ] Owner: add an email recipient in Settings; then verify a real email delivery.
 - [ ] Owner: confirm on the phone that the km Min/Max dialog and the Body label work (v3.2.0).
-- [ ] Knowledge: cited dimensions for Toyota Corolla Fielder (E160), Jeep Renegade, GWM Haval H6; cited ADAS equipment for Haval H6 HEV.
+- [x] Knowledge: cited dimensions for Toyota Corolla Fielder E160, Jeep Renegade 4xe, GWM Haval H6; grade-specific NZ-new H6 HEV ADAS evidence (2026-12-04).
 - [ ] Knowledge: cited reliability / running-cost / NVH data so the score is not mostly neutral.
 - [ ] Sources: look for more permitted Auckland dealer sites with hybrid SUVs; record real reasons for unusable ones.
 - [ ] Testing: independent equipment check (4 mandatory features) on a sample of real listings; false-positive rate of Confirmed once confirmed cars exist.

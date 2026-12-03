@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased (ships with the next version; owner request 2026-12-03)
+- **Vehicle knowledge evidence (2026-12-04).** Added sourced dimensions for Toyota Corolla Fielder E160, Jeep Renegade 4xe and GWM Haval H6; added grade-specific NZ-new Haval H6 Lux/Ultra HEV touchscreen, ACC, BSM and AEB evidence. No production listing, owner setting or database row was edited; knowledge JSON sync is additive on app startup.
 - **In-app update.** Settings shows the installed app version and, when the server has a newer APK, an
   **"Update to X.Y.Z"** button.
   - Every deploy now also uploads the release APK, checksum-verified, to the VM (`acf-deploy apk`,

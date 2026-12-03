@@ -6,7 +6,7 @@ Owner tag at the start of a task: `[ChatGPT]` or `[Claude]` (that assistant only
 owner decides). An assistant never works on a task tagged for the other one.
 
 <!-- AUTO:BEGIN summary -->
-Open: 11 | Done: 5 | Updated: 2026-12-02 21:25 UTC
+Open: 10 | Done: 7 | Updated: 2026-12-04
 <!-- AUTO:END summary -->
 
 ## Open
@@ -14,8 +14,9 @@ Open: 11 | Done: 5 | Updated: 2026-12-02 21:25 UTC
 - [x] Gmail Trash after 30 days turned on by default (v3.3.1, owner request); first real trash due ~2027-01-02 — check `trademe-check` then.
 - [ ] Owner: install APK v3.3.2 and try "Trade Me cars without a price"; the next APK adds Settings → Update.
 - [ ] Owner: add an email recipient in Settings if none; then verify a real email delivery.
-- [ ] [ChatGPT] Knowledge: cited dimensions for Toyota Corolla Fielder (E160), Jeep Renegade, GWM Haval H6; cited ADAS equipment for Haval H6 HEV.
-- [ ] [ChatGPT] Knowledge: cited reliability / running-cost / NVH data so the score is not mostly neutral.
+- [x] [ChatGPT] Knowledge: sourced dimensions for Toyota Corolla Fielder E160, Jeep Renegade 4xe and GWM Haval H6; grade-specific NZ-new Lux/Ultra HEV equipment evidence and regression test (2026-12-04). Ultra Hybrid BSM intentionally remains UNKNOWN pending grade-specific proof.
+- [x] [ChatGPT] Scope reset (owner direction 2026-12-04): stop reliability / running-cost / NVH research; focus on matching cars to the owner's filters and advertised-price ranking.
+- [ ] [ChatGPT] Verify price-first ranking and the new uncapped, accumulating app lists in CI; confirm daily collection retains still-active matches and adds new ones, removing only sold/expired/withdrawn or no-longer-matching listings. No deployment without owner approval.
 - [ ] [Claude] Sources (Southern Autos added 2026-12-03; candidates 13Autos, GVI): look for more permitted Auckland dealer sites with hybrid SUVs; record real reasons for unusable ones.
 - [ ] [Claude] Testing: independent equipment check (4 mandatory features) on a sample of real listings; false-positive rate of Confirmed once confirmed cars exist.
 - [ ] [Claude] Release v3.3.3 (in-app Update button) when the owner approves an APK build.

@@ -3,8 +3,8 @@
 ## Classification (three levels; upgrade 2026-12-01 + owner amendment)
 | Class | Rule | Shown |
 |---|---|---|
-| **confirmed** | Every mandatory rule below is evidenced; verified currently advertised within 26 h (app) or 60 min (email) | app/email "Confirmed Matches": the best `ACF_CONFIRMED_SHOWN` (5) by score |
-| **potential** | No evidenced failure, basic facts known, verified active, but at least one mandatory item not yet evidenced (listed per car as "Not yet verified: …") | app/email "Closest Potential Matches": the `ACF_POTENTIAL_SHOWN` (10) with the fewest open items |
+| **confirmed** | Every mandatory rule below is evidenced; verified currently advertised within 26 h (app) or 60 min (email) | app "Confirmed Matches": all qualifying vehicles; email remains subject to its configured send limit |
+| **potential** | No evidenced failure, basic facts known, verified active, but at least one mandatory item not yet evidenced (listed per car as "Not yet verified: …") | app "Closest Potential Matches": all qualifying vehicles; email remains subject to its configured send limit |
 | **rejected** | An evidenced failure of a mandatory rule (incl. sold/expired/withdrawn) | never |
 | unverified | Location, year, body or price could not be read | never |
 | availability_unknown | Not verified active recently (temporarily unavailable, verification failed, stale) | never |
@@ -134,8 +134,13 @@ Each unresolved mandatory item of a potential match becomes a `research_tasks` r
 - A component without cited evidence counts as **0.5 (neutral)** for every car — no brand or country tiers
   (`test_no_brand_or_country_bias_without_evidence`).
 - **Evidence completeness** (0–100 %) = the weight of components that have evidence; shown next to the score.
-- Ranking — confirmed: score ↓, completeness ↓, price ↑, id. Potential: open items ↑, score ↓, completeness ↓,
-  price ↑, id. The score is shown in the app; the email shows only the six fields.
+- Ranking — confirmed: **advertised price ascending first**, then suitability score ↓, evidence completeness ↓, id.
+  Potential: unresolved mandatory items ↑ (fewer first), then **advertised price ascending**, suitability score ↓,
+  evidence completeness ↓, id. This implements the owner's priority: among cars meeting the selected criteria,
+  show the cheaper advertised car first; a higher score cannot push a more expensive car above a cheaper qualifying car.
+  On-road costs remain displayed separately and do not change the advertised-price eligibility or ranking.
+  The score and evidence completeness remain secondary information; they are not the primary price ranking.
+- **Accumulating app lists:** the Cars API returns every currently verified active Confirmed and Potential match, not only the top 5/10. A daily search rechecks tracked listings and adds new matches; a previously found vehicle remains in the app while its listing is still verified active and it continues to meet the owner's filters. Sold, expired, withdrawn, or newly rejected listings leave the active lists. The 26-hour verification window remains a freshness/safety rule, not a daily reset.
 
 ## My Car Search (`acf/mysearch.py`)
 Owner's saved searches (max 20; New & Used / Used / New, make, model by make, year, price, km, body, fuel; no
@@ -174,3 +179,13 @@ Every check is stored (`listing_verifications`) with time, HTTP status, final UR
 - A similar title, price or mileage alone never merges two cars.
 - Groups use complete linkage: every member must match every other member, so A≈B and B≈C never chain A to C.
 - Representative listing: active first, then most recently verified, then cheapest advertised price.
+
+
+## Recently sourced model dimensions (2026-12-04)
+
+The reference comparison remains length **and** wheelbase against the 2013 Evoque (4,355 mm / 2,660 mm). New exact-scope evidence in `backend/acf/data/vehicle_knowledge.json`:
+- Toyota Corolla Fielder E160: 4,400 / 2,600 mm — fails on wheelbase.
+- Jeep Renegade 4xe (NZ brochure years 2023–2024): 4,249 / 2,570 mm — fails both.
+- GWM Haval H6 B01 (NZ-new, 2022–2023): 4,653 / 2,738 mm — passes size only; eligibility still depends on all other filters and evidence.
+
+Do not generalise the H6 HEV equipment facts to petrol, PHEV, non-NZ-new or 2025-facelift vehicles.

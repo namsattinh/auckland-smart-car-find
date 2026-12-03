@@ -34,6 +34,7 @@ class Car {
     this.completeness,
     this.powertrain,
     this.source,
+    this.sourceName,
     this.matchedSearches = const [],
   });
   final int id;
@@ -53,6 +54,7 @@ class Car {
   final double? completeness; // 0..100: share of the score rubric backed by evidence
   final String? powertrain;
   final String? source;
+  final String? sourceName;
   final List<String> matchedSearches;
 
   factory Car.fromJson(Map<String, dynamic> j) => Car(
@@ -73,13 +75,14 @@ class Car {
     completeness: (j['evidence_completeness'] as num?)?.toDouble(),
     powertrain: j['powertrain'] as String?,
     source: j['source'] as String?,
+    sourceName: j['source_name'] as String?,
     matchedSearches: ((j['matched_searches'] ?? []) as List).cast<String>(),
   );
 
   /// Everything the card shows; used to skip rebuilding cards that did not change.
   String get signature =>
       '$id|$name|$year|$odometerKm|$fuel|$priceNzd|$priceIncludesOrc|$orcNzd|$classification|'
-      '${uncertainties.join(',')}|$score|$completeness|${matchedSearches.join(',')}';
+      '${uncertainties.join(',')}|$score|$completeness|${sourceName ?? source}|${matchedSearches.join(',')}';
 }
 
 class SourceProgress {
@@ -173,9 +176,9 @@ class CarsResponse {
     this.mySearch = const [],
     int? confirmedTotal,
   ]) : confirmedTotal = confirmedTotal ?? cars.length;
-  final List<Car> cars; // confirmed matches (the best ones; at most 5 by default)
+  final List<Car> cars; // every currently verified confirmed match; the list is not capped per day
   final int confirmedTotal;
-  final List<Car> potential; // the closest potential matches (not fully verified)
+  final List<Car> potential; // every currently verified potential match (not fully verified)
   final int potentialTotal;
   final List<Car> mySearch; // My Car Search Matches (separate list, no limit)
   final String? lastFullSearchLocal;
@@ -522,8 +525,10 @@ class AboutInfo {
   int? get maxPriceNzd => criteria['max_price_nzd'] as int?;
   double get verifiedWithinHours => ((criteria['verified_within_hours'] ?? 26) as num).toDouble();
   int get presendMinutes => (criteria['presend_verify_minutes'] ?? 60) as int;
+  // Daily email limits remain configured separately; the app's Cars lists are uncapped.
   int get confirmedShown => (criteria['confirmed_shown'] ?? 5) as int;
   int get potentialShown => (criteria['potential_shown'] ?? 10) as int;
+  String get resultListPolicy => (criteria['result_list_policy'] ?? 'All currently verified qualifying vehicles are shown.') as String;
   String get deliveryTime => (criteria['delivery_time_local'] ?? '08:00') as String;
   Map<String, dynamic> get reference => (criteria['reference_vehicle'] ?? <String, dynamic>{}) as Map<String, dynamic>;
   Map<String, dynamic> get weights => (criteria['score_weights'] ?? <String, dynamic>{}) as Map<String, dynamic>;

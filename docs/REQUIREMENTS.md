@@ -138,7 +138,8 @@ Summary of the owner's document (where each item is implemented in brackets):
   - Auckland, used, 2016+, HEV/PHEV, 5–7 seats.
   - Default bodies Hatchback, Station Wagon, RV/SUV, still ≥ 2013 Evoque in size.
   - Touchscreen, ACC, BSM and AEB mandatory; LDW/LKA bonuses.
-  - Lists: Confirmed ≤ 5, Potential ≤ 10, My Car Search unlimited.
+  - App lists: all currently verified, active Confirmed and Potential matches; daily searches add newly found cars and keep previously found cars while still advertised and matching. No top-N cap in the app. My Car Search remains unlimited.
+  - Daily refresh must re-check tracked listings; sold, withdrawn, expired or no-longer-matching cars leave the automatic lists.
   - Source diagnostics: last run vs stored totals, incoming Trade Me e-mail vs outgoing report, no tokens.
   - History timestamps in Pacific/Auckland with DST (storage UTC).
   - No report on manual refresh.

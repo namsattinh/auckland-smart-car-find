@@ -542,12 +542,10 @@ class _CarsTabState extends State<CarsTab> {
         sectionTitle(
           context,
           L.t('Confirmed Matches', 'Xe đạt (Confirmed)'),
-          d.confirmedTotal > d.cars.length
-              ? L.t(
-                  'The best ${d.cars.length} of ${d.confirmedTotal} by score — all requirements verified',
-                  '${d.cars.length} xe điểm cao nhất trong ${d.confirmedTotal} — mọi điều kiện đã xác minh',
-                )
-              : L.t('All requirements verified, best score first', 'Mọi điều kiện đã xác minh, điểm cao xếp trước'),
+          L.t(
+            'All currently verified qualifying cars — lowest advertised price first',
+            'Tất cả xe đang được xác minh còn rao và đạt tiêu chí — giá niêm yết thấp nhất trước',
+          ),
           key: const Key('confirmed-title'),
         ),
         if (d.cars.isEmpty)
@@ -573,15 +571,10 @@ class _CarsTabState extends State<CarsTab> {
           sectionTitle(
             context,
             L.t('Closest Potential Matches', 'Xe gần đạt (Potential)'),
-            d.potentialTotal > d.potential.length
-                ? L.t(
-                    'The ${d.potential.length} closest of ${d.potentialTotal} — not fully verified; check the marked items with the seller',
-                    '${d.potential.length} xe gần nhất trong ${d.potentialTotal} — chưa xác minh đủ; hãy hỏi người bán các mục được đánh dấu',
-                  )
-                : L.t(
-                    'Not fully verified — check the items marked below with the seller',
-                    'Chưa xác minh đủ — hãy hỏi người bán các mục được đánh dấu bên dưới',
-                  ),
+            L.t(
+              'All currently verified potential matches — check the marked items with the seller',
+              'Tất cả xe Potential đã được xác minh còn rao — hãy hỏi người bán các mục được đánh dấu',
+            ),
             key: const Key('potential-title'),
           ),
           for (final c in d.potential) CarCard(key: Key('car-${c.id}'), car: c, onOpen: _open),
@@ -645,6 +638,12 @@ class CarCard extends StatelessWidget {
             Text(L.t('Odometer: ', 'Số km: ') + formatKm(c.odometerKm)),
             Text(L.t('Fuel: ', 'Nhiên liệu: ') + (c.fuel ?? L.t('unknown', 'chưa rõ'))),
             Text(L.t('Price: ', 'Giá: ') + formatCarPrice(c)),
+            if ((c.sourceName ?? c.source)?.isNotEmpty == true)
+              Text(
+                L.t('Search source: ', 'Nguồn tìm kiếm: ') + (c.sourceName ?? c.source!),
+                key: Key('source-name-${c.id}'),
+                style: small,
+              ),
             if (c.score != null || c.completeness != null)
               Text(
                 [

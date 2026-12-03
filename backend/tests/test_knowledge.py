@@ -285,3 +285,24 @@ def test_gwm_haval_h6_hev_is_a_cited_full_hybrid():
         assert cls == "FULL_HEV" and src == "gwm-nz-haval-h6-powertrains"
     assert classify_powertrain("GWM", "HAVAL H6", 2025, "Ultra PHEV AWD", "PHEV")[0] == "PHEV"
     assert classify_powertrain("GWM", "Tank 300", 2026, "Lux 2.4D", "Diesel")[0] == "NOT_HYBRID"
+
+
+def test_sourced_fielder_renegade_and_haval_h6_dimensions_and_trim_evidence():
+    data = knowledge.load()
+    fielder = knowledge.dimensions("Toyota", "Corolla Fielder", 2021, None, data)
+    assert (fielder["length_mm"], fielder["wheelbase_mm"]) == (4400, 2600)
+    assert knowledge.size_vs_reference(fielder, data)[0] == "fail"
+
+    renegade = knowledge.dimensions("Jeep", "Renegade", 2023, "4xe", data)
+    assert (renegade["length_mm"], renegade["wheelbase_mm"]) == (4249, 2570)
+    assert knowledge.size_vs_reference(renegade, data)[0] == "fail"
+
+    h6 = knowledge.dimensions("GWM", "H6", 2023, "Lux Hybrid", data)
+    assert (h6["length_mm"], h6["wheelbase_mm"]) == (4653, 2738)
+    assert knowledge.size_vs_reference(h6, data)[0] == "pass"
+
+    lux = knowledge.equipment(knowledge.match("GWM", "H6", 2023, "Lux Hybrid", "NZ-new", data), data)
+    assert all(lux[f].state == "STANDARD" for f in ("touchscreen", "adaptive_cruise", "blind_spot", "aeb"))
+    ultra = knowledge.equipment(knowledge.match("GWM", "H6", 2023, "Ultra Hybrid", "NZ-new", data), data)
+    assert all(ultra[f].state == "STANDARD" for f in ("touchscreen", "adaptive_cruise", "aeb"))
+    assert ultra["blind_spot"].state == "UNKNOWN"
