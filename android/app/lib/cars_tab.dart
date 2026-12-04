@@ -449,7 +449,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
                 key: const Key('count'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-              if (d?.unverified.isNotEmpty == true)
+              if (d != null && d.unverified.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
