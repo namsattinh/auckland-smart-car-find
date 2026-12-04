@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.3.5 — 2026-12-04 (tracked-vehicle retention during source failures)
+- Vehicles already being tracked remain visible in a dedicated app section when a source cannot be checked temporarily.
+- Source discovery failures are recorded as inconclusive checks, not as sold/removed evidence; the last successful verification timestamp is preserved.
+- A later successful check restores the listing to the normal confirmed/potential lists; explicit sold/removed outcomes still retire it.
+- Added backend and Android regression tests for HTTP 503, incomplete discovery, provider discovery failure, and recovery.
+
 ## v3.3.4 — 2026-12-04 (Android refresh recovery)
 - Android pauses foreground refresh polling while the app is backgrounded and reconnects to the existing server-side refresh job when the app resumes.
 - Temporary network errors no longer cancel refresh polling; the app retries and clears the connection warning after a successful status response.
