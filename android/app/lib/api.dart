@@ -36,6 +36,8 @@ class Car {
     this.source,
     this.sourceName,
     this.matchedSearches = const [],
+    this.status,
+    this.statusReason,
   });
   final int id;
   final String name;
@@ -56,6 +58,8 @@ class Car {
   final String? source;
   final String? sourceName;
   final List<String> matchedSearches;
+  final String? status;
+  final String? statusReason;
 
   factory Car.fromJson(Map<String, dynamic> j) => Car(
     id: j['id'] as int,
@@ -77,12 +81,14 @@ class Car {
     source: j['source'] as String?,
     sourceName: j['source_name'] as String?,
     matchedSearches: ((j['matched_searches'] ?? []) as List).cast<String>(),
+    status: j['status'] as String?,
+    statusReason: j['status_reason'] as String?,
   );
 
   /// Everything the card shows; used to skip rebuilding cards that did not change.
   String get signature =>
       '$id|$name|$year|$odometerKm|$fuel|$priceNzd|$priceIncludesOrc|$orcNzd|$classification|'
-      '${uncertainties.join(',')}|$score|$completeness|${sourceName ?? source}|${matchedSearches.join(',')}';
+      '${uncertainties.join(',')}|$score|$completeness|${sourceName ?? source}|${matchedSearches.join(',')}|$status|$statusReason';
 }
 
 class SourceProgress {
@@ -175,12 +181,14 @@ class CarsResponse {
     this.lastFullSearchLocal,
     this.mySearch = const [],
     int? confirmedTotal,
+    this.unverified = const [],
   ]) : confirmedTotal = confirmedTotal ?? cars.length;
   final List<Car> cars; // every currently verified confirmed match; the list is not capped per day
   final int confirmedTotal;
   final List<Car> potential; // every currently verified potential match (not fully verified)
   final int potentialTotal;
   final List<Car> mySearch; // My Car Search Matches (separate list, no limit)
+  final List<Car> unverified; // tracked listings awaiting a successful source check
   final String? lastFullSearchLocal;
   final String? lastSuccessLocal;
   final String? nextUpdateLocal;
@@ -207,6 +215,7 @@ class CarsResponse {
       j['last_full_search_local'] as String?,
       _cars(j['my_search']),
       (j['confirmed_total'] ?? cars.length) as int,
+      _cars(j['unverified']),
     );
   }
 }
