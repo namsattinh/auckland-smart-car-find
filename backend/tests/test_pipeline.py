@@ -111,6 +111,27 @@ def test_incomplete_discovery_and_transient_detail_failure_keep_tracked_car(conn
     assert len(cars(conn, settings, clock)) == 1
 
 
+def test_source_discovery_failure_keeps_existing_tracked_car(conn, settings, site, provider, clock):
+    run(conn, settings, [provider], clock)
+
+    class DiscoveryFailureProvider(FixtureProvider):
+        def discover(self, client):
+            raise RuntimeError("HTTP 503 inventory temporarily unavailable")
+
+    failed = DiscoveryFailureProvider(site)
+    rid = run(conn, settings, [failed], clock)
+    row = conn.execute(
+        "SELECT status, status_reason, verified_at FROM vehicle_listings WHERE source_id=? AND source_listing_id=?",
+        (failed.id, "20001"),
+    ).fetchone()
+    assert row["status"] == "temporarily_unavailable"
+    assert "HTTP 503" in row["status_reason"]
+    assert row["verified_at"] is not None  # preserve the last successful verification timestamp
+    assert conn.execute("SELECT removed_listings FROM collection_runs WHERE id=?", (rid,)).fetchone()[0] == 0
+    retained = pipeline.unverified_listings(conn, settings, include_synthetic=True)
+    assert len(retained) == 1 and retained[0]["source_listing_id"] == "20001"
+
+
 def test_price_change_detected(conn, settings, site, provider, clock):
     run(conn, settings, [provider], clock)
     site.cars["20001"].price = 25500
