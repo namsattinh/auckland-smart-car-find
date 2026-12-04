@@ -228,6 +228,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "count": len(rows),
             "confirmed_total": len(lists["confirmed"]),  # every currently verified qualifying match is returned
             "cars": [public_car(r) for r in rows],  # all confirmed matches with human-readable source names
+            "unverified": [
+                public_car(r)
+                | {
+                    "status": r["status"],
+                    "status_reason": r["status_reason"],
+                    "last_checked_at": r["last_checked_at"],
+                    "source_name": source_names.get(r["source_id"], r["source_id"]),
+                }
+                for r in pipeline.unverified_listings(conn, s, include_synthetic=include_syn)
+            ],
+            "unverified_count": len(pipeline.unverified_listings(conn, s, include_synthetic=include_syn)),
             "potential_count": len(lists["potential"]),
             "potential_total": len(lists["potential"]),  # every potential match is returned
             "my_search": [
