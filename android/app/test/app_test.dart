@@ -648,6 +648,24 @@ void main() {
     expect(find.byKey(const Key('job-progress')), findsNothing);
   });
 
+  testWidgets('refresh polling survives a temporary network loss', (t) async {
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('refresh')));
+    await t.pump();
+    s.jobStatus = 'running';
+    s.offline = true;
+    await t.pump(const Duration(seconds: 3));
+    expect(find.byKey(const Key('job-progress')), findsOneWidget);
+    s.offline = false;
+    s.jobStatus = 'succeeded';
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('job-progress')), findsNothing);
+    expect(find.textContaining('Refresh finished in 2 min 05 s'), findsOneWidget);
+  });
+
   testWidgets('filters: check-box lists, Update saves on the server and starts the re-check', (t) async {
     tall(t);
     final s = FakeServer();
