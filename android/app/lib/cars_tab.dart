@@ -98,7 +98,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
     d.lastRunError,
     d.confirmedTotal,
     d.potentialTotal,
-    for (final l in [d.cars, d.mySearch, d.potential]) l.map((c) => c.signature).join(';'),
+    for (final l in [d.cars, d.mySearch, d.potential, d.unverified]) l.map((c) => c.signature).join(';'),
   ].join('#');
 
   Future<void> _load() async {
@@ -443,8 +443,8 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             children: [
               Text(
                 L.t(
-                  '${d?.cars.length ?? 0} confirmed · ${d?.mySearch.length ?? 0} My Car Search · ${d?.potential.length ?? 0} potential',
-                  '${d?.cars.length ?? 0} đạt · ${d?.mySearch.length ?? 0} My Car Search · ${d?.potential.length ?? 0} gần đạt',
+                  '${d?.cars.length ?? 0} confirmed · ${d?.mySearch.length ?? 0} My Car Search · ${d?.potential.length ?? 0} potential · ${d?.unverified.length ?? 0} awaiting check',
+                  '${d?.cars.length ?? 0} đạt · ${d?.mySearch.length ?? 0} My Car Search · ${d?.potential.length ?? 0} gần đạt · ${d?.unverified.length ?? 0} chờ xác minh',
                 ),
                 key: const Key('count'),
                 style: Theme.of(context).textTheme.titleMedium,
@@ -550,7 +550,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
       );
     } else if (d == null) {
       children.add(errorBox(context, _error ?? L.t('Unable to load vehicles.', 'Không tải được danh sách xe.'), _load));
-    } else if (d.cars.isEmpty && d.potential.isEmpty && d.mySearch.isEmpty) {
+    } else if (d.cars.isEmpty && d.potential.isEmpty && d.mySearch.isEmpty && d.unverified.isEmpty) {
       children.add(
         Padding(
           padding: const EdgeInsets.all(24),
@@ -604,6 +604,19 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             key: const Key('potential-title'),
           ),
           for (final c in d.potential) CarCard(key: Key('car-${c.id}'), car: c, onOpen: _open),
+        ],
+        if (d.unverified.isNotEmpty) ...[
+          sectionTitle(
+            context,
+            L.t('Still tracking — awaiting verification', 'Vẫn theo dõi — đang chờ xác minh'),
+            L.t(
+              'These listings could not be checked temporarily. They are kept here and are not marked as sold.',
+              'Các tin này tạm thời chưa kiểm tra được. Chúng vẫn được giữ ở đây và chưa bị đánh dấu là đã bán.',
+            ),
+            key: const Key('unverified-title'),
+          ),
+          for (final c in d.unverified)
+            CarCard(key: Key('unverified-${c.id}'), car: c, onOpen: _open),
         ],
         const SizedBox(height: 16),
       ]);
@@ -660,6 +673,26 @@ class CarCard extends StatelessWidget {
           children: [
             Text(c.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
+            if (c.status == 'temporarily_unavailable' || c.status == 'verification_failed' || c.status == 'unknown')
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    const Icon(Icons.cloud_off, size: 16),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        L.t(
+                          'Temporarily unverified — still tracked; not marked sold',
+                          'Tạm thời chưa xác minh được — vẫn theo dõi, chưa đánh dấu đã bán',
+                        ),
+                        key: Key('tracking-status-${c.id}'),
+                        style: small?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Text(L.t('Year: ', 'Năm: ') + (c.year?.toString() ?? L.t('unknown', 'chưa rõ'))),
             Text(L.t('Odometer: ', 'Số km: ') + formatKm(c.odometerKm)),
             Text(L.t('Fuel: ', 'Nhiên liệu: ') + (c.fuel ?? L.t('unknown', 'chưa rõ'))),
