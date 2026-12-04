@@ -443,12 +443,23 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             children: [
               Text(
                 L.t(
-                  '${d?.cars.length ?? 0} confirmed · ${d?.mySearch.length ?? 0} My Car Search · ${d?.potential.length ?? 0} potential · ${d?.unverified.length ?? 0} awaiting check',
-                  '${d?.cars.length ?? 0} đạt · ${d?.mySearch.length ?? 0} My Car Search · ${d?.potential.length ?? 0} gần đạt · ${d?.unverified.length ?? 0} chờ xác minh',
+                  '${d?.cars.length ?? 0} confirmed · ${d?.mySearch.length ?? 0} My Car Search · ${d?.potential.length ?? 0} potential',
+                  '${d?.cars.length ?? 0} đạt · ${d?.mySearch.length ?? 0} My Car Search · ${d?.potential.length ?? 0} gần đạt',
                 ),
                 key: const Key('count'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
+              if (d?.unverified.isNotEmpty == true)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    L.t(
+                      '${d!.unverified.length} listing(s) still tracked while awaiting verification',
+                      '${d!.unverified.length} tin vẫn được theo dõi trong khi chờ xác minh',
+                    ),
+                    key: const Key('unverified-count'),
+                  ),
+                ),
               const SizedBox(height: 4),
               Text(
                 L.t('Last check: ', 'Kiểm tra gần nhất: ') + (d?.lastSuccessLocal ?? L.t('never', 'chưa có')),
