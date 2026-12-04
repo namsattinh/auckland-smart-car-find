@@ -224,10 +224,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         last = conn.execute(
             "SELECT status, error, finished_at FROM collection_runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1"
         ).fetchone()
+        unverified = pipeline.unverified_listings(conn, s, include_synthetic=include_syn)
         return {
             "count": len(rows),
             "confirmed_total": len(lists["confirmed"]),  # every currently verified qualifying match is returned
             "cars": [public_car(r) for r in rows],  # all confirmed matches with human-readable source names
+            "unverified": [
+                public_car(r)
+                | {
+                    "status": r["status"],
+                    "status_reason": r["status_reason"],
+                    "last_checked_at": r["last_checked_at"],
+                    "source_name": source_names.get(r["source_id"], r["source_id"]),
+                }
+                for r in unverified
+            ],
+            "unverified_count": len(unverified),
             "potential_count": len(lists["potential"]),
             "potential_total": len(lists["potential"]),  # every potential match is returned
             "my_search": [
