@@ -84,6 +84,33 @@ def test_temporary_failure_is_not_sold(conn, settings, site, provider, clock):
     assert len(cars(conn, settings, clock)) == 1
 
 
+def test_incomplete_discovery_and_transient_detail_failure_keep_tracked_car(conn, settings, site, provider, clock):
+    run(conn, settings, [provider], clock)
+    site.cars["20001"].state = "error"
+
+    class IncompleteDiscoveryProvider(FixtureProvider):
+        def discover(self, client):
+            return []  # the source's inventory response omitted a previously tracked listing
+
+    incomplete = IncompleteDiscoveryProvider(site)
+    rid = run(conn, settings, [incomplete], clock)
+
+    row = conn.execute(
+        "SELECT status FROM vehicle_listings WHERE source_id=? AND source_listing_id=?",
+        (incomplete.id, "20001"),
+    ).fetchone()
+    assert row["status"] == "temporarily_unavailable"
+    assert conn.execute("SELECT removed_listings FROM collection_runs WHERE id=?", (rid,)).fetchone()[0] == 0
+    retained = pipeline.unverified_listings(conn, settings, include_synthetic=True)
+    assert len(retained) == 1 and retained[0]["source_listing_id"] == "20001"
+
+    site.cars["20001"].state = "active"
+    clock.advance(hours=1)
+    run(conn, settings, [provider], clock)
+    assert pipeline.unverified_listings(conn, settings, include_synthetic=True) == []
+    assert len(cars(conn, settings, clock)) == 1
+
+
 def test_price_change_detected(conn, settings, site, provider, clock):
     run(conn, settings, [provider], clock)
     site.cars["20001"].price = 25500
