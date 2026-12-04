@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.3.4 — 2026-12-04 (Android refresh recovery)
+- Android pauses foreground refresh polling while the app is backgrounded and reconnects to the existing server-side refresh job when the app resumes.
+- Temporary network errors no longer cancel refresh polling; the app retries and clears the connection warning after a successful status response.
+- Added a regression test for a temporary network interruption during refresh polling.
+- Android-only behavior change; no backend logic, production data, stored settings or NASDAQ Scanner configuration changes.
+
 ## Unreleased (ships with the next version; owner request 2026-12-03)
 - **Vehicle knowledge evidence (2026-12-04).** Added sourced dimensions for Toyota Corolla Fielder E160, Jeep Renegade 4xe and GWM Haval H6; added grade-specific NZ-new Haval H6 Lux/Ultra HEV touchscreen, ACC, BSM and AEB evidence. No production listing, owner setting or database row was edited; knowledge JSON sync is additive on app startup.
 - **In-app update.** Settings shows the installed app version and, when the server has a newer APK, an
