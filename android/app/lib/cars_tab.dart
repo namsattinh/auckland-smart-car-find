@@ -455,7 +455,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
                   child: Text(
                     L.t(
                       '${d.unverified.length} listing(s) still tracked while awaiting verification',
-                      '${d!.unverified.length} tin vẫn được theo dõi trong khi chờ xác minh',
+                      '${d.unverified.length} tin vẫn được theo dõi trong khi chờ xác minh',
                     ),
                     key: const Key('unverified-count'),
                   ),
