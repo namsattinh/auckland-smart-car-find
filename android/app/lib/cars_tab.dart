@@ -32,7 +32,7 @@ class CarsTab extends StatefulWidget {
   State<CarsTab> createState() => _CarsTabState();
 }
 
-class _CarsTabState extends State<CarsTab> {
+class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
   CarsResponse? _data;
   String _sig = '';
   String? _error;
@@ -40,6 +40,7 @@ class _CarsTabState extends State<CarsTab> {
   final _job = ValueNotifier<RefreshJob?>(null);
   RefreshJob? _lastFinished;
   Timer? _poll;
+  bool _pollInFlight = false;
   // filter
   FilterInfo? _fi;
   OwnerFilters? _draft;
@@ -49,18 +50,32 @@ class _CarsTabState extends State<CarsTab> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
     _loadFilters();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
     _job.dispose();
     super.dispose();
   }
 
-  Future<bool> _guard(Future<void> Function() f) async {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      // Refresh work runs on the server. Stop foreground polling while Android backgrounds the app;
+      // reconnect from the server's job state when the user returns.
+      _poll?.cancel();
+      _poll = null;
+    } else if (state == AppLifecycleState.resumed) {
+      _load();
+    }
+  }
+
+  Future<bool> _guard(Future<void> Function() f, {bool showError = true}) async {
     try {
       await f();
       return true;
@@ -69,7 +84,7 @@ class _CarsTabState extends State<CarsTab> {
         await widget.onUnauthorized();
         return false;
       }
-      if (mounted) setState(() => _error = e.message);
+      if (showError && mounted) setState(() => _error = e.message);
       return false;
     }
   }
@@ -100,7 +115,14 @@ class _CarsTabState extends State<CarsTab> {
         });
       }
       final r = d.refresh;
-      if (r != null && !r.finished && _poll == null) _startPolling(r); // reconnect to a running job
+      if (r != null && !r.finished && _poll == null) {
+        _startPolling(r); // reconnect to a running job after resume/reopen
+      } else if (r != null && r.finished) {
+        _poll?.cancel();
+        _poll = null;
+        _job.value = r;
+        _lastFinished = r;
+      }
     });
     if (mounted && _loading) setState(() => _loading = false);
   }
@@ -109,20 +131,24 @@ class _CarsTabState extends State<CarsTab> {
     _job.value = job;
     _poll?.cancel();
     _poll = Timer.periodic(widget.pollInterval, (_) async {
-      final ok = await _guard(() async {
-        final j = await widget.api.refreshStatus(job.jobId);
-        if (!mounted) return;
-        _job.value = j; // only the progress panel rebuilds
-        if (j.finished) {
-          _poll?.cancel();
-          _poll = null;
-          setState(() => _lastFinished = j);
-          await _load();
-        }
-      });
-      if (!ok) {
-        _poll?.cancel();
-        _poll = null;
+      if (_pollInFlight) return;
+      _pollInFlight = true;
+      try {
+        // A single timeout while the phone sleeps or changes networks must not abandon the job.
+        // Keep polling; the next tick retries. Hide transient poll errors from the main screen.
+        await _guard(() async {
+          final j = await widget.api.refreshStatus(job.jobId);
+          if (!mounted) return;
+          _job.value = j; // only the progress panel rebuilds
+          if (j.finished) {
+            _poll?.cancel();
+            _poll = null;
+            setState(() => _lastFinished = j);
+            await _load();
+          }
+        }, showError: false);
+      } finally {
+        _pollInFlight = false;
       }
     });
   }
