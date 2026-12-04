@@ -534,8 +534,7 @@ def _mark_provider_unavailable(conn, p: Provider, reason: str, now_fn) -> None:
     at which point they silently disappear from the app even though no listing page was checked.
     """
     rows = conn.execute(
-        "SELECT source_listing_id, url FROM vehicle_listings "
-        "WHERE source_id=? AND status NOT IN ('sold','expired','withdrawn')",
+        "SELECT source_listing_id, url FROM vehicle_listings WHERE source_id=? AND status NOT IN ('sold','expired','withdrawn')",
         (p.id,),
     ).fetchall()
     for row in rows:
