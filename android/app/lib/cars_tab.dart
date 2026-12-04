@@ -40,7 +40,6 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
   final _job = ValueNotifier<RefreshJob?>(null);
   RefreshJob? _lastFinished;
   Timer? _poll;
-  RefreshJob? _activeJob;
   bool _pollRequestInFlight = false;
   // filter
   FilterInfo? _fi;
@@ -117,12 +116,10 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
       }
       final r = d.refresh;
       if (r != null && !r.finished) {
-        _activeJob = r;
         if (_poll == null && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
           _startPolling(r); // reconnect to a running server job
         }
       } else if (r != null && r.finished) {
-        _activeJob = null;
         _job.value = r;
       }
     });
@@ -130,7 +127,6 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
   }
 
   void _startPolling(RefreshJob job) {
-    _activeJob = job;
     _job.value = job;
     _poll?.cancel();
     _poll = Timer.periodic(widget.pollInterval, (_) async {
