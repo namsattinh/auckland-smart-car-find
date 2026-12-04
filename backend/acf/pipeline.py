@@ -960,6 +960,32 @@ def _rank_potential(rows):
     )
 
 
+def unverified_listings(
+    conn: sqlite3.Connection,
+    s: Settings,
+    *,
+    include_synthetic: bool = False,
+) -> list[dict]:
+    """Return relevant tracked listings whose latest source check was inconclusive.
+
+    A transient HTTP/network/provider failure or an identity-verification failure is not evidence
+    that a vehicle was sold or removed. Keep these records visible in the app's tracking section
+    until a later successful check confirms ACTIVE or an explicit SOLD/EXPIRED/WITHDRAWN outcome.
+    Permanently rejected listings remain excluded by the same owner-filter policy as other lists.
+    """
+    rows = conn.execute(
+        """SELECT l.*, m.score, m.classification, m.uncertainties_json, m.completeness,
+                  m.score_json, m.powertrain
+           FROM vehicle_listings l
+           LEFT JOIN vehicle_matching_results m ON m.listing_id=l.id
+           WHERE l.status IN ('temporarily_unavailable','verification_failed','unknown')
+             AND (? OR l.is_synthetic=0)
+           ORDER BY l.last_checked_at DESC, l.id""",
+        (int(include_synthetic),),
+    ).fetchall()
+    return [dict(r) for r in rows if auto_candidate(r, s)]
+
+
 def current_cars(
     conn: sqlite3.Connection,
     s: Settings,
