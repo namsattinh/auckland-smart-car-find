@@ -1284,6 +1284,21 @@ void main() {
     expect(find.text('Search source: Example Motors'), findsOneWidget);
   });
 
+  testWidgets('temporarily unverifiable vehicle is labelled as still tracked, not sold', (t) async {
+    final car = Car(
+      id: 100, name: 'Toyota RAV4 Hybrid', year: 2019, odometerKm: 60000,
+      fuel: 'Hybrid', priceNzd: 28000, url: 'https://example.com/car/100',
+      verifiedAt: '2026-12-04T00:00:00Z', source: 'dealer_a', sourceName: 'Example Motors',
+      status: 'temporarily_unavailable', statusReason: 'HTTP 503',
+    );
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(body: CarCard(car: car, onOpen: (_) {})),
+    ));
+    expect(find.byKey(const Key('tracking-status-100')), findsOneWidget);
+    expect(find.text('Temporarily unverified — still tracked; not marked sold'), findsOneWidget);
+    expect(find.text('Search source: Example Motors'), findsOneWidget);
+  });
+
   testWidgets('Settings: no Update button when the app is current', (t) async {
     tall(t);
     final s = FakeServer()..latestApp = appVersion;
