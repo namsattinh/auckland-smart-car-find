@@ -527,6 +527,29 @@ def _check_refs(s: Settings, p: Provider, refs: list[ListingRef], now_fn, prog, 
     return st
 
 
+def _mark_provider_unavailable(conn, p: Provider, reason: str, now_fn) -> None:
+    """Mark existing listings as inconclusive when the source's discovery step fails.
+
+    Without this, a discovery outage leaves old rows marked ACTIVE until their verification age expires,
+    at which point they silently disappear from the app even though no listing page was checked.
+    """
+    rows = conn.execute(
+        "SELECT source_listing_id, url FROM vehicle_listings "
+        "WHERE source_id=? AND status NOT IN ('sold','expired','withdrawn')",
+        (p.id,),
+    ).fetchall()
+    for row in rows:
+        ref = ListingRef(row["source_listing_id"], row["url"])
+        result = PageResult(
+            PageOutcome.TEMPORARILY_UNAVAILABLE,
+            f"source discovery failed: {reason}"[:500],
+            None,
+            row["url"],
+        )
+        with db.tx(conn):
+            apply_result(conn, p, ref, result, now_fn())
+
+
 def _run_sources(conn, s: Settings, providers: list[Provider], run_id: int, now_fn, prog, plan) -> tuple[list, list]:
     """Run plan(p, conn_p) -> refs for each provider in parallel (bounded), each on its own DB connection."""
     from concurrent.futures import ThreadPoolExecutor
@@ -546,6 +569,7 @@ def _run_sources(conn, s: Settings, providers: list[Provider], run_id: int, now_
         except Exception as e:  # provider-level failure: isolate, record, continue with the others
             log.warning("provider %s failed: %s", p.id, e)
             err = f"{type(e).__name__}: {e}"[:500]
+            _mark_provider_unavailable(c, p, err, now_fn)
             prog.source(p.id, status="failed", error=err)
             return p, "failed", err, {"active": 0, "removed": 0, "changed": 0, "errors": 1, "new": 0}, started
         finally:
