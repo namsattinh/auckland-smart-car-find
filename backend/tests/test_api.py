@@ -173,6 +173,28 @@ def test_refresh_flow_and_cars(settings, client, token):
     assert any(e["feature"] == "adaptive_cruise" and e["status"] == "confirmed" for e in detail["equipment"])
 
 
+def test_cars_api_returns_tracked_listings_after_temporary_source_failure(settings, client, token):
+    from acf.synthetic import SyntheticSite
+    from tests.conftest import good_car
+
+    site = SyntheticSite([good_car("81001")])
+    provider = FixtureProvider(site)
+    c = db.connect(settings.db_path)
+    pipeline.run_collection(c, settings, [provider], kind="manual")
+    site.cars["81001"].state = "error"
+    pipeline.run_collection(c, settings, [provider], kind="scheduled")
+    c.close()
+
+    response = client.get("/api/v1/cars", headers=H(token))
+    assert response.status_code == 200
+    data = response.json()
+    assert data["count"] == 0  # not shown as currently verified
+    assert data["unverified_count"] == 1
+    car = data["unverified"][0]
+    assert car["id"] and car["status"] == "temporarily_unavailable"
+    assert "source_name" in car and "status_reason" in car
+
+
 def test_budget_change_applies_immediately(settings, client, token):
     c = db.connect(settings.db_path)
     pipeline.run_collection(c, settings, [FixtureProvider()], kind="manual")
