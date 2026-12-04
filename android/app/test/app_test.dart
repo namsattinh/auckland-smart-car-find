@@ -37,6 +37,7 @@ class FakeServer {
   };
   String jobStatus = 'queued';
   int refreshCalls = 0;
+  int transientRefreshStatusFailures = 0;
   bool offline = false;
   List<Map<String, dynamic>> potential = [];
   List<Map<String, dynamic>> mySearch = [];
@@ -243,6 +244,10 @@ class FakeServer {
         refreshCalls++;
         return http.Response(jsonEncode({'job_id': 'j1', 'status': 'queued', 'progress': 'Queued'}), 202);
       case 'GET /refresh/j1':
+        if (transientRefreshStatusFailures > 0) {
+          transientRefreshStatusFailures--;
+          throw http.ClientException('temporary network interruption');
+        }
         return http.Response(jsonEncode(job()), 200);
       case 'GET /filters':
         return http.Response(jsonEncode(filtersOut()), 200);
@@ -631,6 +636,27 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('Refresh finished in 2 min 05 s'), findsOneWidget);
     expect(find.textContaining('saved to History'), findsOneWidget);
+  });
+
+  testWidgets('refresh polling retries after a temporary network interruption', (t) async {
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('refresh')));
+    await t.pump();
+    expect(s.refreshCalls, 1);
+
+    s.jobStatus = 'running';
+    s.transientRefreshStatusFailures = 1;
+    await t.pump(const Duration(seconds: 3)); // first status request fails once
+    await t.pump();
+    expect(find.byKey(const Key('job-progress')), findsOneWidget);
+    expect(find.textContaining('Could not update:'), findsNothing);
+
+    await t.pump(const Duration(seconds: 3)); // next poll retries and reconnects
+    await t.pump();
+    expect(find.byKey(const Key('job-progress')), findsOneWidget);
+    expect(find.textContaining('Checking 3/9 listings'), findsOneWidget);
   });
 
   testWidgets('a running job is shown again when the app is reopened', (t) async {
