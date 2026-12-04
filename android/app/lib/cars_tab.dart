@@ -32,7 +32,7 @@ class CarsTab extends StatefulWidget {
   State<CarsTab> createState() => _CarsTabState();
 }
 
-class _CarsTabState extends State<CarsTab> {
+class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
   CarsResponse? _data;
   String _sig = '';
   String? _error;
@@ -40,6 +40,8 @@ class _CarsTabState extends State<CarsTab> {
   final _job = ValueNotifier<RefreshJob?>(null);
   RefreshJob? _lastFinished;
   Timer? _poll;
+  RefreshJob? _activeJob;
+  bool _pollRequestInFlight = false;
   // filter
   FilterInfo? _fi;
   OwnerFilters? _draft;
@@ -49,15 +51,29 @@ class _CarsTabState extends State<CarsTab> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
     _loadFilters();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
     _job.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // Re-fetch server state after Android may have suspended networking while the screen was off.
+      _load();
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive || state == AppLifecycleState.hidden) {
+      // Keep the job ID, but stop a timer that Android may throttle in the background.
+      _poll?.cancel();
+      _poll = null;
+    }
   }
 
   Future<bool> _guard(Future<void> Function() f) async {
@@ -100,30 +116,41 @@ class _CarsTabState extends State<CarsTab> {
         });
       }
       final r = d.refresh;
-      if (r != null && !r.finished && _poll == null) _startPolling(r); // reconnect to a running job
+      if (r != null && !r.finished) {
+        _activeJob = r;
+        if (_poll == null && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+          _startPolling(r); // reconnect to a running server job
+        }
+      } else if (r != null && r.finished) {
+        _activeJob = null;
+        _job.value = r;
+      }
     });
     if (mounted && _loading) setState(() => _loading = false);
   }
 
   void _startPolling(RefreshJob job) {
+    _activeJob = job;
     _job.value = job;
     _poll?.cancel();
     _poll = Timer.periodic(widget.pollInterval, (_) async {
-      final ok = await _guard(() async {
+      if (_pollRequestInFlight || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+      _pollRequestInFlight = true;
+      await _guard(() async {
         final j = await widget.api.refreshStatus(job.jobId);
         if (!mounted) return;
         _job.value = j; // only the progress panel rebuilds
+        if (_error != null) setState(() => _error = null);
         if (j.finished) {
+          _activeJob = null;
           _poll?.cancel();
           _poll = null;
           setState(() => _lastFinished = j);
           await _load();
         }
       });
-      if (!ok) {
-        _poll?.cancel();
-        _poll = null;
-      }
+      // A transient network error must not discard the server job. Keep retrying on the next tick.
+      _pollRequestInFlight = false;
     });
   }
 
