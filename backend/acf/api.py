@@ -224,7 +224,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         last = conn.execute(
             "SELECT status, error, finished_at FROM collection_runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1"
         ).fetchone()
-        unverified = pipeline.unverified_listings(conn, s, include_synthetic=include_syn)
+        unverified = pipeline.unverified_listings(conn, s, now, include_synthetic=include_syn)
         return {
             "count": len(rows),
             "confirmed_total": len(lists["confirmed"]),  # every currently verified qualifying match is returned

@@ -23,7 +23,9 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   Cruise control ≠ ACC; parking sensors ≠ BSM; collision warning ≠ AEB; navigation/CarPlay ≠ touchscreen.
 - Three levels (docs/MATCHING.md): **confirmed** (all mandatory evidenced), **potential** (basics met, verified active,
   advertised price within budget, no confirmed failure, but some mandatory item not evidenced — shown in a separate
-  section with the open items), **rejected** (confirmed failure). Unverified availability is never shown. Missing ad text ≠ absence.
+  section with the open items), **rejected** (confirmed failure). Unverified availability is never shown as confirmed/potential and never emailed; since v3.3.5 a car that was a
+  match and whose latest check was inconclusive appears only in the labelled app section "Still tracking"
+  (`pipeline.unverified_listings`: stable rejections and never-evaluated rows excluded, `ACF_UNVERIFIED_KEEP_DAYS`). Missing ad text ≠ absence.
 - Two databases: listings (`vehicle_listings`…) and the **Vehicle Knowledge Database** (`acf/data/vehicle_knowledge.json`
   → `vehicle_variants`/`variant_equipment`; STANDARD/OPTIONAL/NOT_AVAILABLE/UNKNOWN; JDM ≠ NZ-new). Exact-variant
   official standard equipment may confirm a feature (INFERRED_FROM_STANDARD_SPECIFICATION); OPTIONAL needs per-car
@@ -38,8 +40,9 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
 - Email: sections Confirmed / My Car Search / Potential (not fully verified); exactly six fields per vehicle (name,
   odometer, fuel, year, advertised price with the ORC status, link); no photos/ads/scores; no car twice; one message
   per recipient; at most one daily email per Auckland date; "accepted" ≠ delivered.
-- **Owner rules (2026-12-01):** lists = Confirmed (best 5 by score, `ACF_CONFIRMED_SHOWN`), **My Car Search
-  Matches** (owner's saved searches, unlimited, `acf/mysearch.py`), Closest Potential (10, `ACF_POTENTIAL_SHOWN`).
+- **Owner rules (2026-12-01):** lists = Confirmed, **My Car Search
+  Matches** (owner's saved searches, `acf/mysearch.py`), Potential. Since v3.3.3 the app lists are uncapped and
+  accumulate (lowest advertised price first); `ACF_CONFIRMED_SHOWN`/`ACF_POTENTIAL_SHOWN` cap the email only.
   Email at most once per recipient per Auckland date and **only if ≥ 1 verified Confirmed or My Car Search match**
   (none on collection failure; `ACF_EMAIL_ONLY_CONFIRMED`); emailed links re-checked within 60 min before sending.
   **Refresh Now** (`pipeline.recheck_tracked`, kind `refresh`) re-checks every listing tracked in the DB at job start,

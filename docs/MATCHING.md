@@ -189,3 +189,10 @@ The reference comparison remains length **and** wheelbase against the 2013 Evoqu
 - GWM Haval H6 B01 (NZ-new, 2022–2023): 4,653 / 2,738 mm — passes size only; eligibility still depends on all other filters and evidence.
 
 Do not generalise the H6 HEV equipment facts to petrol, PHEV, non-NZ-new or 2025-facelift vehicles.
+
+## Still tracking (inconclusive checks, app only)
+A listing whose latest check was inconclusive (`temporarily_unavailable`, `verification_failed`, `unknown`) is never
+confirmed/potential and never emailed. It appears in the app's labelled "Still tracking" section only if it was
+evaluated, is not rejected for a stable reason under the current filter, and was verified active within
+`ACF_UNVERIFIED_KEEP_DAYS` (default 7). A later successful check returns it to the normal lists; sold/expired/withdrawn
+retires it.

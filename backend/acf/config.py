@@ -43,6 +43,8 @@ class Settings:
     # Verification
     verify_max_age_hours: float = field(default_factory=lambda: _float("ACF_VERIFY_MAX_AGE_HOURS", 26.0))
     pre_send_verify_max_age_minutes: int = field(default_factory=lambda: _int("ACF_PRESEND_VERIFY_MAX_AGE_MIN", 60))
+    # "Still tracking" app section: inconclusive checks stay visible this many days after the last verified-active check
+    unverified_keep_days: int = field(default_factory=lambda: max(1, min(60, _int("ACF_UNVERIFIED_KEEP_DAYS", 7))))
 
     # Polite HTTP
     http_timeout_s: float = field(default_factory=lambda: _float("ACF_HTTP_TIMEOUT_S", 25.0))

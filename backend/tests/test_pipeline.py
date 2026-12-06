@@ -101,13 +101,13 @@ def test_incomplete_discovery_and_transient_detail_failure_keep_tracked_car(conn
     ).fetchone()
     assert row["status"] == "temporarily_unavailable"
     assert conn.execute("SELECT removed_listings FROM collection_runs WHERE id=?", (rid,)).fetchone()[0] == 0
-    retained = pipeline.unverified_listings(conn, settings, include_synthetic=True)
+    retained = pipeline.unverified_listings(conn, settings, clock(), include_synthetic=True)
     assert len(retained) == 1 and retained[0]["source_listing_id"] == "20001"
 
     site.cars["20001"].state = "active"
     clock.advance(hours=1)
     run(conn, settings, [provider], clock)
-    assert pipeline.unverified_listings(conn, settings, include_synthetic=True) == []
+    assert pipeline.unverified_listings(conn, settings, clock(), include_synthetic=True) == []
     assert len(cars(conn, settings, clock)) == 1
 
 
@@ -128,7 +128,7 @@ def test_source_discovery_failure_keeps_existing_tracked_car(conn, settings, sit
     assert "HTTP 503" in row["status_reason"]
     assert row["verified_at"] is not None  # preserve the last successful verification timestamp
     assert conn.execute("SELECT removed_listings FROM collection_runs WHERE id=?", (rid,)).fetchone()[0] == 0
-    retained = pipeline.unverified_listings(conn, settings, include_synthetic=True)
+    retained = pipeline.unverified_listings(conn, settings, clock(), include_synthetic=True)
     assert len(retained) == 1 and retained[0]["source_listing_id"] == "20001"
 
 
@@ -215,3 +215,35 @@ def test_batch_bound_defers_new_listings_to_the_next_run_and_records_it(conn, se
     # next run (bound now covers the tracked + the deferred listing): the deferred listing is collected
     run(conn, replace(s, max_detail_pages_per_run=3), [FixtureProvider(site)], clock)
     assert conn.execute("SELECT count(*) FROM vehicle_listings").fetchone()[0] == 3
+
+
+def test_unverified_section_excludes_stably_rejected_and_never_evaluated(conn, settings, clock):
+    """A whole source going down must not flood the app with cars that never matched."""
+    from acf.synthetic import SyntheticSite
+    from tests.conftest import good_car
+
+    site = SyntheticSite([good_car("30001"), good_car("30002", fuel="Diesel", variant="GX Diesel")])
+    prov = FixtureProvider(site)
+    run(conn, settings, [prov], clock)
+
+    class DiscoveryFailureProvider(FixtureProvider):
+        def discover(self, client):
+            raise RuntimeError("HTTP 503 inventory temporarily unavailable")
+
+    clock.advance(hours=1)
+    run(conn, settings, [DiscoveryFailureProvider(site)], clock)
+    statuses = {r[0]: r[1] for r in conn.execute("SELECT source_listing_id, status FROM vehicle_listings")}
+    assert statuses == {"30001": "temporarily_unavailable", "30002": "temporarily_unavailable"}
+    retained = pipeline.unverified_listings(conn, settings, clock(), include_synthetic=True)
+    assert [r["source_listing_id"] for r in retained] == ["30001"]  # the diesel car was rejected for a stable reason
+
+
+def test_unverified_section_drops_listings_after_keep_window(conn, settings, site, provider, clock):
+    run(conn, settings, [provider], clock)
+    site.cars["20001"].state = "error"
+    clock.advance(hours=1)
+    run(conn, settings, [provider], clock)
+    assert len(pipeline.unverified_listings(conn, settings, clock(), include_synthetic=True)) == 1
+    clock.advance(days=settings.unverified_keep_days + 1)
+    run(conn, settings, [provider], clock)
+    assert pipeline.unverified_listings(conn, settings, clock(), include_synthetic=True) == []

@@ -3,6 +3,20 @@
 Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. Detailed history: `PROJECT_HANDOVER.md`,
 `CHANGELOG.md`; full implementation description: `docs/ACF_cach_hoat_dong_latest.txt`.
 
+## State 2026-12-06 (Claude, after ChatGPT sessions of 2026-12-04/05)
+- Production: v3.3.5 released and auto-deployed 2026-12-04 18:24 UTC (Actions run 47396310819): pre-deploy backup +
+  restore drill (28 tables) ok, health `{"version":"3.3.5","schema":9}`, NASDAQ `/healthz` 200 before/after,
+  ACF MemoryPeak 153,845,760 of 230,686,720 bytes. CI on `058e626` all green (backend, flutter, vm-e2e, gitleaks, shell).
+- ChatGPT work merged into `main` (PRs #1, #2, #4, #6; all CI-green):
+  - v3.3.3: sourced knowledge entries (dimensions, NZ-new Haval H6 HEV equipment); price-first ranking; uncapped,
+    accumulating app lists (caps apply to email only); source name on every car; Settings "Version and Updates".
+  - v3.3.4: Android refresh polling survives screen-off/background and transient network errors.
+  - v3.3.5: listings with inconclusive checks stay in a labelled "Still tracking" app section instead of vanishing.
+- Claude review 2026-12-06: v3.3.5 bug - `unverified_listings` did not select `reasons_json`, so every rejected or
+  never-evaluated listing of a failed source would be listed (e.g. ~330 Andrew Simms cars on an outage). Fixed on
+  branch `fix/unverified-section-filter` (PR), with tests; no version bump (owner approves APK builds).
+- HANDOVER/TASKS had not been updated by the v3.3.4/v3.3.5 sessions; this block brings them up to date.
+
 ## In-app update (committed, not released; ships with the next version bump)
 - Owner request: future versions must be installable from an Update button in the app (Settings).
 - The v3.3.2 app has no button, so the owner installs the next APK by hand once; after that, Settings → Update.

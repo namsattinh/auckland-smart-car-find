@@ -12,7 +12,7 @@ import sqlite3
 import time
 from collections.abc import Callable
 from dataclasses import asdict
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from acf import db, dedup, equipment, filters, knowledge, matching
 from acf.config import Settings
@@ -986,25 +986,32 @@ def _rank_potential(rows):
 def unverified_listings(
     conn: sqlite3.Connection,
     s: Settings,
+    now: datetime | None = None,
     *,
     include_synthetic: bool = False,
 ) -> list[dict]:
-    """Return relevant tracked listings whose latest source check was inconclusive.
+    """Return tracked listings whose latest source check was inconclusive, for the app's "Still tracking" section.
 
-    A transient HTTP/network/provider failure or an identity-verification failure is not evidence
-    that a vehicle was sold or removed. Keep these records visible in the app's tracking section
-    until a later successful check confirms ACTIVE or an explicit SOLD/EXPIRED/WITHDRAWN outcome.
-    Permanently rejected listings remain excluded by the same owner-filter policy as other lists.
+    A transient HTTP/network/provider failure or an identity-verification failure is not evidence that a vehicle
+    was sold or removed, so a car that was a match keeps a visible place until a later successful check confirms
+    ACTIVE or an explicit SOLD/EXPIRED/WITHDRAWN outcome retires it. Only listings that
+      * were verified active at some point within ``unverified_keep_days`` (``verified_at``), and
+      * were evaluated, and are not rejected for a stable reason under the current owner filter
+    are returned. Listings never evaluated, or rejected for stable facts (fuel, colour, body, ...), are never shown,
+    even when a whole source is temporarily unavailable. These cars are never emailed.
     """
+    now = now or db.utcnow()
+    cutoff = db.iso(now - timedelta(days=s.unverified_keep_days))
     rows = conn.execute(
-        """SELECT l.*, m.score, m.classification, m.uncertainties_json, m.completeness,
+        """SELECT l.*, m.score, m.classification, m.reasons_json, m.uncertainties_json, m.completeness,
                   m.score_json, m.powertrain
            FROM vehicle_listings l
-           LEFT JOIN vehicle_matching_results m ON m.listing_id=l.id
+           JOIN vehicle_matching_results m ON m.listing_id=l.id
            WHERE l.status IN ('temporarily_unavailable','verification_failed','unknown')
+             AND l.verified_at IS NOT NULL AND l.verified_at >= ?
              AND (? OR l.is_synthetic=0)
            ORDER BY l.last_checked_at DESC, l.id""",
-        (int(include_synthetic),),
+        (cutoff, int(include_synthetic)),
     ).fetchall()
     return [dict(r) for r in rows if auto_candidate(r, s)]
 
