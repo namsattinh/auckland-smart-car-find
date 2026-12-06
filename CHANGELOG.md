@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.4.0 — 2026-12-07 (owner requests; app + server, APK built)
+- **Size vs Evoque is no longer a condition** (owner): it neither rejects a car nor appears as an open item
+  ("Size vs Evoque not verified"); the Size field is removed from the Cars-tab filters. Default bodies stay
+  Hatchback, Station wagon, RV/SUV; the other filters (engine ≥ 2.0 L, seats, fuel, ...) still apply.
+- **On-road costs are not a condition** (unchanged rule, clearer app text): a price without stated ORC shows as
+  "NZD $x (giá rao)" instead of "không ghi chi phí lăn bánh".
+- App: **total number** of Confirmed and Potential cars under each section title ("Tổng số: N xe"); the Potential
+  section is always shown (with "Hiện chưa có xe gần đạt." when empty).
+- App: the filter summary line ("HEV/PHEV · 2016–Bất kỳ · 0–100k km") is never cut: it scrolls sideways at a readable
+  speed (30 px/s, 1.5 s pause at each end) when it does not fit.
+
 ## v3.3.6 — 2026-12-06 (server-only: 11 new dealer sources; no APK)
 - **Server-only release (owner rule 2026-12-06):** the backend version is bumped, the app stays 3.3.5. Release and
   auto-deploy now build the APK only when `pubspec.yaml` equals the release version; otherwise only the backend

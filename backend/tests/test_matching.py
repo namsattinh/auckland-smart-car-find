@@ -87,9 +87,10 @@ def test_location_filter():
 def test_not_suv_rejected_but_7_seat_suv_model_accepted():
     only_suv = {**filters.defaults(), "bodies": ["suv"]}
     assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", filters=only_suv)).classification == "rejected"
-    # v3.3.0 default: hatchbacks are selected, but the size rule still applies
-    assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", size="fail")).classification == "rejected"
-    assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", size="unknown")).classification == "potential"
+    # default bodies include hatchbacks; since 2026-12-07 no size rule (other filters, e.g. engine size, still apply)
+    assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", size="fail")).classification == "confirmed"
+    assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", size="unknown")).classification == "confirmed"
+    assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", engine_cc=1798)).classification == "rejected"
     assert matching.evaluate(mi(body="People Mover", model="X-Trail")).classification == "confirmed"  # size evidenced
 
 
@@ -138,10 +139,13 @@ def test_hev_or_phev_mandatory_mild_hybrid_and_petrol_rejected():
     assert matching.evaluate(mi(powertrain="UNKNOWN", fuel=None)).classification == "potential"
 
 
-def test_size_vs_evoque():
-    assert matching.evaluate(mi(size="fail", size_note="wheelbase 2630")).classification == "rejected"
-    r = matching.evaluate(mi(size="unknown", dims=None))
-    assert r.classification == "potential" and "Size vs Evoque not verified" in r.uncertainties
+def test_size_vs_evoque_is_no_longer_a_condition():
+    # owner decision 2026-12-07: the Evoque size rule neither rejects nor leaves an open item, even if stored
+    evoque = {**filters.defaults(), "min_size": "evoque"}
+    assert matching.evaluate(mi(size="fail", size_note="wheelbase 2630")).classification == "confirmed"
+    assert matching.evaluate(mi(size="fail", size_note="wheelbase 2630", filters=evoque)).classification == "confirmed"
+    r = matching.evaluate(mi(size="unknown", dims=None, filters=evoque))
+    assert r.classification == "confirmed" and not any("Evoque" in u for u in r.uncertainties)
     # "crossover"/"station wagon" labels never reject on their own when the size is evidenced
     assert matching.evaluate(mi(body="Station Wagon", model="Somemodel", size="pass")).classification == "confirmed"
 
@@ -328,7 +332,7 @@ def test_engine_size_filter_single_choice_at_least():
 
 def test_v330_size_rule_is_separate_and_legacy_filters_are_migrated():
     d = filters.defaults()
-    assert d["bodies"] == ["hatchback", "station_wagon", "suv"] and d["min_size"] == "evoque" and d["seats"] == ["5", "6", "7"]
+    assert d["bodies"] == ["hatchback", "station_wagon", "suv"] and d["min_size"] == "any" and d["seats"] == ["5", "6", "7"]
     # stored v3.2 default ("SUV or equivalent >= Evoque") -> the new default body styles, size rule kept;
     # every other stored setting (seats, price elsewhere) is preserved
     old = filters.load('{"bodies": ["suv_evoque"], "seats": ["5", "7"]}')

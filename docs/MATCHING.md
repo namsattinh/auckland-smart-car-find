@@ -20,13 +20,11 @@ changed with the app's **Update** button). Defaults are shown in brackets.
 3. **Body** [Hatchback, Station wagon, RV/SUV]. Choices: RV/SUV, station wagon, hatchback, sedan, coupe,
    convertible, people mover, ute, van. Unknown body → potential (an unknown body whose size is evidenced as ≥ Evoque
    counts as RV/SUV when RV/SUV is selected).
-   **Size** [at least Evoque] (v3.3.0, a separate single choice: "at least Evoque" or "Any size") applies to every
-   selected body style: **length ≥ 4355 mm AND wheelbase ≥ 2660 mm** (Range Rover Evoque 2013 TD4, Land Rover 2013
-   brochure; `reference_vehicle` in the knowledge DB). Dimensions come from cited knowledge entries (smallest
-   matching entry); none → "Size vs Evoque not verified" (potential); smaller → rejected.
-   Stored v3.2 filters: the old combined choice "SUV ≥ Evoque" alone (the old default) becomes the new default body
-   styles plus the size rule; in a customised list it becomes RV/SUV plus the size rule; a stored filter without a
-   size choice keeps "Any size" (its old behaviour).
+   **Size: no longer a condition (owner decision 2026-12-07).** The former "at least Evoque" rule (length ≥ 4355 mm
+   and wheelbase ≥ 2660 mm) neither rejects a car nor leaves an open item; a stored `min_size` is accepted (apps up to
+   v3.3.5 send it) and ignored. Cited dimensions are still used for the Space ranking bonus and to treat an unknown
+   body with SUV-like dimensions as RV/SUV. Price: the advertised price only; on-road costs (ORC) are never a
+   condition and never an open item (shown for information when the dealer states them).
 4. **Seats** [5, 6, 7]. Only a seat count stated by the listing (body field, title or variant: "7 seats", "7 Seater")
    counts. Unknown → "Seats not verified" (potential); another count → rejected.
 5. **Exterior colour** (fixed, `acf/colour.py`): black and blue in every variant (Jet Black, Ebony, Onyx, Navy,

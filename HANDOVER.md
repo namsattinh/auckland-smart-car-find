@@ -3,6 +3,10 @@
 Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. Detailed history: `PROJECT_HANDOVER.md`,
 `CHANGELOG.md`; full implementation description: `docs/ACF_cach_hoat_dong_latest.txt`.
 
+## v3.4.0 (2026-12-07, Claude; owner requested app changes, so an APK is built)
+- Evoque size rule dropped (matching + app filter + guide); ORC wording; Confirmed/Potential totals; scrolling filter
+  summary. Existing listings are re-classified by the next collection/refresh (`reevaluate_all`).
+
 ## v3.3.6 (2026-12-06, Claude; server-only, owner approved: "không cần build khi chỉ thay đổi phía máy chủ")
 - New sources: easyauto123 (AutoPlay) and 10 MotorCentral dealer sites (`acf/providers/motorcentral.py`), all on by
   default. Release/auto-deploy build an APK only when the app version (pubspec + `appVersion`) equals the backend

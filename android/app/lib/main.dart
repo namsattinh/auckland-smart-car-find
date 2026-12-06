@@ -5,6 +5,7 @@ import 'api.dart';
 import 'l10n.dart';
 import 'screens.dart';
 import 'storage.dart';
+import 'widgets.dart';
 
 void main() {
   runApp(const SmartCarFinderApp());
@@ -29,6 +30,7 @@ class _SmartCarFinderAppState extends State<SmartCarFinderApp> {
   @override
   void initState() {
     super.initState();
+    AutoScrollText.enabled = widget.animateMarquee;
     L.lang = 'en'; // default English until the stored choice is read
     L.onChange = _setLanguage;
     _store.read(kLanguageKey).then((v) {

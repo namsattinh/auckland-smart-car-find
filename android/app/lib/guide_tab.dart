@@ -119,7 +119,6 @@ class _GuideTabState extends State<GuideTab> {
           : ids.map((x) => m[x] ?? L.choice(x, x)).join(', ');
     }
 
-    final ref = i.reference;
     final working = i.sources.where((s) => s.working).toList();
     final others = i.sources.where((s) => !s.working).toList();
     final w = i.weights;
@@ -325,17 +324,14 @@ class _GuideTabState extends State<GuideTab> {
                   'đủ làm bằng chứng; tạm thời không truy cập được cũng không có nghĩa là xe đã bán.',
             ),
           ),
-          if (ref['name'] != null)
-            b(
-              L.t(
-                'Size "at least Evoque" applies to every selected body style (Hatchback, Station Wagon, RV/SUV by default): '
-                    'length ≥ ${ref['length_mm']} mm AND wheelbase ≥ ${ref['wheelbase_mm']} mm, the size of a ${ref['name']} or '
-                    'larger (official figures). A car whose size is not known yet is at most "Potential".',
-                'Kích thước "ít nhất bằng Evoque" áp dụng cho mọi kiểu thân xe đã chọn (mặc định Hatchback, Station Wagon, '
-                    'RV/SUV): chiều dài ≥ ${ref['length_mm']} mm VÀ chiều dài cơ sở ≥ ${ref['wheelbase_mm']} mm, bằng hoặc lớn hơn '
-                    '${ref['name']} (số liệu từ tài liệu chính thức). Xe chưa biết kích thước chỉ ở mức "Gần đạt".',
-              ),
+          b(
+            L.t(
+              'Size is not a condition: a car is not compared with the Range Rover Evoque any more (owner decision '
+                  '2026-12-07). On-road costs are not a condition either.',
+              'Kích thước không còn là điều kiện: xe không còn bị so với Range Rover Evoque (quyết định của chủ sở hữu '
+                  '2026-12-07). Chi phí lăn bánh cũng không phải là điều kiện.',
             ),
+          ),
           b(
             L.t(
               'Kept apart: CarPlay/navigation ≠ touchscreen; ordinary cruise control ≠ ACC; parking sensors ≠ blind spot '

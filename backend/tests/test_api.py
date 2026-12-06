@@ -332,7 +332,7 @@ def test_filters_defaults_update_persist_and_reapply(settings, client, token):
     j = client.get("/api/v1/filters", headers=H(token)).json()
     assert j["filters"] == {
         "bodies": ["hatchback", "station_wagon", "suv"],
-        "min_size": "evoque",
+        "min_size": "any",
         "seats": ["5", "6", "7"],
         "year_from": 2016,
         "year_to": None,

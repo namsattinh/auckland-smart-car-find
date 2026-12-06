@@ -165,3 +165,10 @@ The owner asked for the following; how each item is handled is in brackets:
 8. No bypassing of restrictions and no scraping. [kept]
 9. Keep all earlier v3.3.0 requirements. [kept]
 The owner approves before any new APK build.
+
+## Amendment 2026-12-07 (owner, in the Claude session)
+- Size vs Evoque is no longer a selection condition and no longer shown as an open item ("bỏ phần nội dung Kích thước
+  so với Evoque chưa xác minh, và system cũng bỏ điều kiện đó trong chọn lựa xe"). Supersedes the Evoque size rule above.
+- On-road costs are not a condition: "giá rao: không ghi chi phí lăn bánh" never keeps a car out of Confirmed.
+- App: show the total number of Confirmed and Potential cars; the filter summary line must be fully readable (scrolls
+  horizontally at a readable speed when it does not fit).

@@ -5,7 +5,7 @@ Read first: `REQUIREMENTS.md` (owner's authoritative requirements: master prompt
 
 ## What this is
 An independent application (own repo, DB, services, scheduler, credentials, APK) that finds **real, currently active,
-verified** used cars in Auckland matching the owner's requirements (default: hybrid SUV ≥ Evoque size), shows them in
+verified** used cars in Auckland matching the owner's requirements (default: hybrid SUV/station wagon/hatchback), shows them in
 a Flutter Android app (tabs: Cars, My Search, Settings, History, Guide) and emails the list daily at a configurable
 Pacific/Auckland time (default 08:00).
 It shares only the Oracle VM (and, if the owner approves, the existing HTTPS endpoint) with NASDAQ Scanner.
@@ -14,8 +14,8 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
 - **Accuracy over quantity.** Never fabricate listings, specifications, test results, deployments or email delivery.
   Unknown ≠ no. Missing mandatory evidence ⇒ at most "potential", never "confirmed".
 - Authoritative requirements: `docs/REQUIREMENTS.md` (owner's complete document + the 2026-12-01 amendment).
-  Mandatory (docs/MATCHING.md): Auckland; body from the Cars-tab filter (default SUV ≥ Range Rover Evoque 2013 TD4 by
-  length AND wheelbase); seats (default 5/7); year (default ≥ 2016); odometer (default 0–100,000 km, hard filter);
+  Mandatory (docs/MATCHING.md): Auckland; body from the Cars-tab filter (no size rule since
+  2026-12-07); seats (default 5/7); year (default ≥ 2016); odometer (default 0–100,000 km, hard filter);
   fuel (default full hybrid HEV + PHEV); country of origin = brand home region (default EU+UK, Japan,
   Korea); engine size ≥ a single choice (default 2.0 L); options (default touchscreen, ACC, BSM, AEB) each **evidenced**;
   **advertised price** ≤ max (default NZD 30,000; ORC never added or subtracted, shown separately); exterior colour

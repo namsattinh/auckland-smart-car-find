@@ -65,7 +65,9 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
       // Refresh work runs on the server. Stop foreground polling while Android backgrounds the app;
       // reconnect from the server's job state when the user returns.
       _poll?.cancel();
@@ -281,11 +283,11 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
       child: ExpansionTile(
         key: const Key('filters'),
         title: Text(L.t('Filters', 'Bộ lọc'), style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(
+        // owner 2026-12-07: never cut the summary; it scrolls sideways at a readable speed when it does not fit
+        subtitle: AutoScrollText(
           '${f.fuels.join('/')} · ${f.yearFrom ?? any}–${f.yearTo ?? any} · '
           '${f.kmFrom == null ? 0 : f.kmFrom! ~/ 1000}–${f.kmTo == null ? any : f.kmTo! ~/ 1000}k km',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          key: const Key('filters-summary'),
         ),
         // top padding: the floating label of the first field ("Body") must not be clipped by the tile
         childrenPadding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
@@ -296,15 +298,6 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             choices: _tc(fi.bodies),
             selected: f.bodies,
             onChanged: (v) => setState(() => f.bodies = v),
-          ),
-          gap,
-          MultiSelectField(
-            key: const Key('f-size'),
-            label: L.t('Size (all body styles)', 'Kích thước (mọi kiểu thân xe)'),
-            choices: _tc(fi.minSizes),
-            selected: [f.minSize],
-            single: true,
-            onChanged: (v) => setState(() => f.minSize = v.isEmpty ? 'any' : v.first),
           ),
           gap,
           MultiSelectField(
@@ -584,6 +577,8 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             'Tất cả xe đang được xác minh còn rao và đạt tiêu chí — giá niêm yết thấp nhất trước',
           ),
           key: const Key('confirmed-title'),
+          count: d.cars.length,
+          countKey: const Key('confirmed-count'),
         ),
         if (d.cars.isEmpty)
           Padding(
@@ -600,11 +595,12 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
               'Theo tìm kiếm bạn đã lưu (tab Tìm riêng) — hiện đủ ${d.mySearch.length} xe',
             ),
             key: const Key('mysearch-title'),
+            count: d.mySearch.length,
           ),
           for (final c in d.mySearch)
             CarCard(key: Key('ms-${c.id}'), car: c, onOpen: _open, viewKey: 'ms-view-${c.id}'),
         ],
-        if (d.potential.isNotEmpty) ...[
+        ...[
           sectionTitle(
             context,
             L.t('Closest Potential Matches', 'Xe gần đạt (Potential)'),
@@ -613,7 +609,14 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
               'Tất cả xe Potential đã được xác minh còn rao — hãy hỏi người bán các mục được đánh dấu',
             ),
             key: const Key('potential-title'),
+            count: d.potential.length,
+            countKey: const Key('potential-count'),
           ),
+          if (d.potential.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(L.t('No potential matches right now.', 'Hiện chưa có xe gần đạt.')),
+            ),
           for (final c in d.potential) CarCard(key: Key('car-${c.id}'), car: c, onOpen: _open),
         ],
         if (d.unverified.isNotEmpty) ...[
@@ -626,8 +629,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             ),
             key: const Key('unverified-title'),
           ),
-          for (final c in d.unverified)
-            CarCard(key: Key('unverified-${c.id}'), car: c, onOpen: _open),
+          for (final c in d.unverified) CarCard(key: Key('unverified-${c.id}'), car: c, onOpen: _open),
         ],
         const SizedBox(height: 16),
       ]);
@@ -653,17 +655,24 @@ Widget errorBox(BuildContext context, String msg, VoidCallback retry) => Padding
   ),
 );
 
-Widget sectionTitle(BuildContext context, String title, String subtitle, {Key? key}) => Padding(
-  key: key,
-  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-  child: Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-      Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-    ],
-  ),
-);
+Widget sectionTitle(BuildContext context, String title, String subtitle, {Key? key, int? count, Key? countKey}) =>
+    Padding(
+      key: key,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          if (count != null)
+            Text(
+              L.t('Total: $count ${count == 1 ? 'car' : 'cars'}', 'Tổng số: $count xe'),
+              key: countKey,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.primary),
+            ),
+          Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
+    );
 
 class CarCard extends StatelessWidget {
   const CarCard({super.key, required this.car, required this.onOpen, this.viewKey});

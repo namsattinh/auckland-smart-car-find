@@ -274,7 +274,7 @@ class OwnerFilters {
     required this.kmTo,
     this.origins = const ['EU', 'JP', 'KR'],
     this.engineMinL = '2.0',
-    this.minSize = 'evoque',
+    this.minSize = 'any',
   });
   List<String> bodies;
   List<String> seats;
@@ -286,7 +286,7 @@ class OwnerFilters {
   int? kmTo;
   List<String> origins; // brand home region: AMERICAS | EU | JP | KR | CN
   String? engineMinL; // single choice, e.g. "2.0" = 2.0 L or larger; null = Any
-  String minSize; // 'evoque' = at least the size of a 2013 Range Rover Evoque (length + wheelbase) | 'any'
+  String minSize; // no longer used by the server (size rule dropped 2026-12-07); kept for compatibility
 
   factory OwnerFilters.fromJson(Map<String, dynamic> j) => OwnerFilters(
     bodies: ((j['bodies'] ?? []) as List).cast<String>().toList(),
@@ -299,7 +299,7 @@ class OwnerFilters {
     kmTo: j['km_to'] as int?,
     origins: j.containsKey('origins') ? ((j['origins'] ?? []) as List).cast<String>().toList() : ['EU', 'JP', 'KR'],
     engineMinL: j.containsKey('engine_min_l') ? j['engine_min_l']?.toString() : '2.0',
-    minSize: (j['min_size'] ?? 'evoque') as String,
+    minSize: (j['min_size'] ?? 'any') as String,
   );
   Map<String, dynamic> toJson() => {
     'bodies': bodies,
@@ -537,7 +537,8 @@ class AboutInfo {
   // Daily email limits remain configured separately; the app's Cars lists are uncapped.
   int get confirmedShown => (criteria['confirmed_shown'] ?? 5) as int;
   int get potentialShown => (criteria['potential_shown'] ?? 10) as int;
-  String get resultListPolicy => (criteria['result_list_policy'] ?? 'All currently verified qualifying vehicles are shown.') as String;
+  String get resultListPolicy =>
+      (criteria['result_list_policy'] ?? 'All currently verified qualifying vehicles are shown.') as String;
   String get deliveryTime => (criteria['delivery_time_local'] ?? '08:00') as String;
   Map<String, dynamic> get reference => (criteria['reference_vehicle'] ?? <String, dynamic>{}) as Map<String, dynamic>;
   Map<String, dynamic> get weights => (criteria['score_weights'] ?? <String, dynamic>{}) as Map<String, dynamic>;
@@ -802,7 +803,7 @@ String formatCarPrice(Car c) {
       '$p (giá rao; chi phí lăn bánh NZD \$${formatThousands(c.orcNzd!)} tính thêm)',
     );
   }
-  return L.t('$p (advertised; on-road costs not stated)', '$p (giá rao; không ghi chi phí lăn bánh)');
+  return L.t('$p (advertised)', '$p (giá rao)'); // on-road costs are not a condition (owner 2026-12-07)
 }
 
 String formatDuration(Duration d) {

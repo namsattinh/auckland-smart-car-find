@@ -52,7 +52,8 @@ OPTIONS: dict[str, str] = {
     "electric_seats": "Electric seats",
 }
 MANDATORY_DEFAULT = ["touchscreen", "adaptive_cruise", "blind_spot", "aeb"]
-# Size rule (owner requirement): actual space comparable to or larger than a 2013 Range Rover Evoque TD4
+# Size rule: dropped as a selection condition by the owner on 2026-12-07 (matching ignores it). The values stay
+# accepted because apps up to v3.3.5 still send "min_size".
 MIN_SIZES: dict[str, str] = {
     "evoque": "At least the size of a Range Rover Evoque 2013 TD4 (length and wheelbase)",
     "any": "Any size",
@@ -75,7 +76,7 @@ DEFAULT_BODIES = ("hatchback", "station_wagon", "suv")
 def defaults(min_year: int = 2016) -> dict:
     return {
         "bodies": list(DEFAULT_BODIES),
-        "min_size": "evoque",
+        "min_size": "any",
         "seats": ["5", "6", "7"],
         "year_from": min_year,
         "year_to": None,  # Any

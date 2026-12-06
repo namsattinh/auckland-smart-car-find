@@ -606,7 +606,7 @@ void main() {
     expect(find.text('Matches: Mazda family'), findsOneWidget);
     expect(find.text('Price: NZD \$22,000 (advertised; on-road costs NZD \$995 extra)'), findsOneWidget);
     expect(find.text('Closest Potential Matches'), findsOneWidget);
-    expect(find.text('Price: NZD \$21,989 (advertised; on-road costs not stated)'), findsOneWidget);
+    expect(find.text('Price: NZD \$21,989 (advertised)'), findsOneWidget);
     expect(find.textContaining('Not yet verified: Touchscreen infotainment not verified'), findsOneWidget);
     await t.ensureVisible(find.byKey(const Key('view-7')));
     await t.pumpAndSettle();
@@ -682,7 +682,7 @@ void main() {
     await t.tap(find.byKey(const Key('filters')));
     await t.pumpAndSettle();
     expect(find.text('Hatchback, Station wagon, RV/SUV'), findsOneWidget);
-    expect(find.text('At least a 2013 Range Rover Evoque (length and wheelbase)'), findsOneWidget);
+    expect(find.byKey(const Key('f-size')), findsNothing); // size is no longer a condition (owner 2026-12-07)
     expect(find.text('Hybrid (HEV, full hybrid), Plug-in hybrid (PHEV)'), findsOneWidget);
     final upd = find.byKey(const Key('f-update'));
     expect(t.widget<ButtonStyleButton>(upd).onPressed, isNull); // nothing changed yet
@@ -1078,32 +1078,46 @@ void main() {
     expect(store.data[kTokenKey], isNull);
   });
 
-  testWidgets('filters: size (at least Evoque) is one choice for every body style', (t) async {
+  testWidgets('cars: total number of confirmed and potential cars; filter summary is never cut', (t) async {
     tall(t);
     final s = FakeServer();
     await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('filters')));
-    await t.pumpAndSettle();
-    await t.ensureVisible(find.byKey(const Key('f-size')));
-    await t.tap(find.byKey(const Key('f-size')));
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('opt-any')));
-    await t.pumpAndSettle();
-    expect(t.widgetList<CheckboxListTile>(find.byType(CheckboxListTile)).where((c) => c.value == true).length, 1);
-    await t.tap(find.byKey(const Key('multi-ok')));
-    await t.pumpAndSettle();
-    expect(find.text('Any size'), findsOneWidget);
-    await t.ensureVisible(find.byKey(const Key('f-update')));
-    await t.tap(find.byKey(const Key('f-update')));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 50));
-    final f = (jsonDecode(s.requests.lastWhere((r) => r.method == 'PUT').body) as Map)['filters'] as Map;
-    expect(f['min_size'], 'any');
-    expect(f['bodies'], ['hatchback', 'station_wagon', 'suv']);
-    s.jobStatus = 'succeeded';
+    final confirmed = t.widget<Text>(find.byKey(const Key('confirmed-count'))).data!;
+    expect(confirmed, startsWith('Total: '));
+    expect(find.byKey(const Key('potential-count')), findsOneWidget);
+    final summary = t.widget<AutoScrollText>(find.byKey(const Key('filters-summary')));
+    expect(summary.text, contains('HEV/PHEV'));
+    expect(find.byKey(const Key('f-size')), findsNothing);
+  });
+
+  testWidgets('auto-scroll text: fits -> plain; too long -> one line that scrolls', (t) async {
+    AutoScrollText.enabled = true;
+    addTearDown(() => AutoScrollText.enabled = false);
+    const long = 'HEV/PHEV · 2016–Any · 0–100k km · a much longer summary that cannot fit in the narrow box';
+    await t.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(width: 120, child: AutoScrollText(long, key: Key('x'))),
+        ),
+      ),
+    );
+    await t.pump(); // the scroll starts after the first frame
     await t.pump(const Duration(seconds: 3));
-    await t.pumpAndSettle();
+    final tr = find.descendant(of: find.byKey(const Key('x')), matching: find.byType(Transform));
+    expect(tr, findsOneWidget);
+    final dx = t.widget<Transform>(tr).transform.getTranslation().x;
+    expect(dx, lessThan(0)); // scrolled past the start after the pause
+    await t.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(width: 400, child: AutoScrollText('short', key: Key('y'))),
+        ),
+      ),
+    );
+    await t.pump();
+    expect(find.descendant(of: find.byKey(const Key('y')), matching: find.byType(Transform)), findsNothing);
+    await t.pumpWidget(const SizedBox());
   });
 
   testWidgets('history: source diagnostics separate incoming Trade Me e-mail from the outgoing report', (t) async {
@@ -1162,7 +1176,7 @@ void main() {
     expect(find.textContaining('Saved searches seen so far: 2'), findsOneWidget);
     await t.scrollUntilVisible(find.byKey(const Key('guide-trademe-cleanup')), 120, scrollable: sc);
     expect(find.textContaining('in test mode only (counts, moves nothing)'), findsOneWidget);
-    await t.scrollUntilVisible(find.textContaining('applies to every selected body style'), 120, scrollable: sc);
+    await t.scrollUntilVisible(find.textContaining('Size is not a condition'), 120, scrollable: sc);
   });
 
   testWidgets('Trade Me e-mail cars say they come from a partial source; the Cars tab says coverage is partial', (
@@ -1274,26 +1288,49 @@ void main() {
 
   testWidgets('Vehicle card displays the human-readable search source', (t) async {
     final car = Car(
-      id: 99, name: 'Toyota RAV4 Hybrid', year: 2019, odometerKm: 60000,
-      fuel: 'Hybrid', priceNzd: 28000, url: 'https://example.com/car/99',
-      verifiedAt: '2026-12-04T00:00:00Z', source: 'dealer_a', sourceName: 'Example Motors',
+      id: 99,
+      name: 'Toyota RAV4 Hybrid',
+      year: 2019,
+      odometerKm: 60000,
+      fuel: 'Hybrid',
+      priceNzd: 28000,
+      url: 'https://example.com/car/99',
+      verifiedAt: '2026-12-04T00:00:00Z',
+      source: 'dealer_a',
+      sourceName: 'Example Motors',
     );
-    await t.pumpWidget(MaterialApp(
-      home: Scaffold(body: CarCard(car: car, onOpen: (_) {})),
-    ));
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CarCard(car: car, onOpen: (_) {}),
+        ),
+      ),
+    );
     expect(find.text('Search source: Example Motors'), findsOneWidget);
   });
 
   testWidgets('temporarily unverifiable vehicle is labelled as still tracked, not sold', (t) async {
     final car = Car(
-      id: 100, name: 'Toyota RAV4 Hybrid', year: 2019, odometerKm: 60000,
-      fuel: 'Hybrid', priceNzd: 28000, url: 'https://example.com/car/100',
-      verifiedAt: '2026-12-04T00:00:00Z', source: 'dealer_a', sourceName: 'Example Motors',
-      status: 'temporarily_unavailable', statusReason: 'HTTP 503',
+      id: 100,
+      name: 'Toyota RAV4 Hybrid',
+      year: 2019,
+      odometerKm: 60000,
+      fuel: 'Hybrid',
+      priceNzd: 28000,
+      url: 'https://example.com/car/100',
+      verifiedAt: '2026-12-04T00:00:00Z',
+      source: 'dealer_a',
+      sourceName: 'Example Motors',
+      status: 'temporarily_unavailable',
+      statusReason: 'HTTP 503',
     );
-    await t.pumpWidget(MaterialApp(
-      home: Scaffold(body: CarCard(car: car, onOpen: (_) {})),
-    ));
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CarCard(car: car, onOpen: (_) {}),
+        ),
+      ),
+    );
     expect(find.byKey(const Key('tracking-status-100')), findsOneWidget);
     expect(find.text('Temporarily unverified — still tracked; not marked sold'), findsOneWidget);
     expect(find.text('Search source: Example Motors'), findsOneWidget);

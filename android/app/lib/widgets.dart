@@ -83,6 +83,95 @@ class _MarqueeState extends State<Marquee> with SingleTickerProviderStateMixin {
   }
 }
 
+/// One line of text that is never cut: shown as is when it fits, otherwise it scrolls sideways at a readable speed
+/// (pause, scroll to the end, pause, back to the start). Owner request 2026-12-07 for the filter summary.
+/// [enabled] is switched off in widget tests (a repeating animation never settles).
+class AutoScrollText extends StatefulWidget {
+  const AutoScrollText(this.text, {super.key, this.style, this.pixelsPerSecond = 30});
+  final String text;
+  final TextStyle? style;
+  final double pixelsPerSecond;
+  static bool enabled = true;
+
+  @override
+  State<AutoScrollText> createState() => _AutoScrollTextState();
+}
+
+class _AutoScrollTextState extends State<AutoScrollText> with SingleTickerProviderStateMixin {
+  static const _pause = Duration(milliseconds: 1500);
+  late final AnimationController _c = AnimationController(vsync: this);
+  double _overflow = 0;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _ensure(double overflow) {
+    if (!AutoScrollText.enabled) return;
+    if (overflow <= 0) {
+      if (_c.isAnimating) _c.stop();
+      _overflow = 0;
+      _c.value = 0;
+      return;
+    }
+    if (overflow != _overflow || !_c.isAnimating) {
+      _overflow = overflow;
+      final scroll = Duration(milliseconds: (overflow / widget.pixelsPerSecond * 1000).round());
+      _c.duration = _pause + scroll + _pause;
+      _c.repeat();
+    }
+  }
+
+  /// 0..1 position of the scroll for an animation value (pauses at both ends).
+  double _position(double t) {
+    final total = _c.duration?.inMilliseconds ?? 1;
+    final p = _pause.inMilliseconds / total;
+    if (t <= p) return 0;
+    if (t >= 1 - p) return 1;
+    return (t - p) / (1 - 2 * p);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = widget.style ?? DefaultTextStyle.of(context).style;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final tp = TextPainter(
+          text: TextSpan(text: widget.text, style: style),
+          textDirection: TextDirection.ltr,
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout();
+        final overflow = tp.width - box.maxWidth;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _ensure(overflow);
+        });
+        if (overflow <= 0 || !AutoScrollText.enabled) {
+          // fits, or tests: plain text (wraps instead of being cut when animation is off)
+          return Text(widget.text, style: style);
+        }
+        return ClipRect(
+          child: SizedBox(
+            height: tp.height,
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (_, child) =>
+                  Transform.translate(offset: Offset(-_position(_c.value) * overflow, 0), child: child),
+              child: OverflowBox(
+                alignment: Alignment.centerLeft,
+                maxWidth: double.infinity,
+                child: Text(widget.text, style: style, maxLines: 1, softWrap: false),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// A drop-down style field that opens a check-box list (the owner's "drop-down checkbox lists").
 class MultiSelectField extends StatelessWidget {
   const MultiSelectField({

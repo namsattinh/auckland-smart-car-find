@@ -288,8 +288,8 @@ POWERTRAIN_LABEL = {
 
 
 def evaluate(mi: MatchInput) -> MatchResult:
-    """Eligibility (docs/MATCHING.md, upgrade 2026-12-01). Mandatory: Auckland; SUV/crossover at least the size of a
-    Range Rover Evoque 2013 TD4 (length and wheelbase); year >= min; advertised price <= max (ORC not added or
+    """Eligibility (docs/MATCHING.md, upgrade 2026-12-01). Mandatory: Auckland; selected body style (the Evoque size
+    rule was dropped by the owner on 2026-12-07); year >= min; advertised price <= max (ORC not added or
     subtracted); full hybrid (HEV) or plug-in hybrid (PHEV); touchscreen, ACC, BSM and AEB each evidenced; verified
     currently advertised.
     confirmed - every mandatory rule evidenced;
@@ -375,8 +375,8 @@ def evaluate(mi: MatchInput) -> MatchResult:
 
 
 def _body_rule(mi: MatchInput, flt: dict, hard: list, basic_unknown: list, unc: list) -> None:
-    """Body style from the owner's selection, then the size rule (v3.3.0: a separate filter applied to every body
-    style). A car whose body cannot be read counts as a selected SUV only when its size is evidenced."""
+    """Body style from the owner's selection. A car whose body cannot be read counts as a selected SUV only when SUV-like
+    dimensions are evidenced (cited length/wheelbase at least those of the 2013 Evoque)."""
     suv = is_suv(mi.body, mi.model)
     cat = filters_mod.body_category(mi.body, suv)
     allowed = set(flt["bodies"])
@@ -391,11 +391,8 @@ def _body_rule(mi: MatchInput, flt: dict, hard: list, basic_unknown: list, unc: 
     if cat not in allowed:
         hard.append(f"body '{mi.body}' ({cat}) not selected")
         return
-    if flt.get("min_size", "evoque") == "evoque":
-        if mi.size == "fail":
-            hard.append(f"smaller than a Range Rover Evoque 2013 TD4 ({mi.size_note})")
-        elif mi.size != "pass":
-            unc.append("Size vs Evoque not verified")
+    # Owner decision 2026-12-07: the size rule (at least a Range Rover Evoque 2013 TD4) is no longer a selection
+    # condition and no longer an open item; a stored "min_size" is accepted (older apps send it) but ignored.
 
 
 def _fuel_rule(mi: MatchInput, flt: dict, hard: list, unc: list) -> None:
