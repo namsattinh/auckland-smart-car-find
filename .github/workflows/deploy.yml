@@ -32,7 +32,8 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # a full collect (first run after new sources: ~2,000 pages at 1 page / 3 s per site) needs more than 15 min
+    timeout-minutes: ${{ (inputs.action == 'collect' || inputs.action == 'refresh') && 120 || 15 }}
     steps:
       - name: Check approval phrase and CI status
         env:
