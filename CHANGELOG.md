@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased (fix on top of v3.3.5; no version bump, so no APK build)
+## v3.3.6 — 2026-12-06 (server-only: 11 new dealer sources; no APK)
+- **Server-only release (owner rule 2026-12-06):** the backend version is bumped, the app stays 3.3.5. Release and
+  auto-deploy now build the APK only when `pubspec.yaml` equals the release version; otherwise only the backend
+  tarball is published and deployed. Installed apps keep working; the in-app Update button keeps the last APK.
+- **New source: easyauto123** (Eagers Automotive; North Harbour + Manukau; AutoPlay platform like Andrew Simms).
+  Christchurch cars are rejected from each car's own yard address (`_region` now reads any city, not only Auckland).
+- **New sources: 10 dealer websites on the MotorCentral template** (`acf/providers/motorcentral.py`, one parser):
+  AJ Motors, Infinity Cars, Pearce Brothers, NZ Cheap Cars, 0800 Best Deal, Auto Zone, The Garage, Cars Connect,
+  Alexander Motors, Luxxio. Only public `/vehicles` and `/vehicle/` HTML pages are read; `/VehicleService` (disallowed
+  by robots.txt) is never called. Both template variants, ORC wording ("plus $695 ORC" / drive away), POA (= no price,
+  never guessed), "Vehicle-Not-Available" redirect = removed, yard address per car (non-Auckland yards rejected).
+- All new sources are on by default (also on VMs whose env file still lists the old three defaults);
+  `-<id>` in `ACF_PROVIDERS` disables one.
+- Includes the "Still tracking" fix below.
+
+## Fix (ships with v3.3.6)
 - "Still tracking" section: only cars that were evaluated and not rejected for a stable reason, and that were verified
   active within `ACF_UNVERIFIED_KEEP_DAYS` (default 7), are listed. v3.3.5 read no rejection reasons, so a source
   outage could list every car of that source (diesel, wrong body, black, ...) in the app. Regression tests added.

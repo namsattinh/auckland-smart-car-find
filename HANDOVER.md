@@ -3,6 +3,13 @@
 Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. Detailed history: `PROJECT_HANDOVER.md`,
 `CHANGELOG.md`; full implementation description: `docs/ACF_cach_hoat_dong_latest.txt`.
 
+## v3.3.6 (2026-12-06, Claude; server-only, owner approved: "không cần build khi chỉ thay đổi phía máy chủ")
+- New sources: easyauto123 (AutoPlay) and 10 MotorCentral dealer sites (`acf/providers/motorcentral.py`), all on by
+  default. Release/auto-deploy build an APK only when the app version (pubspec + `appVersion`) equals the backend
+  version; v3.3.6 is backend-only, app stays 3.3.5 and the in-app Update keeps offering 3.3.5.
+- Rule for future sessions: bump only `backend/acf/__init__.py` for server-only changes; bump all three only when the
+  owner approves an APK build.
+
 ## State 2026-12-06 (Claude, after ChatGPT sessions of 2026-12-04/05)
 - Production: v3.3.5 released and auto-deployed 2026-12-04 18:24 UTC (Actions run 47396310819): pre-deploy backup +
   restore drill (28 tables) ok, health `{"version":"3.3.5","schema":9}`, NASDAQ `/healthz` 200 before/after,

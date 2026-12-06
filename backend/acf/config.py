@@ -79,7 +79,10 @@ class Settings:
     enroll_code_ttl_minutes: int = field(default_factory=lambda: _int("ACF_ENROLL_TTL_MIN", 15))
     retention_days: int = field(default_factory=lambda: _int("ACF_RETENTION_DAYS", 180))
     providers_enabled: str = field(
-        default_factory=lambda: _env("ACF_PROVIDERS", "twocheapcars,hyundainz,andrewsimms,southernautos")
+        default_factory=lambda: _env(
+            "ACF_PROVIDERS",
+            "twocheapcars,hyundainz,andrewsimms,southernautos,easyauto123,ajmotors,infinitycars,pearcebrothers,nzcheapcars,bestdeal0800,autozone,thegarage,carsconnect,alexandermotors,luxxio",
+        )
     )  # type: ignore[arg-type]
     # Trade Me saved-search alert e-mails (dedicated Gmail mailbox, IMAP, read-only). Password is a secret: acf.env only.
     trademe_imap_host: str = field(default_factory=lambda: _env("ACF_TRADEME_IMAP_HOST", "imap.gmail.com"))  # type: ignore[arg-type]

@@ -15,7 +15,8 @@ Open: 10 | Done: 7 | Updated: 2026-12-04
 - [x] Knowledge: sourced dimensions for Toyota Corolla Fielder E160, Jeep Renegade 4xe and GWM Haval H6; grade-specific NZ-new Lux/Ultra HEV equipment evidence and regression test (2026-12-04). Ultra Hybrid BSM intentionally remains UNKNOWN pending grade-specific proof.
 - [x] Scope reset (owner direction 2026-12-04): stop reliability / running-cost / NVH research; focus on matching cars to the owner's filters and advertised-price ranking.
 - [x] Verify price-first ranking and the new uncapped, accumulating app lists in CI; confirm daily collection retains still-active matches and adds new ones, removing only sold/expired/withdrawn or no-longer-matching listings. No deployment without owner approval.
-- [ ] Sources (Southern Autos added 2026-12-03; candidates 13Autos, GVI): look for more permitted Auckland dealer sites with hybrid SUVs; record real reasons for unusable ones.
+- [x] Sources: easyauto123 + 10 MotorCentral dealer sites added (v3.3.6, 2026-12-06, server-only, no APK).
+- [ ] Sources (candidates 13Autos, GVI, other MotorCentral/AutoPlay dealer sites in Auckland): add when robots.txt/terms permit; record real reasons for unusable ones.
 - [ ] Testing: independent equipment check (4 mandatory features) on a sample of real listings; false-positive rate of Confirmed once confirmed cars exist.
 - [x] Release v3.3.3 (in-app Update button) - released by ChatGPT 2026-12-04; v3.3.5 is live.
 - [x] Merge PR `fix/unverified-section-filter` (Still-tracking filter) - merged (PR #7); ships with the next owner-approved version.

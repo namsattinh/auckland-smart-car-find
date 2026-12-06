@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from acf.config import Settings
+from acf.providers import motorcentral
 from acf.providers.andrewsimms import AndrewSimms
 from acf.providers.base import Provider, UnavailableSource
+from acf.providers.easyauto123 import EasyAuto123
 from acf.providers.hyundainz import HyundaiNZ
 from acf.providers.southernautos import SouthernAutos
 from acf.providers.twocheapcars import TwoCheapCars
@@ -165,7 +167,7 @@ UNAVAILABLE: list[UnavailableSource] = [
 
 
 LEGACY_DEFAULT_PROVIDERS = frozenset({"twocheapcars", "hyundainz", "andrewsimms"})
-NEW_DEFAULT_PROVIDERS = frozenset({"southernautos"})  # added 2026-12-03
+NEW_DEFAULT_PROVIDERS = frozenset({"southernautos", "easyauto123"} | motorcentral.DEALER_IDS)  # added 2026-12-03/06
 
 
 def build_providers(settings: Settings) -> list[Provider]:
@@ -184,6 +186,9 @@ def build_providers(settings: Settings) -> list[Provider]:
         out.append(HyundaiNZ(min_year=settings.min_year))
     if "southernautos" in wanted:
         out.append(SouthernAutos(min_year=settings.min_year))
+    if "easyauto123" in wanted:
+        out.append(EasyAuto123(min_year=settings.min_year))
+    out.extend(motorcentral.build(wanted, settings.min_year))
     if settings.trademe_imap_user and settings.trademe_imap_password:
         from acf.providers.trademe_email import TradeMeEmail
 

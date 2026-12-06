@@ -61,6 +61,17 @@ def _fuel_from_title(*texts: str | None) -> str | None:
     return None
 
 
+def _region(location: str | None) -> str | None:
+    """'11 Cavendish Drive, Manukau, Auckland, 2104' -> 'Auckland'; a yard elsewhere -> its city (then rejected as
+    outside Auckland); no address -> None (the listing is not verified)."""
+    if not location:
+        return None
+    if "auckland" in location.lower():
+        return "Auckland"
+    parts = [p.strip() for p in location.split(",") if p.strip() and not p.strip().isdigit()]
+    return parts[-1] if parts else None
+
+
 class AndrewSimms(Provider):
     id = "andrewsimms"
     name = "Andrew Simms (Auckland Central Kia, Newmarket & Botany)"
@@ -181,7 +192,7 @@ class AndrewSimms(Provider):
             orc_included = None
         comments = soup.select_one(".sdc-dealer-comments") or soup.select_one(".sd-description")
         description = comments.get_text("\n", strip=True)[:6000] if comments else ""
-        addr = re.search(r"A:\s*\|?\s*([^|\n]*?Auckland[^|\n]*)", " | ".join(lines))
+        addr = re.search(r"A:\s*\|?\s*([^|\n]+)", " | ".join(lines))  # the vehicle's yard address
         contact = re.search(rf"Contact ({re.escape(self.dealer_name)}[^|\n]*)", text)
         location = addr.group(1).strip() if addr else None
         brand = car.get("brand")
@@ -204,7 +215,7 @@ class AndrewSimms(Provider):
             orc_nzd=0 if orc_included else None,
             orc_included=orc_included,
             location=location,
-            region="Auckland" if location and "auckland" in location.lower() else None,
+            region=_region(location),
             dealer=contact.group(1).strip() if contact else self.dealer_name,
             vin=car.get("vehicleIdentificationNumber") or details.get("vin"),
             registration=details.get("reg plate"),

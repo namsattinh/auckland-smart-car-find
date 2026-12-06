@@ -1,11 +1,13 @@
 name: Release
-# Versioned release: backend tarball + release-signed APK, published as GitHub release vX.Y.Z.
+# Versioned release: backend tarball (+ release-signed APK when the app version equals the release version), published
+# as GitHub release vX.Y.Z. Owner rule 2026-12-06: a server-only release (backend version bumped, app version left
+# lower) builds no APK; installed apps keep working and the in-app Update button keeps offering the last APK.
 # Run: Actions -> Release -> Run workflow (or: gh workflow run release.yml -R namsattinh/auckland-smart-car-find -f version=vX.Y.Z)
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version, e.g. v1.0.0 (must match backend/acf/__init__.py and pubspec.yaml)"
+        description: "Version, e.g. v1.0.0 (must match backend/acf/__init__.py; the APK is built only if pubspec.yaml matches too)"
         required: true
   workflow_call:  # used by auto-deploy.yml after CI is green
     inputs:
@@ -28,21 +30,32 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with: { persist-credentials: false, ref: "${{ inputs.sha || github.sha }}" }
       - name: Check versions
+        id: ver
         env: { V: "${{ inputs.version }}" }
         run: |
           [[ "$V" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad version"; exit 1; }
           grep -q "^__version__ = \"${V#v}\"" backend/acf/__init__.py
-          grep -q "^version: ${V#v}+" android/app/pubspec.yaml
+          app="$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' android/app/pubspec.yaml)"
+          grep -q "^const appVersion = '$app';" android/app/lib/app_update.dart || { echo "appVersion differs from pubspec $app"; exit 1; }
+          if [ "$app" = "${V#v}" ]; then
+            echo "apk=true" >> "$GITHUB_OUTPUT"; echo "app $app = release: building the APK"
+          elif [ "$(printf '%s\n%s\n' "$app" "${V#v}" | sort -V | tail -1)" = "${V#v}" ]; then
+            echo "apk=false" >> "$GITHUB_OUTPUT"; echo "server-only release: app stays $app, no APK built"
+          else
+            echo "app version $app is newer than $V"; exit 1
+          fi
       - name: Backend tarball
         env: { V: "${{ inputs.version }}" }
         run: bash scripts/build_release.sh "$V"
       - name: Install Flutter (pinned, checksum-verified)
+        if: steps.ver.outputs.apk == 'true'
         run: |
           curl -fsSLo flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
           echo "${FLUTTER_SHA256}  flutter.tar.xz" | sha256sum -c -
           tar -xJf flutter.tar.xz -C "$RUNNER_TEMP" && rm flutter.tar.xz
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - name: Signed APK
+        if: steps.ver.outputs.apk == 'true'
         working-directory: android/app
         env:
           KS_B64: ${{ secrets.ACF_KEYSTORE_B64 }}
@@ -74,8 +87,16 @@ jobs:
           V: ${{ inputs.version }}
           SHA: ${{ inputs.sha || github.sha }}
         run: |
-          notes="Backend: acf-$V.tar.gz (sha256 $(cut -d' ' -f1 dist/acf-$V.tar.gz.sha256))
-          APK: auckland-smart-car-finder-$V.apk (sha256 $(cut -d' ' -f1 dist/auckland-smart-car-finder-$V.apk.sha256))
+          files=(dist/acf-$V.tar.gz dist/acf-$V.tar.gz.sha256)
+          notes="Backend: acf-$V.tar.gz (sha256 $(cut -d' ' -f1 dist/acf-$V.tar.gz.sha256))"
+          if [ -f "dist/auckland-smart-car-finder-$V.apk" ]; then
+            files+=(dist/auckland-smart-car-finder-$V.apk dist/auckland-smart-car-finder-$V.apk.sha256)
+            notes="$notes
+          APK: auckland-smart-car-finder-$V.apk (sha256 $(cut -d' ' -f1 dist/auckland-smart-car-finder-$V.apk.sha256))"
+          else
+            notes="$notes
+          Server-only release: no new APK (the installed app keeps working)."
+          fi
+          notes="$notes
           See CHANGELOG.md."
-          gh release create "$V" --title "Auckland Smart Car Finder $V" --notes "$notes" --target "$SHA" \
-            dist/acf-$V.tar.gz dist/acf-$V.tar.gz.sha256 dist/auckland-smart-car-finder-$V.apk dist/auckland-smart-car-finder-$V.apk.sha256
+          gh release create "$V" --title "Auckland Smart Car Finder $V" --notes "$notes" --target "$SHA" "${files[@]}"
