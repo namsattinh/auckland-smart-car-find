@@ -176,7 +176,7 @@ class _GuideTabState extends State<GuideTab> {
                     'in the e-mail are never given a guessed price and are not shown. The tracking links in the e-mail are '
                     'never opened by the server; only you open them by tapping. The inbox is also checked every '
                     '${i.trademe['poll_minutes'] ?? 20} minutes, so an alert that arrives after the daily search is still '
-                    'picked up (this never sends an extra report). Refresh Now also reads new alert e-mails.',
+                    'picked up (this never sends an extra report).',
                 'Email cảnh báo Trade Me chỉ được nhận khi đúng người gửi của Trade Me, đúng tiêu đề cảnh báo và đã qua kiểm tra '
                     'xác thực của Gmail (DKIM/DMARC); thư khác không bao giờ bị đọc hay thay đổi. Xe không có giá trong email sẽ '
                     'không bị đoán giá và không được hiển thị. Máy chủ không bao giờ mở các đường link theo dõi trong email; chỉ '
@@ -287,12 +287,10 @@ class _GuideTabState extends State<GuideTab> {
           ],
           p(
             L.t(
-              'Tap Update to save the filter on the server: every stored listing is re-filtered at once (a few seconds), '
-                  'then the app re-checks the listings that just became relevant and shows the time left. Update does NOT '
-                  'search for new cars; new cars are found by the automatic daily search.',
-              'Nhấn Cập nhật để lưu bộ lọc lên máy chủ: toàn bộ xe đã lưu được lọc lại ngay (vài giây), rồi ứng dụng kiểm '
-                  'tra lại các tin vừa trở nên phù hợp và hiện thời gian còn lại. Cập nhật KHÔNG tìm xe mới; xe mới do lần '
-                  'tìm kiếm tự động hằng ngày tìm ra.',
+              'Tap Update to save the filter on the server: every stored listing is re-filtered at once (a few seconds). '
+                  'Update does NOT search for new cars; new cars are found by the automatic daily search.',
+              'Nhấn Cập nhật để lưu bộ lọc lên máy chủ: toàn bộ xe đã lưu được lọc lại ngay (vài giây). Cập nhật KHÔNG tìm '
+                  'xe mới; xe mới do lần tìm kiếm tự động hằng ngày tìm ra.',
             ),
           ),
           h(L.t('Fixed rules (always applied)', 'Quy tắc cố định (luôn áp dụng)')),
@@ -391,21 +389,20 @@ class _GuideTabState extends State<GuideTab> {
           h(L.t('Refresh Now and the automatic search', 'Refresh Now và tìm kiếm tự động')),
           p(
             L.t(
-              'Refresh Now re-checks every listing being tracked in the database (still advertised? price or kilometres '
-                  'changed?). It does NOT search for new cars and does NOT send email. It usually takes 1–5 minutes.',
-              'Nút Refresh Now kiểm tra lại tất cả các tin đang được theo dõi trong cơ sở dữ liệu (còn đang rao không, giá, '
-                  'số km có đổi không). Nó KHÔNG tìm xe mới và KHÔNG gửi email. Thường mất khoảng 1–5 phút.',
+              'Refresh Now re-applies your filter to the data already on the server (from the latest daily search) and '
+                  'shows the result within seconds. It opens no website, does NOT search for new cars and does NOT send '
+                  'email.',
+              'Nút Refresh Now lọc lại dữ liệu đã có sẵn trên máy chủ (từ lần tìm kiếm hằng ngày gần nhất) theo Bộ lọc của '
+                  'bạn và hiện kết quả trong vài giây. Nó không mở trang web nào, KHÔNG tìm xe mới và KHÔNG gửi email.',
             ),
             key: const Key('guide-refresh'),
           ),
           p(
             L.t(
-              'While it runs, the app shows the elapsed time, the progress of each source and the ETA (estimated time '
-                  'left), computed from the measured speed; until there is enough data it shows "Estimating…". If you close '
-                  'and reopen the app, the progress continues. The run time is saved in the History tab.',
-              'Khi đang chạy, ứng dụng hiện thời gian đã chạy, tiến độ từng nguồn và ETA (thời gian ước tính còn lại). ETA '
-                  'được tính từ tốc độ đo thực tế; khi chưa đủ số liệu sẽ hiện "Đang ước tính…". Nếu bạn đóng ứng dụng rồi '
-                  'mở lại, tiến độ vẫn tiếp tục hiện. Thời gian chạy được lưu vào tab Lịch sử.',
+              'The automatic daily search finds new cars and re-checks every tracked listing (still advertised? price or '
+                  'kilometres changed?). Every car in the email is checked again shortly before sending.',
+              'Lần tìm kiếm tự động hằng ngày tìm xe mới và kiểm tra lại mọi tin đang theo dõi (còn rao không, giá, số km có '
+                  'đổi không). Mỗi xe trong email còn được kiểm tra lại ngay trước khi gửi.',
             ),
           ),
           p(

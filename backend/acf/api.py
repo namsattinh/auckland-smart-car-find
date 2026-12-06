@@ -12,6 +12,7 @@ import secrets
 import sqlite3
 import threading
 import time
+import uuid
 from collections import defaultdict, deque
 from datetime import timedelta
 from typing import Annotated
@@ -23,7 +24,7 @@ from pydantic import BaseModel, Field, field_validator
 from acf import __version__, auth, db, filters, imports, knowledge, mysearch, pipeline, timeutil
 from acf.config import Settings, get_settings
 from acf.providers.registry import UNAVAILABLE, build_providers
-from acf.worker import Worker, enqueue_refresh
+from acf.worker import Worker
 
 EMAIL_RX = re.compile(
     r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
@@ -204,6 +205,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "error": r["error"],
         }
 
+    def _refilter_now(conn, what: str) -> dict:
+        """Owner decision 2026-12-07: Refresh Now, filter Update and My Car Search changes only re-apply the filters
+        to the data already on the server (latest daily search) - no website is opened, so it takes seconds. The
+        daily search discovers new cars and re-verifies every tracked listing; e-mailed cars are re-checked before
+        sending. Returns a job that is already finished, so every app version shows the result at once."""
+        t0 = time.monotonic()
+        counts = pipeline.reevaluate_all(conn, s, providers, db.utcnow(), None)
+        took = round(time.monotonic() - t0, 2)
+        now = db.now_iso()
+        jid = str(uuid.uuid4())
+        with db.tx(conn):
+            conn.execute(
+                "INSERT INTO scheduled_jobs(id, kind, status, requested_at, started_at, finished_at, progress) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (jid, "refilter", "succeeded", now, now, now, f"{what}: filters re-applied to the stored listings in {took} s"),
+            )
+        r = conn.execute("SELECT * FROM scheduled_jobs WHERE id=?", (jid,)).fetchone()
+        return {**_job(r), "created": True, "reevaluated": counts, "reevaluated_in_s": took}
+
     @app.get("/api/v1/me")
     def me(dev: Device):
         return {"device_id": dev}
@@ -353,8 +373,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.put("/api/v1/filters")
     def filters_put(body: dict, dev: Device, conn: Conn):
-        """Update: save the selection, re-apply it to every listing now (seconds), then queue a re-check of the
-        listings that became relevant (Refresh Now job, no discovery). New cars are found by the daily search."""
+        """Update: save the selection and re-apply it to every stored listing now (seconds, no website opened).
+        New cars and fresh availability come from the daily search."""
         try:
             f = filters.validate(body.get("filters", body), this_year=db.utcnow().year)
         except filters.FilterError as e:
@@ -362,15 +382,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with db.tx(conn):
             conn.execute("UPDATE user_settings SET filters_json=?, updated_at=? WHERE id=1", (json.dumps(f), db.now_iso()))
             db.event(conn, "settings", f"filters updated by device {dev}: {json.dumps(f)}")
-        t0 = time.monotonic()
-        counts = pipeline.reevaluate_all(conn, s, providers, db.utcnow(), None)
-        jid, created = enqueue_refresh(conn)
-        r = conn.execute("SELECT * FROM scheduled_jobs WHERE id=?", (jid,)).fetchone()
+        job = _refilter_now(conn, "Update")
         return {
             **_filters_out(conn),
-            "reevaluated": counts,
-            "reevaluated_in_s": round(time.monotonic() - t0, 2),
-            "job": {**_job(r), "created": created},
+            "reevaluated": job.pop("reevaluated"),
+            "reevaluated_in_s": job.pop("reevaluated_in_s"),
+            "job": job,
         }
 
     # ---- My Car Search -----------------------------------------------------------------------------
@@ -388,10 +405,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"searches": mysearch.list_searches(conn), "max": mysearch.MAX_SEARCHES}
 
     def _search_saved(conn, saved: dict) -> dict:
-        pipeline.reevaluate_all(conn, s, providers, db.utcnow(), None)
-        jid, created = enqueue_refresh(conn)  # re-check listings that may now match (no discovery)
-        r = conn.execute("SELECT * FROM scheduled_jobs WHERE id=?", (jid,)).fetchone()
-        return {"search": saved, "job": {**_job(r), "created": created}}
+        job = _refilter_now(conn, "My Car Search")
+        job.pop("reevaluated"), job.pop("reevaluated_in_s")
+        return {"search": saved, "job": job}
 
     @app.post("/api/v1/searches", status_code=201)
     def searches_create(body: dict, dev: Device, conn: Conn):
@@ -427,9 +443,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def refresh(dev: Device, conn: Conn):
         if not refresh_rl.allow(f"dev{dev}"):
             raise HTTPException(429, "refresh limit reached; try again later")
-        jid, created = enqueue_refresh(conn)
-        r = conn.execute("SELECT * FROM scheduled_jobs WHERE id=?", (jid,)).fetchone()
-        return {**_job(r), "created": created}
+        job = _refilter_now(conn, "Refresh Now")
+        job.pop("reevaluated"), job.pop("reevaluated_in_s")
+        return job
 
     @app.get("/api/v1/refresh/{job_id}")
     def refresh_status(job_id: str, dev: Device, conn: Conn):

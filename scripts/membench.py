@@ -50,6 +50,11 @@ h = {"Authorization": "Bearer " + tok}
 for _ in range(300):
     assert tc.get("/api/v1/cars", headers=h).status_code == 200
     tc.get("/api/v1/history", headers=h); tc.get("/api/v1/settings", headers=h)
+import time as _t
+t0 = _t.monotonic()
+for _ in range(3):  # Refresh Now = instant re-filter inside the API process (owner 2026-12-07)
+    assert tc.post("/api/v1/refresh", headers=h).json()["status"] == "succeeded"
+print(f"refilter_s={(_t.monotonic() - t0) / 3:.2f}", file=sys.stderr)
 print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024)
 """
 

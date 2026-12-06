@@ -209,10 +209,8 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
         _setDraft(fi.filters.copy());
         final secs = fi.reevaluatedInS?.toStringAsFixed(1);
         _filterMsg = L.t(
-          'Saved. All stored listings were re-filtered${secs != null ? ' in $secs s' : ''}; '
-              'newly relevant listings are being re-checked now (no new search).',
-          'Đã lưu. Toàn bộ tin đã lưu được lọc lại${secs != null ? ' trong $secs giây' : ''}; '
-              'các tin vừa phù hợp đang được kiểm tra lại (không tìm xe mới).',
+          'Saved. All stored listings were re-filtered${secs != null ? ' in $secs s' : ''} (no new search).',
+          'Đã lưu. Toàn bộ tin đã lưu được lọc lại${secs != null ? ' trong $secs giây' : ''} (không tìm xe mới).',
         );
       });
       await _load();
@@ -485,10 +483,10 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
               const SizedBox(height: 4),
               Text(
                 L.t(
-                  'Refresh Now re-checks every listing already being tracked (usually 1–5 minutes), also reads new Trade Me '
-                      'alert e-mails, and never sends email. New dealer cars are found by the automatic daily search.',
-                  'Refresh Now kiểm tra lại mọi tin đang được theo dõi (thường 1–5 phút), đọc thêm email cảnh báo Trade Me mới '
-                      'và không gửi email. Xe mới của các đại lý do lần tìm kiếm tự động hằng ngày tìm ra.',
+                  'Refresh Now re-applies your filter to the data already on the server (a few seconds) and never sends '
+                      'email. New cars and availability checks come from the automatic daily search.',
+                  'Refresh Now lọc lại dữ liệu đã có sẵn trên máy chủ theo Bộ lọc (vài giây) và không gửi email. Xe mới và việc '
+                      'kiểm tra xe còn bán do lần tìm kiếm tự động hằng ngày thực hiện.',
                 ),
                 key: const Key('refresh-hint'),
                 style: Theme.of(context).textTheme.bodySmall,

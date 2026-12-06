@@ -672,6 +672,9 @@ def run_collection(
     t0 = time.monotonic()
     prog = job_progress or JobProgress(None, None, kind, {p.id: p.name for p in providers})
     run_id = _new_run(conn, s, providers, kind, report_date, now_fn)
+    # apply the current rules/filter first (no network, ~1 s): listings that a rule change made relevant again (e.g.
+    # the dropped Evoque size rule, 2026-12-07) count as tracked and are re-verified in this same run
+    reevaluate_all(conn, s, providers, now_fn(), None)
     prog.phase("discovering and checking")
 
     def plan(p: Provider, c) -> list[ListingRef]:

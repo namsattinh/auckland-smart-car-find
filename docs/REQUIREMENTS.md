@@ -172,3 +172,5 @@ The owner approves before any new APK build.
 - On-road costs are not a condition: "giá rao: không ghi chi phí lăn bánh" never keeps a car out of Confirmed.
 - App: show the total number of Confirmed and Potential cars; the filter summary line must be fully readable (scrolls
   horizontally at a readable speed when it does not fit).
+- Refresh Now only re-filters the data already on the server (latest daily search) with the current filter and returns
+  at once ("server chỉ dựa vào thông tin trong phần Bộ lọc để lọc lại, rồi gửi về app"); no long wait.

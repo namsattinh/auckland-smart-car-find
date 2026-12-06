@@ -8,6 +8,10 @@
   "NZD $x (giá rao)" instead of "không ghi chi phí lăn bánh".
 - App: **total number** of Confirmed and Potential cars under each section title ("Tổng số: N xe"); the Potential
   section is always shown (with "Hiện chưa có xe gần đạt." when empty).
+- **Refresh Now is instant** (owner): it re-applies the filter to the data already on the server (latest daily search)
+  and returns within seconds (about 1 s for 2,500 listings in the benchmark); no website is opened. Cars-tab Update and
+  My Car Search changes work the same way. Availability is re-verified by the daily search and before every e-mail;
+  late Trade Me alerts by the 20-minute mail poll.
 - App: the filter summary line ("HEV/PHEV · 2016–Bất kỳ · 0–100k km") is never cut: it scrolls sideways at a readable
   speed (30 px/s, 1.5 s pause at each end) when it does not fit.
 

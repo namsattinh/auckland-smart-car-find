@@ -997,7 +997,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Last check: 2026-12-02 07:40 NZDT'), findsOneWidget);
     expect(find.text('Last full search: 2026-12-02 07:35 NZDT'), findsOneWidget);
-    expect(find.textContaining('re-checks every listing already being tracked'), findsOneWidget);
+    expect(find.textContaining('re-applies your filter to the data already on the server'), findsOneWidget);
     expect(find.textContaining('never sends email'), findsOneWidget);
   });
 

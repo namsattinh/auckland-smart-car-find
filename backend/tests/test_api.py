@@ -142,20 +142,13 @@ def test_refresh_flow_and_cars(settings, client, token):
     c = db.connect(settings.db_path)
     pipeline.run_collection(c, settings, [FixtureProvider()], kind="scheduled")  # the automatic search found the cars
     c.close()
+    # Refresh Now (owner 2026-12-07): re-filters the stored data at once; no website is opened, no queued job
     r = client.post("/api/v1/refresh", headers=H(token))
-    assert r.status_code == 202 and r.json()["status"] == "queued"
-    again = client.post("/api/v1/refresh", headers=H(token)).json()
-    assert again["job_id"] == r.json()["job_id"] and again["created"] is False  # no overlapping jobs
-    from acf.worker import Worker
-
-    c = db.connect(settings.db_path)
-    Worker(c, settings, [FixtureProvider()]).process_manual()
-    c.close()
+    assert r.status_code == 202 and r.json()["status"] == "succeeded" and r.json()["kind"] == "refilter"
     st = client.get(f"/api/v1/refresh/{r.json()['job_id']}", headers=H(token)).json()
-    assert st["status"] == "succeeded"
-    d = st["detail"]
-    assert d["phase"] == "finished" and d["eta_s"] == 0 and d["done"] == d["total"] and d["elapsed_s"] >= 0
-    assert all(s["status"] == "done" for s in d["sources"].values())
+    assert st["status"] == "succeeded" and st["finished_at"]
+    with db.connect(settings.db_path) as c2:
+        assert c2.execute("SELECT COUNT(*) FROM scheduled_jobs WHERE status IN ('queued','running')").fetchone()[0] == 0
     cars = client.get("/api/v1/cars", headers=H(token)).json()
     assert cars["count"] == 2 and cars["last_successful_update_local"]
     assert (
@@ -167,8 +160,7 @@ def test_refresh_flow_and_cars(settings, client, token):
         for x in cars["cars"]
     )
     hist = client.get("/api/v1/history", headers=H(token)).json()["runs"][0]
-    # Refresh Now re-checked the 2 tracked cars; the petrol X-Trail and the 2015 Harrier are permanently out (untracked)
-    assert hist["kind"] == "refresh" and hist["listings_collected"] == 2 and hist["confirmed_matches"] == 2
+    assert hist["kind"] == "scheduled"  # the re-filter adds no collection run
     detail = client.get(f"/api/v1/cars/{cars['cars'][0]['id']}", headers=H(token)).json()
     assert any(e["feature"] == "adaptive_cruise" and e["status"] == "confirmed" for e in detail["equipment"])
 
@@ -352,7 +344,7 @@ def test_filters_defaults_update_persist_and_reapply(settings, client, token):
     assert client.get("/api/v1/cars", headers=H(token)).json()["count"] == 2
     new = {**j["filters"], "fuels": ["HEV"]}  # untick PHEV -> the Outlander PHEV leaves the lists at once
     r = client.put("/api/v1/filters", json={"filters": new}, headers=H(token)).json()
-    assert r["filters"]["fuels"] == ["HEV"] and r["job"]["status"] == "queued"  # re-check queued, no discovery
+    assert r["filters"]["fuels"] == ["HEV"] and r["job"]["status"] == "succeeded"  # re-filtered at once, nothing queued
     assert client.get("/api/v1/cars", headers=H(token)).json()["count"] == 1
     assert client.get("/api/v1/filters", headers=H(token)).json()["filters"]["fuels"] == ["HEV"]  # persisted
     bad = client.put("/api/v1/filters", json={"filters": {**new, "km_from": 9, "km_to": 5}}, headers=H(token))

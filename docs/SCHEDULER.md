@@ -1,5 +1,11 @@
 # Daily scheduler (Pacific/Auckland)
 
+**Since v3.4.0 (owner decision 2026-12-07):** Refresh Now (`POST /api/v1/refresh`), the Cars-tab **Update** and My Car
+Search changes do not queue a network job any more: the API re-applies the filters to the stored listings at once
+(`pipeline.reevaluate_all`, about 1 s for 2,500 listings) and returns a job of kind `refilter` that is already
+`succeeded`. New cars and availability come from the daily search; e-mailed cars are re-checked before sending; late
+Trade Me alerts are read by the 20-minute mail poll. `recheck_tracked` remains for the admin `refresh` command.
+
 The worker (`acf-worker`, systemd `Restart=always`) wakes every 15 s and runs `Worker.tick()`:
 1. It runs one queued job (Refresh Now, or the re-check queued by the Cars-tab **Update** / a My Car Search change).
    Refresh Now (`pipeline.recheck_tracked`, run kind `refresh`) re-fetches **every listing already tracked in the

@@ -45,10 +45,10 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   accumulate (lowest advertised price first); `ACF_CONFIRMED_SHOWN`/`ACF_POTENTIAL_SHOWN` cap the email only.
   Email at most once per recipient per Auckland date and **only if ≥ 1 verified Confirmed or My Car Search match**
   (none on collection failure; `ACF_EMAIL_ONLY_CONFIRMED`); emailed links re-checked within 60 min before sending.
-  **Refresh Now** (`pipeline.recheck_tracked`, kind `refresh`) re-checks every listing tracked in the DB at job start,
-  never discovers, never emails; live per-source progress + ETA from measured pace (`acf/jobs.py`); 1–5 min target.
+  **Refresh Now** (owner 2026-12-07): re-applies the filter to the stored data at once (`reevaluate_all`, job kind
+  `refilter`, seconds), opens no website, never discovers, never emails; the admin `refresh` still runs `recheck_tracked`.
   The daily search (`run_collection`) discovers incrementally with bounded parallelism. Cars-tab **Update** saves the
-  filter, re-filters stored data at once and queues a re-check (no discovery). App tabs: Cars, My Search, Settings,
+  filter and re-filters stored data at once (no discovery, no re-check job). App tabs: Cars, My Search, Settings,
   History, **Guide** (built from live `/about` data — keep it in sync), author marquee "Johnny_Vu". App language
   English (default) or Vietnamese (`lib/l10n.dart`, every UI text as `L.t('English', 'Tiếng Việt')`).
 - **Trade Me:** only via the owner's own saved-search alert e-mails read over IMAP from a dedicated Gmail
