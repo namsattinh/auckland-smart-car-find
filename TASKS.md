@@ -2,8 +2,6 @@
 
 The single task list shared by Claude Code and ChatGPT. `- [ ]` = open, `- [x]` = done. Keep unfinished work here
 with enough detail to continue without the previous conversation. Newest priorities first.
-Owner tag at the start of a task: `[ChatGPT]` or `[Claude]` (that assistant only); untagged = unassigned (the
-owner decides). An assistant never works on a task tagged for the other one.
 
 <!-- AUTO:BEGIN summary -->
 Open: 10 | Done: 7 | Updated: 2026-12-04
@@ -12,15 +10,15 @@ Open: 10 | Done: 7 | Updated: 2026-12-04
 ## Open
 - [x] Owner (once): reinstall `/usr/local/sbin/acf-deploy` from the current release (command in HANDOVER.md); then run Deploy workflow `trademe-check` / `app-status` and record the real Trade Me message + listing counts and archive results.
 - [x] Gmail Trash after 30 days turned on by default (v3.3.1, owner request); first real trash due ~2027-01-02 — check `trademe-check` then.
-- [ ] Owner: install APK v3.3.2 and try "Trade Me cars without a price"; the next APK adds Settings → Update.
+- [ ] Owner: install APK v3.3.1 and check the Size filter, History diagnostics and Guide on the phone.
 - [ ] Owner: add an email recipient in Settings if none; then verify a real email delivery.
-- [x] [ChatGPT] Knowledge: sourced dimensions for Toyota Corolla Fielder E160, Jeep Renegade 4xe and GWM Haval H6; grade-specific NZ-new Lux/Ultra HEV equipment evidence and regression test (2026-12-04). Ultra Hybrid BSM intentionally remains UNKNOWN pending grade-specific proof.
-- [x] [ChatGPT] Scope reset (owner direction 2026-12-04): stop reliability / running-cost / NVH research; focus on matching cars to the owner's filters and advertised-price ranking.
-- [x] [ChatGPT] Verify price-first ranking and the new uncapped, accumulating app lists in CI; confirm daily collection retains still-active matches and adds new ones, removing only sold/expired/withdrawn or no-longer-matching listings. No deployment without owner approval.
-- [ ] [Claude] Sources (Southern Autos added 2026-12-03; candidates 13Autos, GVI): look for more permitted Auckland dealer sites with hybrid SUVs; record real reasons for unusable ones.
-- [ ] [Claude] Testing: independent equipment check (4 mandatory features) on a sample of real listings; false-positive rate of Confirmed once confirmed cars exist.
-- [x] [Claude] Release v3.3.3 (in-app Update button) - released by ChatGPT 2026-12-04; v3.3.5 is live.
-- [ ] [Claude] Merge PR `fix/unverified-section-filter` (Still-tracking filter) after CI is green; ship with the next owner-approved version.
+- [x] Knowledge: sourced dimensions for Toyota Corolla Fielder E160, Jeep Renegade 4xe and GWM Haval H6; grade-specific NZ-new Lux/Ultra HEV equipment evidence and regression test (2026-12-04). Ultra Hybrid BSM intentionally remains UNKNOWN pending grade-specific proof.
+- [x] Scope reset (owner direction 2026-12-04): stop reliability / running-cost / NVH research; focus on matching cars to the owner's filters and advertised-price ranking.
+- [x] Verify price-first ranking and the new uncapped, accumulating app lists in CI; confirm daily collection retains still-active matches and adds new ones, removing only sold/expired/withdrawn or no-longer-matching listings. No deployment without owner approval.
+- [ ] Sources (Southern Autos added 2026-12-03; candidates 13Autos, GVI): look for more permitted Auckland dealer sites with hybrid SUVs; record real reasons for unusable ones.
+- [ ] Testing: independent equipment check (4 mandatory features) on a sample of real listings; false-positive rate of Confirmed once confirmed cars exist.
+- [x] Release v3.3.3 (in-app Update button) - released by ChatGPT 2026-12-04; v3.3.5 is live.
+- [x] Merge PR `fix/unverified-section-filter` (Still-tracking filter) - merged (PR #7); ships with the next owner-approved version.
 - [ ] Owner: confirm the "Still tracking" section (v3.3.5, requested via ChatGPT) is wanted.
 - [ ] NASDAQ Scanner: install the transfer kit there from a NASDAQ session (`tools/transfer/Install-Transfer.ps1`); not done from this project because its rules forbid modifying the NASDAQ repo.
 

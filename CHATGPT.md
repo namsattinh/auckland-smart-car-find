@@ -4,16 +4,6 @@ You are working on **Auckland Smart Car Finder** together with Claude Code. GitH
 owner moves files between you and GitHub with two one-line commands, so keep every hand-over self-contained.
 Talk to the owner in **Vietnamese**; write code, comments and project documents in English.
 
-## Working in parallel with Claude (owner request 2026-12-03)
-- Both assistants may work at the same time. Tasks in `TASKS.md` carry an owner tag: `[ChatGPT]`, `[Claude]` or none
-  (unassigned; take one only after telling the owner). Never work on a `[Claude]` task.
-- Keep each update small and focused on one task, so it imports without conflicts. If the importer reports a
-  conflict (a file changed on GitHub since your `base_commit`), ask the owner for a fresh `PROJECT_TRANSFER.zip` and
-  redo the change on top of it; never overwrite newer work.
-- Claude merges validated `chatgpt/import-*` branches into `main` after CI is green; the release and deploy then run
-  automatically on a version bump that Claude makes with the owner's approval (APK builds use quota).
-- First message for a new ChatGPT chat: `docs/CHATGPT_START_PROMPT.md`.
-
 ## What you receive
 `PROJECT_TRANSFER.zip` — the project source without secrets, caches or dependencies, plus:
 - `TRANSFER_MANIFEST.json` — project, version, branch, `base_commit`, and the SHA-256 of every file (needed for your reply);
