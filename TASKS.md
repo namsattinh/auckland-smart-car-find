@@ -10,7 +10,7 @@ Open: 10 | Done: 7 | Updated: 2026-12-04
 ## Open
 - [x] Owner (once): reinstall `/usr/local/sbin/acf-deploy` from the current release (command in HANDOVER.md); then run Deploy workflow `trademe-check` / `app-status` and record the real Trade Me message + listing counts and archive results.
 - [x] Gmail Trash after 30 days turned on by default (v3.3.1, owner request); first real trash due ~2027-01-02 — check `trademe-check` then.
-- [ ] Owner: install APK v3.3.1 and check the Size filter, History diagnostics and Guide on the phone.
+- [ ] Owner: install the latest APK (v3.3.5 is live); later versions install from Settings → Update.
 - [ ] Owner: add an email recipient in Settings if none; then verify a real email delivery.
 - [x] Knowledge: sourced dimensions for Toyota Corolla Fielder E160, Jeep Renegade 4xe and GWM Haval H6; grade-specific NZ-new Lux/Ultra HEV equipment evidence and regression test (2026-12-04). Ultra Hybrid BSM intentionally remains UNKNOWN pending grade-specific proof.
 - [x] Scope reset (owner direction 2026-12-04): stop reliability / running-cost / NVH research; focus on matching cars to the owner's filters and advertised-price ranking.
