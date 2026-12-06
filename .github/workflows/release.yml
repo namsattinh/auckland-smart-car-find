@@ -72,13 +72,13 @@ jobs:
           flutter --disable-analytics
           flutter pub get --enforce-lockfile
           flutter test
-          # Maven Central / Gradle plugin portal sometimes answer 429: retry with a pause (no change to the build)
-          # Maven Central rate-limits shared CI IPs (HTTP 429): resolve it through Google's official Maven Central mirror
-          mkdir -p ~/.gradle/init.d && cp "$GITHUB_WORKSPACE/scripts/gradle/sandbox-maven-mirror.gradle" ~/.gradle/init.d/maven-mirror.gradle
-          for i in 1 2 3; do flutter build apk --release && break; [ "$i" = 3 ] && exit 1; echo "retry $i"; sleep 90; done
+          # retries with a growing pause and fresh dependency resolution (Gradle caches failed lookups)
+          bash "$GITHUB_WORKSPACE/scripts/ci_build_apk.sh"
           apk="$GITHUB_WORKSPACE/dist/auckland-smart-car-finder-$V.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$apk" | tee "$RUNNER_TEMP/certs.txt"
+          signer="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"  # one build-tools version only
+          "$signer" verify --print-certs "$apk" | tee "$RUNNER_TEMP/certs.txt"
+          grep -q "Signer #1 certificate DN" "$RUNNER_TEMP/certs.txt" || { echo "apksigner did not verify the APK"; exit 1; }
           if grep -q "CN=Android Debug" "$RUNNER_TEMP/certs.txt"; then echo "debug-signed APK refused"; exit 1; fi
           (cd "$GITHUB_WORKSPACE/dist" && sha256sum "$(basename "$apk")" > "$(basename "$apk").sha256")
       - name: Publish GitHub release

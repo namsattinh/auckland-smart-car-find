@@ -88,10 +88,8 @@ jobs:
         working-directory: android/app
         run: |
           export JAVA_HOME=$JAVA_HOME_17_X64
-          # Maven Central / Gradle plugin portal sometimes answer 429: retry with a pause (no change to the build)
-          # Maven Central rate-limits shared CI IPs (HTTP 429): resolve it through Google's official Maven Central mirror
-          mkdir -p ~/.gradle/init.d && cp "$GITHUB_WORKSPACE/scripts/gradle/sandbox-maven-mirror.gradle" ~/.gradle/init.d/maven-mirror.gradle
-          for i in 1 2 3; do flutter build apk --release && break; [ "$i" = 3 ] && exit 1; echo "retry $i"; sleep 90; done
+          # retries with a growing pause and fresh dependency resolution (Gradle caches failed lookups)
+          bash "$GITHUB_WORKSPACE/scripts/ci_build_apk.sh"
           ls -la build/app/outputs/flutter-apk/
 
   vm-e2e:

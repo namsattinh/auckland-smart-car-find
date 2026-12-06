@@ -12,6 +12,11 @@
   and returns within seconds (about 1 s for 2,500 listings in the benchmark); no website is opened. Cars-tab Update and
   My Car Search changes work the same way. Availability is re-verified by the daily search and before every e-mail;
   late Trade Me alerts by the 20-minute mail poll.
+- **Reliable app releases** (owner: the in-app Update kept saying "latest"): the v3.4.0 APK build had failed on a
+  transient Google Maven lookup that Gradle cached, so every retry failed within seconds and no APK was published.
+  `scripts/ci_build_apk.sh` (CI + Release) now retries 5 times with growing pauses and fresh dependency resolution.
+  The release signature check now uses one `apksigner` and fails if no signer was verified (with several build-tools
+  versions installed the old glob ran the wrong command and the check silently passed).
 - App: the filter summary line ("HEV/PHEV · 2016–Bất kỳ · 0–100k km") is never cut: it scrolls sideways at a readable
   speed (30 px/s, 1.5 s pause at each end) when it does not fit.
 
