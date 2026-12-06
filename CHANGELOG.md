@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased (fix on top of v3.3.5; no version bump, so no APK build)
+- "Still tracking" section: only cars that were evaluated and not rejected for a stable reason, and that were verified
+  active within `ACF_UNVERIFIED_KEEP_DAYS` (default 7), are listed. v3.3.5 read no rejection reasons, so a source
+  outage could list every car of that source (diesel, wrong body, black, ...) in the app. Regression tests added.
+
 ## v3.3.5 — 2026-12-04 (tracked-vehicle retention during source failures)
 - Vehicles already being tracked remain visible in a dedicated app section when a source cannot be checked temporarily.
 - Source discovery failures are recorded as inconclusive checks, not as sold/removed evidence; the last successful verification timestamp is preserved.
