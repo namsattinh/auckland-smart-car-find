@@ -84,7 +84,7 @@ jobs:
           flutter pub get --enforce-lockfile
           flutter analyze
           flutter test
-          flutter build web --release --base-href /acf/ --no-web-resources-cdn   # the web version must build too
+          flutter build web --release --base-href /acf/   # the web version must build too
       - name: Build APK (CI key; not for installation)
         working-directory: android/app
         run: |

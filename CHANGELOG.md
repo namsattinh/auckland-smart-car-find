@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.6.4 — 2026-12-07 (app + APK + web)
+- New cars (owner request): only the **title is light blue**; the light card background, border and "NEW" badge are
+  removed (the background was unreadable in dark mode).
+- Faster first web load: CanvasKit (≈3 MB) now comes from Google's CDN (gstatic.com, cached across sites) instead of
+  the VM; the VM serves only the app code (≈1 MB gzipped).
+
 ## v3.6.3 — 2026-12-07 (server + web, no APK)
 - Web loading screen: "Loading… / Đang tải…" with a spinner while the app (about 4 MB on the first visit) downloads,
   instead of a blank page; removed on Flutter's first frame. Clear bilingual messages when the browser lacks

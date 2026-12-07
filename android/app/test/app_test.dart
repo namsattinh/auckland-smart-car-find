@@ -1602,7 +1602,7 @@ void main() {
     expect(find.byKey(const Key('sl-empty')), findsOneWidget);
   });
 
-  testWidgets('cars first seen in the latest daily search are shown in blue with a NEW badge', (t) async {
+  testWidgets('cars first seen in the latest daily search have a light-blue title only', (t) async {
     tall(t);
     final s = FakeServer();
     s.potential = [
@@ -1623,9 +1623,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('new-9')), findsOneWidget);
     expect(find.byKey(const Key('new-1')), findsNothing); // seen before: normal colour
-    expect(find.text('NEW'), findsOneWidget);
-    expect(find.text('1 new in the latest daily search (blue)'), findsOneWidget);
-    expect(t.widget<Card>(find.byKey(const Key('new-9'))).color, Colors.blue.shade50);
+    expect(find.text('NEW'), findsNothing);
+    expect(find.text('1 new in the latest daily search (light-blue title)'), findsOneWidget);
+    expect(t.widget<Card>(find.byKey(const Key('new-9'))).color, isNull); // normal card background
+    expect(t.widget<Text>(find.text('Kia Niro Hybrid')).style?.color, Colors.lightBlue);
+    expect(t.widget<Text>(find.text('Toyota RAV4 Hybrid X')).style?.color, isNull);
   });
 
   testWidgets('Shortlist says it is re-checked with the daily search', (t) async {

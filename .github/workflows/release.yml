@@ -55,7 +55,7 @@ jobs:
         run: |
           flutter --disable-analytics
           flutter pub get --enforce-lockfile
-          flutter build web --release --base-href /acf/ --no-web-resources-cdn
+          flutter build web --release --base-href /acf/   # CanvasKit from Google's CDN: faster first load, less VM traffic
       - name: Backend tarball (+ web version)
         env: { V: "${{ inputs.version }}", ACF_WEB_BUILD: "${{ github.workspace }}/android/app/build/web" }
         run: bash scripts/build_release.sh "$V"

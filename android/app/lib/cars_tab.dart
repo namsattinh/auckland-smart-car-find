@@ -581,11 +581,11 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     L.t(
-                      '${_newCount(d)} new in the latest daily search (blue)',
-                      '${_newCount(d)} xe mới trong lần quét hằng ngày gần nhất (màu xanh dương)',
+                      '${_newCount(d)} new in the latest daily search (light-blue title)',
+                      '${_newCount(d)} xe mới trong lần quét hằng ngày gần nhất (tên màu xanh nhạt)',
                     ),
                     key: const Key('new-count'),
-                    style: TextStyle(color: Colors.blue.shade700, fontWeight: FontWeight.w600),
+                    style: const TextStyle(color: Colors.lightBlue, fontWeight: FontWeight.w600),
                   ),
                 ),
               if (d != null && d.unverified.isNotEmpty)
@@ -844,33 +844,16 @@ class CarCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = car;
     final small = Theme.of(context).textTheme.bodySmall;
-    // New in the latest daily search (owner 2026-12-07): blue card, blue title and a "NEW" badge
-    final blue = c.isNew ? Colors.blue.shade700 : null;
+    // New in the latest daily search (owner 2026-12-07): only the title is light blue (readable in light and dark mode)
+    final blue = c.isNew ? Colors.lightBlue : null;
     return Card(
       key: c.isNew ? Key('new-${c.id}') : null,
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      color: c.isNew ? Colors.blue.shade50 : null,
-      shape: c.isNew
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: Colors.blue.shade400, width: 1.5),
-            )
-          : null,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (c.isNew)
-              Container(
-                margin: const EdgeInsets.only(bottom: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: Colors.blue.shade700, borderRadius: BorderRadius.circular(10)),
-                child: Text(
-                  L.t('NEW', 'MỚI'),
-                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-                ),
-              ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
