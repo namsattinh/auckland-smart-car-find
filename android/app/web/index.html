@@ -71,6 +71,29 @@
       }, true);
     })();
   </script>
+  <script>
+    // Always show the newest version (owner 2026-12-07): a tab kept open or restored by the browser checks the server's
+    // version.json when it is shown again (and every 10 min) and reloads itself once when a new version is deployed.
+    // __ACF_BUILD__ is replaced with the app version by scripts/build_release.sh.
+    (function () {
+      var built = '__ACF_BUILD__';
+      if (built.indexOf('__') === 0 || !window.fetch) return;
+      function check() {
+        fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (j) {
+            if (!j || !j.version || j.version === built) return;
+            var key = 'acf-reloaded-' + j.version;
+            try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (e) {}
+            location.reload();
+          })
+          .catch(function () {});
+      }
+      window.addEventListener('pageshow', check);
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
+      setInterval(check, 10 * 60 * 1000);
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

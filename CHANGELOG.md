@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.6.6 — 2026-12-07 (app + APK + web)
+- The web page **updates itself** (owner report: a phone kept showing the old light-blue card after v3.6.5 was
+  deployed, because the browser restored the open tab). `index.html` now checks `version.json` (no-store) when the page
+  is shown again and every 10 minutes and reloads once when the server has a newer version (guarded against loops).
+  `scripts/build_release.sh` bakes the app version into `index.html` and fails the build if it is missing.
+
 ## v3.6.5 — 2026-12-07 (app + APK + web)
 - New cars (light-blue title) are listed **first** in Confirmed, My Car Search and Potential and in the My Search tab;
   within the new and the other cars the price order is kept (owner request).

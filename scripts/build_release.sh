@@ -18,6 +18,10 @@ if [ -n "${ACF_WEB_BUILD:-}" ]; then
   [ -f "$ACF_WEB_BUILD/index.html" ] || { echo "ACF_WEB_BUILD has no index.html" >&2; exit 1; }
   cp -r "$ACF_WEB_BUILD" "$stage/rel/web"
   find "$stage/rel/web" -name '*.symbols' -delete   # debug symbols are not needed to run the app
+  # the page reloads itself when the server has a newer version (index.html); bake in this build's version
+  webver=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$stage/rel/web/version.json")
+  sed -i "s/__ACF_BUILD__/$webver/" "$stage/rel/web/index.html"
+  grep -q "var built = '$webver'" "$stage/rel/web/index.html"   # fail the build if the version was not baked in
 fi
 if grep -rIl -- "-----BEGIN [A-Z ]*PRIVATE KEY-----" "$stage/rel" >/dev/null; then echo "private key material found" >&2; exit 1; fi
 out="$root/dist/acf-$ver.tar.gz"
