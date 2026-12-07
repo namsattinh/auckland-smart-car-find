@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.6.1 — 2026-12-07 (app + APK + web)
+- Shortlist now **moves** cars (owner request): a ticked car leaves the Cars / My Search lists and appears only in the
+  Shortlist tab. In the Shortlist tab each car has a selection box, with **Select all** and a **Delete** button that
+  moves the selected cars back to the results, where they reappear in their place (lists are ordered by price).
+  Server data and e-mail are unchanged (the shortlist does not affect matching or the daily e-mail).
+
 ## v3.6.0 — 2026-12-07 (app + APK + web)
 - **Shortlist** (owner request; Vietnamese "Xe đã chọn"): every car card in Cars and My Search has a tick box; a ticked
   car is kept in the new **Shortlist** tab. The list is stored on the server (table `shortlist`, migration 0011,

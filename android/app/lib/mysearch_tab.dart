@@ -29,13 +29,28 @@ class MySearchTab extends StatefulWidget {
 class _MySearchTabState extends State<MySearchTab> {
   List<SavedSearch>? _searches;
   List<Car> _matches = const [];
+  List<Car> get _visible => [
+    for (final c in _matches)
+      if (!(widget.shortlist?.contains(c.id) ?? false)) c,
+  ];
+  void _onShortlist() {
+    if (mounted) setState(() {});
+  }
+
   Catalog? _catalog;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    widget.shortlist?.addListener(_onShortlist); // cars moved to the Shortlist leave this list
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.shortlist?.removeListener(_onShortlist);
+    super.dispose();
   }
 
   Future<void> _guard(Future<void> Function() f) async {
@@ -226,12 +241,12 @@ class _MySearchTabState extends State<MySearchTab> {
             sectionTitle(
               context,
               L.t('My Car Search Matches', 'Xe khớp tìm kiếm riêng'),
-              _matches.isEmpty
+              _visible.isEmpty
                   ? L.t('No verified matches right now', 'Hiện chưa có xe khớp đã xác minh')
-                  : L.t('${_matches.length} verified listing(s)', '${_matches.length} tin đã xác minh'),
+                  : L.t('${_visible.length} verified listing(s)', '${_visible.length} tin đã xác minh'),
               key: const Key('ms-tab-title'),
             ),
-            for (final c in _matches)
+            for (final c in _visible)
               CarCard(
                 key: Key('mst-${c.id}'),
                 car: c,

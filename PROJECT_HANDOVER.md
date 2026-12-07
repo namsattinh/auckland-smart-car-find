@@ -95,7 +95,8 @@ See ARCHITECTURE.md → Data model and `backend/acf/migrations/0001_init.sql`.
 - Each release is about 13 MB compressed (web ≈ 30 MB unpacked); old releases on the VM are not pruned automatically.
 
 ## Shortlist (v3.6.0)
-- Tick box on every car card; ticked cars live in the Shortlist tab (`acf/shortlist.py`, table `shortlist`, shared by
+- Tick box on every car card moves the car into the Shortlist tab (it leaves Cars/My Search; v3.6.1); there,
+  selection boxes + Select all + Delete move cars back. Ticked cars live in the Shortlist tab (`acf/shortlist.py`, table `shortlist`, shared by
   web and app). Re-checked every `ACF_SHORTLIST_CHECK_HOURS` (3 h) by the worker; sold cars stay listed as
   "No longer available" until unticked. App tabs: Cars, My Search, Shortlist, Settings, History, Guide.
 

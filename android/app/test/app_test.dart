@@ -1530,9 +1530,7 @@ void main() {
     expect(find.text('Smart Car Finder - History'), findsOneWidget);
   });
 
-  testWidgets('Shortlist: tick a car, it appears in the Shortlist tab with its availability; untick removes it', (
-    t,
-  ) async {
+  testWidgets('Shortlist: a ticked car moves to the Shortlist tab; Delete moves the selected cars back', (t) async {
     tall(t);
     final s = FakeServer();
     s.potential = [
@@ -1551,31 +1549,47 @@ void main() {
     s.shortlistGone.add(9);
     await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
     await t.pumpAndSettle();
+    expect(find.text('1 confirmed · 0 My Car Search · 1 potential'), findsOneWidget);
     expect(tester(t, const Key('pick-1')).value, isFalse);
     await t.tap(find.byKey(const Key('pick-1')));
     await t.pumpAndSettle();
     expect(s.shortlisted, {1});
-    expect(find.text('Added to Shortlist'), findsOneWidget);
+    expect(find.text('Moved to Shortlist'), findsOneWidget);
+    expect(find.byKey(const Key('car-1')), findsNothing); // moved out of the results
+    expect(find.text('0 confirmed · 0 My Car Search · 1 potential'), findsOneWidget);
     await t.tap(find.byKey(const Key('pick-9')));
     await t.pumpAndSettle();
     expect(s.shortlisted, {1, 9});
+    expect(find.byKey(const Key('car-9')), findsNothing);
     await t.tap(find.byKey(const Key('tab-shortlist')));
     await t.pumpAndSettle();
     expect(find.text('Smart Car Finder - Shortlist'), findsOneWidget);
     expect(find.text('2 saved · 1 still advertised'), findsOneWidget);
     expect(find.text('Still advertised · checked 2026-12-07 15:00 NZDT'), findsOneWidget);
     expect(find.text('No longer available (sold or removed) · checked 2026-12-07 15:00 NZDT'), findsOneWidget);
-    expect(find.byKey(const Key('sl-1')), findsOneWidget);
-    // untick in the Shortlist tab: gone from the list, and the box in the Cars tab follows
-    await t.tap(find.descendant(of: find.byKey(const Key('sl-1')), matching: find.byKey(const Key('pick-1'))));
+    // Delete needs a selection; select car 1 and delete it: it goes back to the results
+    expect(t.widget<FilledButton>(find.byKey(const Key('sl-delete'))).onPressed, isNull);
+    await t.tap(find.byKey(const Key('sl-pick-1')));
+    await t.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    await t.tap(find.byKey(const Key('sl-delete')));
     await t.pumpAndSettle();
     expect(s.shortlisted, {9});
+    expect(find.text('1 car(s) moved back to the results'), findsOneWidget);
     expect(find.byKey(const Key('sl-1')), findsNothing);
     expect(find.text('1 saved · 0 still advertised'), findsOneWidget);
+    // select all + Delete empties the shortlist
+    await t.tap(find.byKey(const Key('sl-select-all')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('sl-delete')));
+    await t.pumpAndSettle();
+    expect(s.shortlisted, isEmpty);
+    expect(find.byKey(const Key('sl-empty')), findsOneWidget);
     await t.tap(find.text('Cars'));
     await t.pumpAndSettle();
-    expect(tester(t, const Key('pick-1')).value, isFalse);
-    expect(tester(t, const Key('pick-9')).value, isTrue);
+    expect(find.byKey(const Key('car-1')), findsOneWidget); // back in its place
+    expect(find.byKey(const Key('car-9')), findsOneWidget);
+    expect(find.text('1 confirmed · 0 My Car Search · 1 potential'), findsOneWidget);
   });
 
   testWidgets('Shortlist: empty state explains how to add cars', (t) async {

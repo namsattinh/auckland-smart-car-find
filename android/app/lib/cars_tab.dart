@@ -38,6 +38,16 @@ class CarsTab extends StatefulWidget {
 
 class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
   CarsResponse? _data;
+
+  /// Cars moved to the Shortlist leave these lists; removing them there brings them back to their place.
+  List<Car> _v(List<Car>? l) => [
+    for (final c in l ?? const <Car>[])
+      if (!(widget.shortlist?.contains(c.id) ?? false)) c,
+  ];
+  void _onShortlist() {
+    if (mounted) setState(() {});
+  }
+
   String _sig = '';
   String? _error;
   bool _loading = true;
@@ -58,6 +68,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.shortlist?.addListener(_onShortlist);
     _load();
     _loadFilters();
   }
@@ -65,6 +76,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.shortlist?.removeListener(_onShortlist);
     _poll?.cancel();
     _job.dispose();
     super.dispose();
@@ -551,8 +563,8 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             children: [
               Text(
                 L.t(
-                  '${d?.cars.length ?? 0} confirmed · ${d?.mySearch.length ?? 0} My Car Search · ${d?.potential.length ?? 0} potential',
-                  '${d?.cars.length ?? 0} đạt · ${d?.mySearch.length ?? 0} My Car Search · ${d?.potential.length ?? 0} gần đạt',
+                  '${_v(d?.cars).length} confirmed · ${_v(d?.mySearch).length} My Car Search · ${_v(d?.potential).length} potential',
+                  '${_v(d?.cars).length} đạt · ${_v(d?.mySearch).length} My Car Search · ${_v(d?.potential).length} gần đạt',
                 ),
                 key: const Key('count'),
                 style: Theme.of(context).textTheme.titleMedium,
@@ -672,7 +684,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
       );
     } else if (d == null) {
       children.add(errorBox(context, _error ?? L.t('Unable to load vehicles.', 'Không tải được danh sách xe.'), _load));
-    } else if (d.cars.isEmpty && d.potential.isEmpty && d.mySearch.isEmpty && d.unverified.isEmpty) {
+    } else if (_v(d.cars).isEmpty && _v(d.potential).isEmpty && _v(d.mySearch).isEmpty && _v(d.unverified).isEmpty) {
       children.add(
         Padding(
           padding: const EdgeInsets.all(24),
@@ -695,27 +707,28 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             'Tất cả xe đang được xác minh còn rao và đạt tiêu chí — giá niêm yết thấp nhất trước',
           ),
           key: const Key('confirmed-title'),
-          count: d.cars.length,
+          count: _v(d.cars).length,
           countKey: const Key('confirmed-count'),
         ),
-        if (d.cars.isEmpty)
+        if (_v(d.cars).isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(L.t('No confirmed matches right now.', 'Hiện chưa có xe đạt đủ điều kiện.')),
           ),
-        for (final c in d.cars) CarCard(key: Key('car-${c.id}'), car: c, onOpen: _open, shortlist: widget.shortlist),
-        if (d.mySearch.isNotEmpty) ...[
+        for (final c in _v(d.cars))
+          CarCard(key: Key('car-${c.id}'), car: c, onOpen: _open, shortlist: widget.shortlist),
+        if (_v(d.mySearch).isNotEmpty) ...[
           sectionTitle(
             context,
             L.t('My Car Search Matches', 'Xe khớp tìm kiếm riêng (My Car Search)'),
             L.t(
-              'From your saved searches (My Car Search tab) — all ${d.mySearch.length} shown',
-              'Theo tìm kiếm bạn đã lưu (tab Tìm riêng) — hiện đủ ${d.mySearch.length} xe',
+              'From your saved searches (My Car Search tab) — all ${_v(d.mySearch).length} shown',
+              'Theo tìm kiếm bạn đã lưu (tab Tìm riêng) — hiện đủ ${_v(d.mySearch).length} xe',
             ),
             key: const Key('mysearch-title'),
-            count: d.mySearch.length,
+            count: _v(d.mySearch).length,
           ),
-          for (final c in d.mySearch)
+          for (final c in _v(d.mySearch))
             CarCard(
               key: Key('ms-${c.id}'),
               car: c,
@@ -733,18 +746,18 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
               'Tất cả xe Potential đã được xác minh còn rao — hãy hỏi người bán các mục được đánh dấu',
             ),
             key: const Key('potential-title'),
-            count: d.potential.length,
+            count: _v(d.potential).length,
             countKey: const Key('potential-count'),
           ),
-          if (d.potential.isEmpty)
+          if (_v(d.potential).isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(L.t('No potential matches right now.', 'Hiện chưa có xe gần đạt.')),
             ),
-          for (final c in d.potential)
+          for (final c in _v(d.potential))
             CarCard(key: Key('car-${c.id}'), car: c, onOpen: _open, shortlist: widget.shortlist),
         ],
-        if (d.unverified.isNotEmpty) ...[
+        if (_v(d.unverified).isNotEmpty) ...[
           sectionTitle(
             context,
             L.t('Still tracking — awaiting verification', 'Vẫn theo dõi — đang chờ xác minh'),
@@ -754,7 +767,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             ),
             key: const Key('unverified-title'),
           ),
-          for (final c in d.unverified)
+          for (final c in _v(d.unverified))
             CarCard(key: Key('unverified-${c.id}'), car: c, onOpen: _open, shortlist: widget.shortlist),
         ],
         const SizedBox(height: 16),
@@ -801,11 +814,12 @@ Widget sectionTitle(BuildContext context, String title, String subtitle, {Key? k
     );
 
 class CarCard extends StatelessWidget {
-  const CarCard({super.key, required this.car, required this.onOpen, this.viewKey, this.shortlist});
+  const CarCard({super.key, required this.car, required this.onOpen, this.viewKey, this.shortlist, this.trailing});
   final Car car;
   final void Function(Car) onOpen;
   final String? viewKey;
-  final ShortlistModel? shortlist; // shows the tick box that keeps the car in the Shortlist tab
+  final ShortlistModel? shortlist; // shows the tick box that moves the car into the Shortlist tab
+  final Widget? trailing; // instead of that box (the Shortlist tab's own selection box)
 
   @override
   Widget build(BuildContext context) {
@@ -823,11 +837,11 @@ class CarCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Padding(
-                    padding: EdgeInsets.only(top: shortlist == null ? 0 : 10),
+                    padding: EdgeInsets.only(top: shortlist == null && trailing == null ? 0 : 10),
                     child: Text(c.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                   ),
                 ),
-                if (shortlist != null) ShortlistBox(model: shortlist!, car: c),
+                if (trailing != null) trailing! else if (shortlist != null) ShortlistBox(model: shortlist!, car: c),
               ],
             ),
             const SizedBox(height: 4),

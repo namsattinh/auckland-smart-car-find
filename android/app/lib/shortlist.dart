@@ -79,8 +79,8 @@ class ShortlistBox extends StatelessWidget {
       final on = model.contains(car.id);
       return Tooltip(
         message: on
-            ? L.t('Remove from Shortlist', 'Bỏ khỏi Xe đã chọn')
-            : L.t('Add to Shortlist', 'Thêm vào Xe đã chọn'),
+            ? L.t('Move back to the results', 'Chuyển về danh sách cũ')
+            : L.t('Move to Shortlist', 'Chuyển vào Xe đã chọn'),
         child: Checkbox(
           key: Key('pick-${car.id}'),
           value: on,
@@ -88,18 +88,22 @@ class ShortlistBox extends StatelessWidget {
             final messenger = ScaffoldMessenger.of(context);
             try {
               await model.set(car.id, v ?? false);
-              messenger.showSnackBar(
-                SnackBar(
-                  duration: const Duration(seconds: 2),
-                  content: Text(
-                    (v ?? false)
-                        ? L.t('Added to Shortlist', 'Đã thêm vào Xe đã chọn')
-                        : L.t('Removed from Shortlist', 'Đã bỏ khỏi Xe đã chọn'),
+              messenger
+                ..clearSnackBars()
+                ..showSnackBar(
+                  SnackBar(
+                    duration: const Duration(seconds: 2),
+                    content: Text(
+                      (v ?? false)
+                          ? L.t('Moved to Shortlist', 'Đã chuyển vào Xe đã chọn')
+                          : L.t('Moved back to the results', 'Đã chuyển về danh sách cũ'),
+                    ),
                   ),
-                ),
-              );
+                );
             } on ApiException catch (e) {
-              messenger.showSnackBar(SnackBar(content: Text(e.message)));
+              messenger
+                ..clearSnackBars()
+                ..showSnackBar(SnackBar(content: Text(e.message)));
             }
           },
         ),
@@ -128,6 +132,39 @@ class ShortlistTab extends StatefulWidget {
 class _ShortlistTabState extends State<ShortlistTab> {
   ShortlistInfo? _info;
   String? _error;
+  final Set<int> _selected = {}; // ticked here for Delete (moves them back to the results)
+  bool _deleting = false;
+
+  Future<void> _deleteSelected() async {
+    final ids = _selected.toList();
+    if (ids.isEmpty) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _deleting = true);
+    var moved = 0;
+    String? failure;
+    for (final id in ids) {
+      try {
+        await widget.model.set(id, false);
+        moved++;
+      } on ApiException catch (e) {
+        failure = e.message;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _deleting = false;
+      _selected.removeAll(ids.where((id) => !widget.model.contains(id)));
+    });
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            failure ?? L.t('$moved car(s) moved back to the results', 'Đã chuyển $moved xe về danh sách cũ'),
+          ),
+        ),
+      );
+  }
 
   @override
   void initState() {
@@ -149,6 +186,7 @@ class _ShortlistTabState extends State<ShortlistTab> {
       setState(() {
         _info = info;
         _error = null;
+        _selected.retainAll(info.items.map((c) => c.id)); // a selection never outlives its car
       });
       widget.model.replaceAll(info.items.map((c) => c.id));
     } on ApiException catch (e) {
@@ -160,22 +198,26 @@ class _ShortlistTabState extends State<ShortlistTab> {
   Future<void> _open(Car c) async {
     final messenger = ScaffoldMessenger.of(context);
     if (c.url.isEmpty) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            L.t(
-              'Trade Me alert links open only in the Android app.',
-              'Link từ email Trade Me chỉ mở được trong app Android.',
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              L.t(
+                'Trade Me alert links open only in the Android app.',
+                'Link từ email Trade Me chỉ mở được trong app Android.',
+              ),
             ),
           ),
-        ),
-      );
+        );
       return;
     }
     if (!await widget.launcher.open(c.url)) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(L.t('Could not open the listing link.', 'Không mở được đường link của tin.'))),
-      );
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(content: Text(L.t('Could not open the listing link.', 'Không mở được đường link của tin.'))),
+        );
     }
   }
 
@@ -244,14 +286,47 @@ class _ShortlistTabState extends State<ShortlistTab> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
               L.t(
-                'Tick a car in the results to keep it here. Availability is re-checked about every '
+                'Tick a car in the results to move it here; tick cars here and press Delete to move them back. '
+                    'Availability is re-checked about every '
                     '${info.checkEveryHours} h${info.lastCheckLocal == null ? '' : ' (last: ${info.lastCheckLocal})'}.',
-                'Tích chọn xe trong kết quả để lưu vào đây. Tình trạng còn bán được kiểm tra lại khoảng mỗi '
+                'Tích xe trong kết quả để chuyển vào đây; tích xe ở đây rồi nhấn Delete để chuyển về chỗ cũ. '
+                    'Tình trạng còn bán được kiểm tra lại khoảng mỗi '
                     '${info.checkEveryHours} giờ${info.lastCheckLocal == null ? '' : ' (gần nhất: ${info.lastCheckLocal})'}.',
               ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
+          if (info.items.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 16, 0),
+              child: Row(
+                children: [
+                  Checkbox(
+                    key: const Key('sl-select-all'),
+                    value: _selected.isEmpty ? false : (_selected.length == info.items.length ? true : null),
+                    tristate: true,
+                    onChanged: (_) => setState(() {
+                      final all = _selected.length == info.items.length;
+                      _selected.clear();
+                      if (!all) _selected.addAll(info.items.map((c) => c.id));
+                    }),
+                  ),
+                  Expanded(
+                    child: Text(
+                      _selected.isEmpty
+                          ? L.t('Select all', 'Chọn tất cả')
+                          : L.t('${_selected.length} selected', 'Đã chọn ${_selected.length} xe'),
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    key: const Key('sl-delete'),
+                    onPressed: _selected.isEmpty || _deleting ? null : _deleteSelected,
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(L.t('Delete', 'Xoá')),
+                  ),
+                ],
+              ),
+            ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.all(16),
@@ -270,7 +345,20 @@ class _ShortlistTabState extends State<ShortlistTab> {
             ),
           for (final c in info.items) ...[
             _availability(context, c),
-            CarCard(key: Key('sl-${c.id}'), car: c, onOpen: _open, viewKey: 'sl-view-${c.id}', shortlist: widget.model),
+            CarCard(
+              key: Key('sl-${c.id}'),
+              car: c,
+              onOpen: _open,
+              viewKey: 'sl-view-${c.id}',
+              trailing: Tooltip(
+                message: L.t('Select for Delete', 'Chọn để xoá'),
+                child: Checkbox(
+                  key: Key('sl-pick-${c.id}'),
+                  value: _selected.contains(c.id),
+                  onChanged: (v) => setState(() => (v ?? false) ? _selected.add(c.id) : _selected.remove(c.id)),
+                ),
+              ),
+            ),
           ],
         ],
       ),
