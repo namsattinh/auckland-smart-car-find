@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'accounts.dart';
 import 'api.dart';
 import 'app_update.dart';
 import 'cars_tab.dart';
@@ -29,9 +30,10 @@ class UrlLauncherLinkLauncher implements LinkLauncher {
 // =================================================================================================
 // Enrollment (first start): server address + one-time code -> device token in encrypted storage.
 class EnrollScreen extends StatefulWidget {
-  const EnrollScreen({super.key, required this.apiFactory, required this.onEnrolled});
+  const EnrollScreen({super.key, required this.apiFactory, required this.onEnrolled, this.onUseAccount});
   final ApiClient Function(String, String?) apiFactory;
   final Future<void> Function(String server, String token) onEnrolled;
+  final VoidCallback? onUseAccount;
 
   @override
   State<EnrollScreen> createState() => _EnrollScreenState();
@@ -108,6 +110,12 @@ class _EnrollScreenState extends State<EnrollScreen> {
             onPressed: _busy ? null : _submit,
             child: Text(_busy ? L.t('Connecting…', 'Đang kết nối…') : L.t('Connect', 'Kết nối')),
           ),
+          if (widget.onUseAccount != null)
+            TextButton(
+              key: const Key('use-account'),
+              onPressed: widget.onUseAccount,
+              child: Text(L.t('Sign in with an account', 'Đăng nhập bằng tài khoản')),
+            ),
         ],
       ),
     );
@@ -168,7 +176,7 @@ class _HomeShellState extends State<HomeShell> {
       ),
       body: Column(
         children: [
-          UpdateBanner(api: widget.api, launcher: widget.launcher),
+          if (!webMode) UpdateBanner(api: widget.api, launcher: widget.launcher), // the web is always current
           Expanded(
             child: IndexedStack(index: _tab, children: pages),
           ),
@@ -322,7 +330,22 @@ class _SettingsTabState extends State<SettingsTab> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          AppUpdateCard(api: widget.api, launcher: widget.launcher ?? const UrlLauncherLinkLauncher()),
+          if (!webMode) ...[
+            AppUpdateCard(api: widget.api, launcher: widget.launcher ?? const UrlLauncherLinkLauncher()),
+            const SizedBox(height: 16),
+          ],
+          AccountsCard(
+            api: widget.api,
+            onUnauthorized: widget.onUnauthorized,
+            onSignOut: () async {
+              try {
+                await widget.api.logout();
+              } on ApiException catch (_) {
+                // already signed out on the server: forget the local token anyway
+              }
+              await widget.onUnauthorized();
+            },
+          ),
           const SizedBox(height: 16),
           Text(L.t('Language', 'Ngôn ngữ'), style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),

@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.5.0 — 2026-12-07 (app + APK + web)
+- **Web version** (owner request) at `https://nst-nasdaq-scanner.duckdns.org/acf/`: the same Flutter app built for the
+  browser (`flutter build web --base-href /acf/`), served by the ACF API from the release's `web/` folder; it uses the
+  same server data and filters as the Android app.
+- **Accounts and login page:** username + password (scrypt hashes, migration 0011 additive). Login issues a device
+  token; "Remember me" keeps it (web: browser storage, phone: secure storage); without it the session ends after 12 h
+  and the token is not stored. Login attempts are rate-limited (20/hour per address).
+- **Settings → Accounts:** lists the existing accounts and creates new ones; Sign out revokes the session token.
+- The phone app also opens on the login page; "Use activation code" keeps the old enrolment path.
+- CI builds the web version; releases include it (debug `*.symbols` removed).
+
 ## v3.4.5 — 2026-12-07 (server-only, no APK)
 - **The server finds missing model facts by itself** (owner request): after each scheduled collection it learns engine
   size and seat count per make/model/year/powertrain from the adverts it already holds (>= 2 sources agreeing, no

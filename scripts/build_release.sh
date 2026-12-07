@@ -13,6 +13,12 @@ mkdir -p "$stage/rel" "$root/dist"
 echo "$ver" > "$stage/rel/VERSION"
 (cd "$root" && git ls-files -z backend/acf backend/requirements.txt deployment | xargs -0 -I{} cp --parents {} "$stage/rel/")
 find "$stage/rel" -name '__pycache__' -prune -exec rm -rf {} +
+# web version (owner 2026-12-07): `flutter build web --base-href /acf/` output, served by the API at /acf/
+if [ -n "${ACF_WEB_BUILD:-}" ]; then
+  [ -f "$ACF_WEB_BUILD/index.html" ] || { echo "ACF_WEB_BUILD has no index.html" >&2; exit 1; }
+  cp -r "$ACF_WEB_BUILD" "$stage/rel/web"
+  find "$stage/rel/web" -name '*.symbols' -delete   # debug symbols are not needed to run the app
+fi
 if grep -rIl -- "-----BEGIN [A-Z ]*PRIVATE KEY-----" "$stage/rel" >/dev/null; then echo "private key material found" >&2; exit 1; fi
 out="$root/dist/acf-$ver.tar.gz"
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='2026-01-01 00:00Z' -C "$stage/rel" -cf - . | gzip -n -9 > "$out"

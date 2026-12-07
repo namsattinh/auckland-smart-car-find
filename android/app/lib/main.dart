@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'accounts.dart';
 import 'api.dart';
 import 'l10n.dart';
 import 'screens.dart';
@@ -97,6 +98,7 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   bool _loading = true;
   ApiClient? _api;
+  bool _useCode = false; // phone: one-time enrollment code instead of an account
 
   @override
   void initState() {
@@ -106,7 +108,7 @@ class _AuthGateState extends State<AuthGate> {
 
   Future<void> _load() async {
     final token = await widget.store.read(kTokenKey);
-    final server = await widget.store.read(kServerKey) ?? kDefaultServer;
+    final server = webMode ? defaultServerUrl : (await widget.store.read(kServerKey) ?? kDefaultServer);
     if (!mounted) return;
     setState(() {
       _api = token == null ? null : widget.apiFactory(server, token);
@@ -114,9 +116,10 @@ class _AuthGateState extends State<AuthGate> {
     });
   }
 
-  Future<void> _signedIn(String server, String token) async {
+  Future<void> _signedIn(String server, String token, [bool remember = true]) async {
     await widget.store.write(kServerKey, server);
-    await widget.store.write(kTokenKey, token);
+    // "Remember me" off: the sign-in is kept for this visit only (nothing stored; the server ends it after 12 h)
+    if (remember) await widget.store.write(kTokenKey, token);
     if (!mounted) return;
     setState(() => _api = widget.apiFactory(server, token));
   }
@@ -131,7 +134,18 @@ class _AuthGateState extends State<AuthGate> {
   Widget build(BuildContext context) {
     if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (_api == null) {
-      return EnrollScreen(apiFactory: widget.apiFactory, onEnrolled: _signedIn);
+      if (!webMode && _useCode) {
+        return EnrollScreen(
+          apiFactory: widget.apiFactory,
+          onEnrolled: _signedIn,
+          onUseAccount: () => setState(() => _useCode = false),
+        );
+      }
+      return LoginScreen(
+        apiFactory: widget.apiFactory,
+        onSignedIn: _signedIn,
+        onUseCode: webMode ? null : () => setState(() => _useCode = true),
+      );
     }
     return HomeShell(
       api: _api!,

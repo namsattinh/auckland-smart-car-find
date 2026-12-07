@@ -27,6 +27,10 @@ def _bool(name: str, default: bool) -> bool:
 @dataclass(frozen=True)
 class Settings:
     db_path: Path = field(default_factory=lambda: Path(_env("ACF_DB_PATH", "/var/lib/auckland-smart-car-finder/acf.db")))  # type: ignore[arg-type]
+    # web build (flutter build web) shipped in the release tarball next to backend/: <release>/web
+    web_dir: Path | None = field(
+        default_factory=lambda: Path(_env("ACF_WEB_DIR", str(Path(__file__).resolve().parents[2] / "web")))  # type: ignore[arg-type]
+    )
     apk_dir: Path = field(default_factory=lambda: Path(_env("ACF_APK_DIR", "/var/lib/auckland-smart-car-finder/app")))  # type: ignore[arg-type]
     backup_dir: Path = field(default_factory=lambda: Path(_env("ACF_BACKUP_DIR", "/var/lib/auckland-smart-car-finder/backups")))  # type: ignore[arg-type]
     timezone: str = "Pacific/Auckland"

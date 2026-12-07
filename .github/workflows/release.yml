@@ -1,5 +1,5 @@
 name: Release
-# Versioned release: backend tarball (+ release-signed APK when the app version equals the release version), published
+# Versioned release: backend tarball with the web version (+ release-signed APK when the app version equals the release version), published
 # as GitHub release vX.Y.Z. Owner rule 2026-12-06: a server-only release (backend version bumped, app version left
 # lower) builds no APK; installed apps keep working and the in-app Update button keeps offering the last APK.
 # Run: Actions -> Release -> Run workflow (or: gh workflow run release.yml -R namsattinh/auckland-smart-car-find -f version=vX.Y.Z)
@@ -44,16 +44,21 @@ jobs:
           else
             echo "app version $app is newer than $V"; exit 1
           fi
-      - name: Backend tarball
-        env: { V: "${{ inputs.version }}" }
-        run: bash scripts/build_release.sh "$V"
       - name: Install Flutter (pinned, checksum-verified)
-        if: steps.ver.outputs.apk == 'true'
         run: |
           curl -fsSLo flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
           echo "${FLUTTER_SHA256}  flutter.tar.xz" | sha256sum -c -
           tar -xJf flutter.tar.xz -C "$RUNNER_TEMP" && rm flutter.tar.xz
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Web version (same app code, served at /acf/)
+        working-directory: android/app
+        run: |
+          flutter --disable-analytics
+          flutter pub get --enforce-lockfile
+          flutter build web --release --base-href /acf/ --no-web-resources-cdn
+      - name: Backend tarball (+ web version)
+        env: { V: "${{ inputs.version }}", ACF_WEB_BUILD: "${{ github.workspace }}/android/app/build/web" }
+        run: bash scripts/build_release.sh "$V"
       - name: Signed APK
         if: steps.ver.outputs.apk == 'true'
         working-directory: android/app

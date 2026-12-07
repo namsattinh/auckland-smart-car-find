@@ -88,6 +88,18 @@ class EnrollIn(BaseModel):
     device_name: str = Field(default="Android device", max_length=60)
 
 
+class LoginIn(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=200)
+    remember: bool = False
+    device_name: str = Field(default="Web browser", max_length=40)
+
+
+class AccountIn(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=200)
+
+
 class RateLimiter:
     def __init__(self, limit: int, window_s: int):
         self.limit, self.window = limit, window_s
@@ -125,6 +137,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     enroll_rl = RateLimiter(10, 3600)
+    login_rl = RateLimiter(20, 3600)
     refresh_rl = RateLimiter(s.refresh_rate_limit_per_hour, 3600)
 
     def get_conn():
@@ -153,7 +166,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.middleware("http")
     async def _headers(request: Request, call_next):
         resp = await call_next(request)
-        resp.headers["Cache-Control"] = "no-store"
+        # API answers are never cached; the web app's static files are revalidated (ETag) so a release shows at once
+        resp.headers["Cache-Control"] = "no-store" if request.url.path.startswith("/api/") else "no-cache"
+        resp.headers["X-Frame-Options"] = "DENY"
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["Referrer-Policy"] = "no-referrer"
         return resp
@@ -182,6 +197,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not token:
             raise HTTPException(400, "invalid or expired enrollment code")
         return {"token": token}
+
+    @app.post("/api/v1/auth/login")
+    def login(body: LoginIn, request: Request, conn: Conn):
+        """Web/app login with an account (owner 2026-12-07). remember=false -> the session ends after 12 h."""
+        ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[-1].strip()
+        if not login_rl.allow(ip):
+            raise HTTPException(429, "too many login attempts; try again later")
+        out = auth.login(conn, body.username, body.password, body.remember, body.device_name)
+        if not out:
+            raise HTTPException(401, "wrong username or password")
+        return out
 
     # ---- private -------------------------------------------------------------------------------
     def _worker(conn) -> Worker:
@@ -858,6 +884,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "classification": cls[0] if cls else None,
         }
 
+    # ---- accounts (owner 2026-12-07: Settings lists the accounts and creates new ones) ----------------
+    @app.get("/api/v1/accounts")
+    def accounts_list(dev: Device, conn: Conn):
+        me = conn.execute("SELECT account_id FROM devices WHERE id=?", (dev,)).fetchone()
+        return {"accounts": auth.list_accounts(conn), "current_account_id": me[0] if me else None}
+
+    @app.post("/api/v1/accounts", status_code=201)
+    def accounts_create(body: AccountIn, dev: Device, conn: Conn):
+        by = conn.execute("SELECT name FROM devices WHERE id=?", (dev,)).fetchone()
+        try:
+            return auth.create_account(conn, body.username, body.password, by[0] if by else None)
+        except auth.AccountError as e:
+            raise HTTPException(422, str(e)) from None
+
+    @app.post("/api/v1/auth/logout")
+    def logout(dev: Device, conn: Conn):
+        auth.logout(conn, dev)
+        return {"signed_out": True}
+
     @app.get("/api/v1/imports")
     def imports_list(dev: Device, conn: Conn):
         return {
@@ -876,6 +921,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not imports.delete(conn, import_id):
             raise HTTPException(404, "not found")
         return {"deleted": import_id}
+
+    # ---- web version (owner 2026-12-07): the same Flutter app built for the browser, served at /acf/ ----------
+    # (Caddy's /acf/* route strips the prefix). Mounted last, so every /api/v1 route above wins.
+    if s.web_dir and (s.web_dir / "index.html").is_file():
+        from fastapi.staticfiles import StaticFiles
+
+        app.mount("/", StaticFiles(directory=s.web_dir, html=True), name="web")
 
     return app
 

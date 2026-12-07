@@ -15,6 +15,28 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+class Account {
+  Account(this.id, this.username, this.createdAt, this.lastLoginAt);
+  final int id;
+  final String username;
+  final String? createdAt, lastLoginAt;
+}
+
+class AccountsInfo {
+  AccountsInfo(this.accounts, this.currentId);
+  final List<Account> accounts;
+  final int? currentId;
+  factory AccountsInfo.fromJson(Map<String, dynamic> j) => AccountsInfo([
+    for (final a in (j['accounts'] as List? ?? const []))
+      Account(
+        (a as Map)['id'] as int,
+        a['username'] as String,
+        a['created_at'] as String?,
+        a['last_login_at'] as String?,
+      ),
+  ], j['current_account_id'] as int?);
+}
+
 class Car {
   Car({
     required this.id,
@@ -623,7 +645,10 @@ class ApiClient {
       u = u.substring(0, u.length - 1);
     }
     final parsed = Uri.tryParse(u);
-    if (parsed == null || parsed.scheme != 'https' || parsed.host.isEmpty || parsed.userInfo.isNotEmpty) {
+    // https only; plain http is accepted for this computer alone (local testing of the web version)
+    final local =
+        parsed != null && parsed.scheme == 'http' && (parsed.host == '127.0.0.1' || parsed.host == 'localhost');
+    if (parsed == null || (parsed.scheme != 'https' && !local) || parsed.host.isEmpty || parsed.userInfo.isNotEmpty) {
       throw ApiException(L.t('Server address must start with https://', 'Địa chỉ máy chủ phải bắt đầu bằng https://'));
     }
     return u;
@@ -689,6 +714,28 @@ class ApiClient {
     final d = await _send('POST', '/auth/enroll', {'code': code, 'device_name': deviceName});
     return (d as Map)['token'] as String;
   }
+
+  /// Account login (web login page, owner 2026-12-07). remember=false: the server ends the session after 12 h.
+  Future<String> login(
+    String username,
+    String password, {
+    required bool remember,
+    String deviceName = 'Web browser',
+  }) async {
+    final d = await _send('POST', '/auth/login', {
+      'username': username,
+      'password': password,
+      'remember': remember,
+      'device_name': deviceName,
+    });
+    return (d as Map)['token'] as String;
+  }
+
+  Future<void> logout() async => _send('POST', '/auth/logout');
+  Future<AccountsInfo> accounts() async =>
+      AccountsInfo.fromJson((await _send('GET', '/accounts')) as Map<String, dynamic>);
+  Future<void> createAccount(String username, String password) async =>
+      _send('POST', '/accounts', {'username': username, 'password': password});
 
   Future<CarsResponse> cars() async => CarsResponse.fromJson((await _send('GET', '/cars')) as Map<String, dynamic>);
   Future<AppSettings> settings() async =>

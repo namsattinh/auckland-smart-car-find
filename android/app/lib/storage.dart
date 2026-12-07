@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Where the device token and server address are kept.
@@ -32,3 +33,8 @@ class MemoryTokenStore implements TokenStore {
 const kTokenKey = 'acf_device_token';
 const kServerKey = 'acf_server_url';
 const kDefaultServer = 'https://nst-nasdaq-scanner.duckdns.org/acf';
+
+/// The web version (owner 2026-12-07) is served by the same server at `host/acf/`: it talks to the server it was
+/// loaded from, shows a login page instead of the enrollment code, and has no APK update. Tests can switch it on.
+bool webMode = kIsWeb;
+String get defaultServerUrl => kIsWeb ? '${Uri.base.origin}/acf' : kDefaultServer;
