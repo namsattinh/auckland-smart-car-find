@@ -970,6 +970,14 @@ def last_full_search(conn: sqlite3.Connection) -> str | None:
     return r[0] if r else None
 
 
+def last_full_search_started(conn: sqlite3.Connection) -> str | None:
+    """Start time of the last full search (daily or forced). A car first seen at or after it is "new" (shown in blue)."""
+    r = conn.execute(
+        "SELECT started_at FROM collection_runs WHERE status IN ('succeeded','partial') AND kind NOT IN ('quick','refresh','mail') ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    return r[0] if r else None
+
+
 def _group_by(rows: list[dict], key: str) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     for r in rows:

@@ -275,9 +275,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         source_names = {r["id"]: r["name"] for r in conn.execute("SELECT id, name FROM listing_sources")}
 
         picked = shortlist.ids(conn)
+        since = pipeline.last_full_search_started(conn)  # first seen in the latest daily search -> "new" (blue)
 
         def public_car(row: dict) -> dict:
-            extra = {"source_name": source_names.get(row["source_id"], row["source_id"]), "shortlisted": row["id"] in picked}
+            extra = {
+                "source_name": source_names.get(row["source_id"], row["source_id"]),
+                "shortlisted": row["id"] in picked,
+                "is_new": bool(since and row.get("first_seen_at") and row["first_seen_at"] >= since),
+            }
             return _shown(pipeline.car_public(row) | extra, dev)
 
         last_ok = conn.execute(
@@ -492,8 +497,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def mysearch_matches(dev: Viewer, conn: Conn):
         rows = mysearch.matches(conn, s, db.utcnow(), include_synthetic=include_syn)
         picked = shortlist.ids(conn)
+        since = pipeline.last_full_search_started(conn)
         items = [
-            _shown(pipeline.car_public(r), dev) | {"matched_searches": r["matched_searches"], "shortlisted": r["id"] in picked}
+            _shown(pipeline.car_public(r), dev)
+            | {
+                "matched_searches": r["matched_searches"],
+                "shortlisted": r["id"] in picked,
+                "is_new": bool(since and r.get("first_seen_at") and r["first_seen_at"] >= since),
+            }
             for r in rows
         ]
         return {"total": len(items), "shown": len(items), "items": items}
@@ -507,7 +518,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "items": items,
             "total": len(items),
             "max_items": shortlist.MAX_ITEMS,
-            "check_every_hours": s.shortlist_check_hours,
+            "checked_with_daily_search": True,
+            "next_check_local": _worker(conn).next_scheduled().get("next_delivery_local"),
             "last_check_local": timeutil.fmt_local(db.parse_iso(last)) if last else None,
         }
 

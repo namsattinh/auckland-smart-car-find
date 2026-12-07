@@ -97,8 +97,9 @@ See ARCHITECTURE.md → Data model and `backend/acf/migrations/0001_init.sql`.
 ## Shortlist (v3.6.0)
 - Tick box on every car card moves the car into the Shortlist tab (it leaves Cars/My Search; v3.6.1); there,
   selection boxes + Select all + Delete move cars back. Ticked cars live in the Shortlist tab (`acf/shortlist.py`, table `shortlist`, shared by
-  web and app). Re-checked every `ACF_SHORTLIST_CHECK_HOURS` (3 h) by the worker; sold cars stay listed as
+  web and app). Re-checked only inside the daily search job (v3.6.2); sold cars stay listed as
   "No longer available" until unticked. App tabs: Cars, My Search, Shortlist, Settings, History, Guide.
+- New cars (first seen in the latest daily search) are shown in blue with a "NEW" badge (`is_new`, v3.6.2).
 
 ## Android
 - Application id `nz.aucklandsmartcarfinder.auckland_smart_car_finder` (independent of the NASDAQ app). versionCode = X·10000 + Y·100 + Z.

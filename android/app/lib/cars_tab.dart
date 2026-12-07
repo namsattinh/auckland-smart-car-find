@@ -48,6 +48,13 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
     if (mounted) setState(() {});
   }
 
+  /// Distinct new cars shown (a car can be in two lists).
+  int _newCount(CarsResponse? d) => {
+    for (final l in [_v(d?.cars), _v(d?.mySearch), _v(d?.potential)])
+      for (final c in l)
+        if (c.isNew) c.id,
+  }.length;
+
   String _sig = '';
   String? _error;
   bool _loading = true;
@@ -569,6 +576,18 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
                 key: const Key('count'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
+              if (_newCount(d) > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    L.t(
+                      '${_newCount(d)} new in the latest daily search (blue)',
+                      '${_newCount(d)} xe mới trong lần quét hằng ngày gần nhất (màu xanh dương)',
+                    ),
+                    key: const Key('new-count'),
+                    style: TextStyle(color: Colors.blue.shade700, fontWeight: FontWeight.w600),
+                  ),
+                ),
               if (d != null && d.unverified.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -825,20 +844,43 @@ class CarCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = car;
     final small = Theme.of(context).textTheme.bodySmall;
+    // New in the latest daily search (owner 2026-12-07): blue card, blue title and a "NEW" badge
+    final blue = c.isNew ? Colors.blue.shade700 : null;
     return Card(
+      key: c.isNew ? Key('new-${c.id}') : null,
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      color: c.isNew ? Colors.blue.shade50 : null,
+      shape: c.isNew
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: Colors.blue.shade400, width: 1.5),
+            )
+          : null,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (c.isNew)
+              Container(
+                margin: const EdgeInsets.only(bottom: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: Colors.blue.shade700, borderRadius: BorderRadius.circular(10)),
+                child: Text(
+                  L.t('NEW', 'MỚI'),
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(top: shortlist == null && trailing == null ? 0 : 10),
-                    child: Text(c.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                    child: Text(
+                      c.name,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: blue),
+                    ),
                   ),
                 ),
                 if (trailing != null) trailing! else if (shortlist != null) ShortlistBox(model: shortlist!, car: c),

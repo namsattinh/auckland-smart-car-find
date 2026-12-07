@@ -434,10 +434,9 @@ def test_web_app_is_served_and_api_routes_win(settings, tmp_path):
 
 
 def test_shortlist_tick_keep_and_recheck(settings, client, token):
-    """Owner 2026-12-07: a ticked car moves into the Shortlist tab (shared by web and app) and is re-checked regularly;
+    """Owner 2026-12-07: a ticked car moves into the Shortlist tab (shared by web and app) and is re-checked with the
+    daily search;
     a car that is sold stays there, marked as no longer available, until the viewer removes it."""
-    import dataclasses
-
     from acf import shortlist
     from acf.synthetic import SyntheticSite
     from tests.conftest import good_car
@@ -462,9 +461,11 @@ def test_shortlist_tick_keep_and_recheck(settings, client, token):
     c = db.connect(settings.db_path)
     src_id = c.execute("SELECT source_listing_id FROM vehicle_listings WHERE id=?", (cid,)).fetchone()[0]
     site.cars[src_id].state = "sold"
-    s0 = dataclasses.replace(settings, shortlist_check_hours=0)
-    assert shortlist.check(c, s0, [provider]) == 1
-    assert shortlist.check(c, s0, [provider]) == 0  # looks again at most every 15 minutes
+    from datetime import timedelta
+
+    assert shortlist.check(c, settings, [provider], db.utcnow() + timedelta(seconds=1)) == 1
+    # a car the daily search already checked after it started is not fetched twice
+    assert shortlist.check(c, settings, [provider], db.utcnow() - timedelta(hours=1)) == 0
     c.close()
     item = client.get("/api/v1/shortlist").json()["items"][0]
     assert item["availability"] == "gone" and item["status"] == "sold"
@@ -472,7 +473,45 @@ def test_shortlist_tick_keep_and_recheck(settings, client, token):
     assert cid not in {x["id"] for x in gone["cars"] + gone["potential"]}  # left the results, kept in the shortlist
     # a car known to be sold is not fetched again
     c = db.connect(settings.db_path)
-    assert shortlist.due(c, db.utcnow(), 0) == []
+    assert shortlist.due(c, db.iso(db.utcnow() + timedelta(days=1))) == []
     c.close()
     assert client.delete(f"/api/v1/shortlist/{cid}").json()["removed"] is True
     assert client.get("/api/v1/shortlist").json()["total"] == 0
+
+
+def test_daily_search_rechecks_the_shortlist_and_marks_new_cars(settings, client, monkeypatch):
+    """Owner 2026-12-07: the shortlist is checked only with the daily search; cars first seen in the latest daily
+    search are flagged is_new (blue in the app), cars seen before are not."""
+    from acf import shortlist
+    from acf.synthetic import SyntheticSite
+    from acf.worker import Worker
+    from tests.conftest import good_car
+
+    site = SyntheticSite([good_car("81001")])
+    provider = FixtureProvider(site)
+    c = db.connect(settings.db_path)
+    pipeline.run_collection(c, settings, [provider], kind="scheduled")
+    first = client.get("/api/v1/cars").json()
+    old = [x["id"] for x in first["cars"] + first["potential"]]
+    assert old and all(x["is_new"] for x in first["cars"] + first["potential"])  # first search: all new
+    client.put(f"/api/v1/shortlist/{old[0]}")
+    calls = []
+    real = shortlist.check
+    monkeypatch.setattr(shortlist, "check", lambda *a, **k: calls.append(1) or real(*a, **k))
+    site.cars["81002"] = good_car("81002")
+    with db.tx(c):  # daily searches are a day apart (timestamps have one-second resolution)
+        c.execute("UPDATE vehicle_listings SET first_seen_at='2026-01-01T00:00:00Z'")
+        c.execute("UPDATE collection_runs SET started_at='2026-01-01T00:00:00Z'")
+    w = Worker(c, settings, [provider])
+    c.execute(
+        "INSERT INTO scheduled_jobs(id, kind, status, requested_at, progress) VALUES ('j1','scheduled','queued',?, 'Queued')",
+        (db.now_iso(),),
+    )
+    c.commit()
+    w.run_job("j1", "scheduled", report_date="2026-12-08")
+    assert calls == [1]  # the shortlist check ran inside the daily search job
+    c.close()
+    after = client.get("/api/v1/cars").json()
+    flags = {x["id"]: x["is_new"] for x in after["cars"] + after["potential"]}
+    assert flags[old[0]] is False and any(v for k, v in flags.items() if k not in old)
+    assert client.get("/api/v1/shortlist").json()["checked_with_daily_search"] is True

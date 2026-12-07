@@ -56,7 +56,8 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   stay device-token only; Trade Me tracking links are hidden from the web (`ACF_PUBLIC_WEB`, docs/SECURITY.md).
 - **Shortlist** (owner 2026-12-07, v3.6.0; VI "Xe đã chọn"): tick box on each car card **moves** the car into its own tab
   (it leaves Cars/My Search); there, select + **Delete** moves cars back. Kept server-side (`acf/shortlist.py`),
-  re-checked every `ACF_SHORTLIST_CHECK_HOURS`; sold ones stay, labelled. Matching and e-mail are unaffected.
+  re-checked only with the daily search (v3.6.2); sold ones stay, labelled. Matching and e-mail are unaffected.
+- **New cars** (owner 2026-12-07, v3.6.2): cars first seen in the latest daily search are shown in blue ("NEW", `is_new`).
 - **Trade Me:** only via the owner's own saved-search alert e-mails read over IMAP from a dedicated Gmail
   (`providers/trademe_email.py`, `acf-admin set-trademe-mail`); never request trademe.co.nz; such listings are at
   most potential.

@@ -1,5 +1,6 @@
 """Shortlist (owner request 2026-12-07): cars a viewer ticks in the results are kept in their own tab, shared by the
-web and the Android app, and re-checked regularly through their known link (no discovery, never an email).
+web and the Android app, and re-checked during each daily search through their known link (no discovery, no extra
+email).
 
 A shortlisted car stays in the shortlist when it leaves the results (price change, sold, filter change): the tab shows
 its current availability, so the viewer can see that it was sold instead of it silently disappearing."""
@@ -7,7 +8,7 @@ its current availability, so the viewer can see that it was sold instead of it s
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from acf import db, pipeline, timeutil
 from acf.config import Settings
@@ -84,32 +85,27 @@ def items(conn: sqlite3.Connection, *, include_synthetic: bool = False) -> list[
     return out
 
 
-def due(conn: sqlite3.Connection, now: datetime, every_hours: float) -> list[tuple[int, str]]:
-    """Shortlisted cars still worth checking (not known to be gone) whose last check is older than every_hours."""
-    cutoff = db.iso(now - timedelta(hours=every_hours))
+def due(conn: sqlite3.Connection, before: str) -> list[tuple[int, str]]:
+    """Shortlisted cars still worth checking (not known to be gone) not checked since `before` (ISO time)."""
     return [
         (r[0], r[1])
         for r in conn.execute(
             """SELECT l.id, l.source_id FROM shortlist sl JOIN vehicle_listings l ON l.id = sl.listing_id
-               WHERE l.status NOT IN ('sold','expired','withdrawn') AND (l.last_checked_at IS NULL OR l.last_checked_at <= ?)""",
-            (cutoff,),
+               WHERE l.status NOT IN ('sold','expired','withdrawn') AND (l.last_checked_at IS NULL OR l.last_checked_at < ?)""",
+            (before,),
         )
     ]
 
 
-def check(conn: sqlite3.Connection, s: Settings, providers: list[Provider], now_fn=db.utcnow) -> int:
-    """Re-check the shortlisted cars that are due (per source, rate limits kept); returns how many were fetched.
-    Sources that cannot be re-checked (Trade Me alert e-mails) keep their last state."""
-    now = now_fn()
-    last = db.parse_iso(db.kv_get(conn, "shortlist_last_check"))
-    if last is not None and (now - last).total_seconds() < 15 * 60:  # look at most every 15 minutes
-        return 0
-    with db.tx(conn):
-        db.kv_set(conn, "shortlist_last_check", db.iso(now))
+def check(conn: sqlite3.Connection, s: Settings, providers: list[Provider], since: datetime, now_fn=db.utcnow) -> int:
+    """Daily search only (owner 2026-12-07): re-check the shortlisted cars the search itself did not check since
+    `since` (its start), through their known link, rate limits kept; returns how many were fetched. Sources that
+    cannot be re-checked (Trade Me alert e-mails) keep their last state; cars known to be sold are not fetched."""
     verifiable = {p.id for p in providers if p.verifiable}
-    todo = [i for i, src in due(conn, now, s.shortlist_check_hours) if src in verifiable]
-    if not todo:
-        return 0
-    n = pipeline.revalidate_listings(conn, s, providers, todo, now_fn, fast=True)
-    db.event(conn, "shortlist", f"shortlist re-check: {n} of {len(todo)} due cars fetched")
+    todo = [i for i, src in due(conn, db.iso(since)) if src in verifiable]
+    n = pipeline.revalidate_listings(conn, s, providers, todo, now_fn, fast=True) if todo else 0
+    with db.tx(conn):
+        db.kv_set(conn, "shortlist_last_check", db.iso(now_fn()))
+    if todo:
+        db.event(conn, "shortlist", f"shortlist re-check after the daily search: {n} of {len(todo)} cars fetched")
     return n

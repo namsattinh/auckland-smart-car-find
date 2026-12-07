@@ -41,6 +41,7 @@ class Car {
     this.shortlisted = false,
     this.availability,
     this.lastCheckedLocal,
+    this.isNew = false,
   });
   final int id;
   final String name;
@@ -66,6 +67,7 @@ class Car {
   final bool shortlisted; // ticked into the Shortlist tab (server-side, shared by web and app)
   final String? availability; // Shortlist only: active | gone | unverified
   final String? lastCheckedLocal;
+  final bool isNew; // first seen in the latest daily search: shown in blue
 
   factory Car.fromJson(Map<String, dynamic> j) => Car(
     id: j['id'] as int,
@@ -92,27 +94,25 @@ class Car {
     shortlisted: (j['shortlisted'] ?? false) as bool,
     availability: j['availability'] as String?,
     lastCheckedLocal: j['last_checked_local'] as String?,
+    isNew: (j['is_new'] ?? false) as bool,
   );
 
   /// Everything the card shows; used to skip rebuilding cards that did not change.
   String get signature =>
       '$id|$name|$year|$odometerKm|$fuel|$priceNzd|$priceIncludesOrc|$orcNzd|$classification|'
-      '${uncertainties.join(',')}|$score|$completeness|${sourceName ?? source}|${matchedSearches.join(',')}|$status|$statusReason';
+      '${uncertainties.join(',')}|$score|$completeness|${sourceName ?? source}|${matchedSearches.join(',')}|$status|$statusReason|$isNew';
 }
 
 class ShortlistInfo {
-  ShortlistInfo(this.items, this.checkEveryHours, this.lastCheckLocal);
+  ShortlistInfo(this.items, this.nextCheckLocal, this.lastCheckLocal);
   final List<Car> items;
-  final String checkEveryHours;
+  final String? nextCheckLocal; // re-checked with the daily search only
   final String? lastCheckLocal;
-  factory ShortlistInfo.fromJson(Map<String, dynamic> j) {
-    final h = (j['check_every_hours'] as num?) ?? 3;
-    return ShortlistInfo(
-      [for (final c in (j['items'] as List? ?? const [])) Car.fromJson(c as Map<String, dynamic>)],
-      h == h.roundToDouble() ? h.round().toString() : h.toString(),
-      j['last_check_local'] as String?,
-    );
-  }
+  factory ShortlistInfo.fromJson(Map<String, dynamic> j) => ShortlistInfo(
+    [for (final c in (j['items'] as List? ?? const [])) Car.fromJson(c as Map<String, dynamic>)],
+    j['next_check_local'] as String?,
+    j['last_check_local'] as String?,
+  );
 }
 
 class SourceProgress {

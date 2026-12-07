@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.6.2 — 2026-12-07 (app + APK + web)
+- Shortlist cars are re-checked **only with the daily search** (owner request), inside the same job: the cars the
+  search itself did not check are fetched once through their known link. The 3-hourly check and
+  `ACF_SHORTLIST_CHECK_HOURS` are removed. The Shortlist tab shows the last and next check.
+- **New cars in blue** (owner request): a car first seen in the latest daily (full) search is shown with a light-blue
+  card, blue border, blue title and a "NEW" badge; the Cars header says how many are new. Cars seen before keep the
+  normal colour. API: `is_new` on car lists (`first_seen_at >= start of the latest full search`).
+
 ## v3.6.1 — 2026-12-07 (app + APK + web)
 - Shortlist now **moves** cars (owner request): a ticked car leaves the Cars / My Search lists and appears only in the
   Shortlist tab. In the Shortlist tab each car has a selection box, with **Select all** and a **Delete** button that
@@ -10,9 +18,8 @@
 - **Shortlist** (owner request; Vietnamese "Xe đã chọn"): every car card in Cars and My Search has a tick box; a ticked
   car is kept in the new **Shortlist** tab. The list is stored on the server (table `shortlist`, migration 0011,
   additive), so the web and the Android app share it (at most 100 cars).
-- The worker re-checks shortlisted cars through their known link when the last check is older than
-  `ACF_SHORTLIST_CHECK_HOURS` (default 3 h), at most every 15 minutes, only when no other job runs; no discovery, no
-  e-mail. Cars known to be sold are not fetched again; Trade Me alert cars keep their last state (never requested).
+- The worker re-checks shortlisted cars through their known link (changed in v3.6.2: daily search only); no
+  discovery, no e-mail. Cars known to be sold are not fetched again; Trade Me alert cars keep their last state (never requested).
 - A shortlisted car that is sold or leaves the results stays in the Shortlist, labelled "Still advertised",
   "No longer available (sold or removed)" or "Could not be checked last time", until the viewer unticks it.
 - API: `GET /api/v1/shortlist`, `PUT|DELETE /api/v1/shortlist/{id}` (public like the filters, rate-limited);

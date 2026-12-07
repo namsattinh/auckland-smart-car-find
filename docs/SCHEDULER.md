@@ -56,8 +56,12 @@ The worker (`acf-worker`, systemd `Restart=always`) wakes every 15 s and runs `W
 
 All of these behaviours are covered in `backend/tests/test_worker.py`, using a simulated clock.
 
-## Shortlist re-check (v3.6.0)
-Each worker tick also calls `Worker.check_shortlist()`: at most every 15 minutes, and only when no job is queued or
-running, it re-checks the shortlisted cars whose last check is older than `ACF_SHORTLIST_CHECK_HOURS` (default 3 h)
-through their known link (`pipeline.revalidate_listings(..., fast=True)`). Sold/expired/withdrawn cars are not fetched
-again; sources that cannot be re-checked (Trade Me alert e-mails) are skipped. No discovery, never an e-mail.
+## Shortlist re-check (v3.6.2: daily search only)
+Inside the daily (scheduled or forced full) search job, after `run_collection`, `shortlist.check()` re-checks the
+shortlisted cars the search did not check since it started, through their known link
+(`pipeline.revalidate_listings(..., fast=True)`). Sold/expired/withdrawn cars are not fetched again; sources that
+cannot be re-checked (Trade Me alert e-mails) are skipped. No other periodic shortlist check; never an extra e-mail.
+
+## New cars (v3.6.2)
+`/cars` and `/mysearch` flag `is_new` when the listing's `first_seen_at` is at or after the start of the latest
+successful full search (`pipeline.last_full_search_started`); the app shows those cards in blue with a "NEW" badge.

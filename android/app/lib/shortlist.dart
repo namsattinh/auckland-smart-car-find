@@ -287,12 +287,15 @@ class _ShortlistTabState extends State<ShortlistTab> {
             child: Text(
               L.t(
                 'Tick a car in the results to move it here; tick cars here and press Delete to move them back. '
-                    'Availability is re-checked about every '
-                    '${info.checkEveryHours} h${info.lastCheckLocal == null ? '' : ' (last: ${info.lastCheckLocal})'}.',
+                    'Availability is re-checked with each daily search'
+                    '${info.lastCheckLocal == null ? '' : ' (last: ${info.lastCheckLocal})'}'
+                    '${info.nextCheckLocal == null ? '' : ' · next: ${info.nextCheckLocal}'}.',
                 'Tích xe trong kết quả để chuyển vào đây; tích xe ở đây rồi nhấn Delete để chuyển về chỗ cũ. '
-                    'Tình trạng còn bán được kiểm tra lại khoảng mỗi '
-                    '${info.checkEveryHours} giờ${info.lastCheckLocal == null ? '' : ' (gần nhất: ${info.lastCheckLocal})'}.',
+                    'Tình trạng còn bán được kiểm tra cùng lần quét hằng ngày'
+                    '${info.lastCheckLocal == null ? '' : ' (gần nhất: ${info.lastCheckLocal})'}'
+                    '${info.nextCheckLocal == null ? '' : ' · lần tới: ${info.nextCheckLocal}'}.',
               ),
+              key: const Key('sl-note'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),

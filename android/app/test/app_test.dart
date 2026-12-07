@@ -219,8 +219,9 @@ class FakeServer {
                   'last_checked_local': '2026-12-07 15:00 NZDT',
                 },
           ],
-          'check_every_hours': 3,
-          'last_check_local': '2026-12-07 15:00 NZDT',
+          'checked_with_daily_search': true,
+          'next_check_local': '2026-12-08 08:00 NZDT',
+          'last_check_local': '2026-12-07 08:00 NZDT',
         }),
         200,
       );
@@ -1599,6 +1600,46 @@ void main() {
     await t.tap(find.byKey(const Key('tab-shortlist')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('sl-empty')), findsOneWidget);
+  });
+
+  testWidgets('cars first seen in the latest daily search are shown in blue with a NEW badge', (t) async {
+    tall(t);
+    final s = FakeServer();
+    s.potential = [
+      {
+        'id': 9,
+        'name': 'Kia Niro Hybrid',
+        'year': 2020,
+        'odometer_km': 50000,
+        'fuel': 'Hybrid',
+        'price_nzd': 26500,
+        'url': 'https://synthetic.acf.test/car/9/x',
+        'verified_at': '2026-12-01T18:00:00Z',
+        'classification': 'potential',
+        'is_new': true,
+      },
+    ];
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('new-9')), findsOneWidget);
+    expect(find.byKey(const Key('new-1')), findsNothing); // seen before: normal colour
+    expect(find.text('NEW'), findsOneWidget);
+    expect(find.text('1 new in the latest daily search (blue)'), findsOneWidget);
+    expect(t.widget<Card>(find.byKey(const Key('new-9'))).color, Colors.blue.shade50);
+  });
+
+  testWidgets('Shortlist says it is re-checked with the daily search', (t) async {
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('tab-shortlist')));
+    await t.pumpAndSettle();
+    expect(
+      find.textContaining(
+        're-checked with each daily search (last: 2026-12-07 08:00 NZDT) · next: 2026-12-08 08:00 NZDT',
+      ),
+      findsOneWidget,
+    );
   });
 }
 

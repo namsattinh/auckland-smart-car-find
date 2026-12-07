@@ -126,6 +126,7 @@ class Worker:
                     self.conn, self.s, self.providers, now_fn=self.now, job_progress=prog, extra_tracked=extra_tracked
                 )
             else:
+                started = self.now()
                 run_id = pipeline.run_collection(
                     self.conn,
                     self.s,
@@ -136,6 +137,14 @@ class Worker:
                     job_progress=prog,
                     extra_tracked=extra_tracked,
                 )
+                # Shortlist (owner 2026-12-07): checked only with the daily search, inside the same job (one heavy
+                # job at a time); cars the search already checked are not fetched twice
+                try:
+                    from acf import shortlist
+
+                    shortlist.check(self.conn, self.s, self.providers, started, self.now)
+                except Exception:
+                    log.exception("shortlist re-check failed")
             st = self.conn.execute("SELECT status, error FROM collection_runs WHERE id=?", (run_id,)).fetchone()
             with db.tx(self.conn):
                 self.conn.execute(
@@ -383,16 +392,6 @@ class Worker:
             return None
         return jid
 
-    # ---- shortlist re-check --------------------------------------------------------------------------
-    def check_shortlist(self) -> int:
-        """Every few hours (ACF_SHORTLIST_CHECK_HOURS): re-check the shortlisted cars through their known link, only
-        when no other job runs (one heavy job at a time). No discovery, never an email."""
-        from acf import shortlist
-
-        if self.conn.execute("SELECT 1 FROM scheduled_jobs WHERE status IN ('queued','running')").fetchone():
-            return 0
-        return shortlist.check(self.conn, self.s, self.providers, self.now)
-
     def tick(self) -> None:
         self.process_manual()
         try:
@@ -403,10 +402,6 @@ class Worker:
             self.poll_mail()
         except Exception:
             log.exception("mail poll failed")
-        try:
-            self.check_shortlist()
-        except Exception:
-            log.exception("shortlist re-check failed")
 
 
 def main() -> None:  # pragma: no cover - exercised on the VM
