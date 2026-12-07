@@ -3,6 +3,12 @@
 Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. Detailed history: `PROJECT_HANDOVER.md`,
 `CHANGELOG.md`; full implementation description: `docs/ACF_cach_hoat_dong_latest.txt`.
 
+## v3.4.1 (2026-12-07, Claude; server-only, no APK — app stays 3.4.0)
+- Owner reported "Refresh Now thất bại: Máy chủ không phản hồi". Cause: the re-filter re-read all advert text and
+  committed per listing, exceeding the app's 20 s timeout on the 1-OCPU VM. Fix: `reevaluate_all(fast=True)` re-uses
+  stored `vehicle_specifications` evidence and commits per 500 rows (identical results, ~26x faster). Collections
+  keep the full evaluation.
+
 ## v3.4.0 (2026-12-07, Claude; owner requested app changes, so an APK is built)
 - Evoque size rule dropped (matching + app filter + guide); ORC wording; Confirmed/Potential totals; scrolling filter
   summary; instant Refresh Now (re-filter only) with a success/failure message; update banner when the app opens;
