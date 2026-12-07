@@ -194,3 +194,15 @@ confirmed/potential and never emailed. It appears in the app's labelled "Still t
 evaluated, is not rejected for a stable reason under the current filter, and was verified active within
 `ACF_UNVERIFIED_KEEP_DAYS` (default 7). A later successful check returns it to the normal lists; sold/expired/withdrawn
 retires it.
+
+## Facts the server finds by itself (owner 2026-12-07)
+When an advert does not state the engine size or the seat count, the server fills them in this order, never guessing:
+1. the car's own advert (title, grade, specification fields);
+2. curated model-code facts in the Vehicle Knowledge Database (`specs`: powertrain, engine_cc, seats, cited source);
+3. **learned facts** (`acf/learning.py`, table `learned_specs`): after every scheduled collection the server reads the
+   adverts it has already collected (no website is opened, no search engine) and, per make + model + year +
+   powertrain, stores a value that adverts from **at least two different sources** state with **no advert stating
+   another value** (engine size compared as the nominal litres; the smallest exact cc is kept). A later contradiction
+   turns it into `conflict` and it is no longer used. Equipment (ACC, BSM, AEB, touchscreen) is never learned this way
+   because it varies per grade and per car; it needs the car's own advert or exact-variant knowledge.
+The diagnostic `acf gaps` (deploy workflow action `gaps`) reports the learned/conflict counts.

@@ -15,7 +15,7 @@ from dataclasses import asdict
 from datetime import datetime, timedelta
 from importlib import resources
 
-from acf import db, dedup, equipment, filters, knowledge, matching
+from acf import db, dedup, equipment, filters, knowledge, learning, matching
 from acf.config import Settings
 from acf.http import PoliteClient, RobotsDisallowed
 from acf.providers.base import ListingRef, PageOutcome, PageResult, Provider
@@ -290,6 +290,18 @@ def evaluate_listing(
             (lid, json.dumps([v["id"] for v in vm.variants]), vm.confidence, vm.method, now_s),
         )
         conn.execute("UPDATE vehicle_listings SET identification_confidence=? WHERE id=?", (vm.confidence, lid))
+    # Title + grade only: dealer descriptions carry boilerplate such as "service across hybrid, PHEV, SUV ... vehicles".
+    text = " ".join(x for x in (r["title"], r["variant"]) if x)
+    pt = knowledge.classify_powertrain(r["make"], r["model"], r["year"], text, r["fuel"])
+    # what the listing does not state is taken from sourced model-code facts (knowledge "specs"), never guessed
+    spec = knowledge.specs(r["make"], r["model"], r["year"], r["variant"], pt[0])
+    engine_cc = r["engine_cc"] or filters.engine_cc(r["title"], r["variant"])
+    seat_n = filters.seats(r["body"], r["title"], r["variant"])
+    learned = learning.lookup(conn, r["make"], r["model"], r["year"], pt[0]) if engine_cc is None or seat_n is None else {}
+    if engine_cc is None:
+        engine_cc = spec["engine_cc"][0] if "engine_cc" in spec else learned.get("engine_cc")
+    if seat_n is None:
+        seat_n = spec["seats"][0] if "seats" in spec else learned.get("seats")
     mi = matching.MatchInput(
         status=r["status"],
         verified_at=db.parse_iso(r["verified_at"]),
@@ -312,14 +324,12 @@ def evaluate_listing(
         evidence=evs,
         reliability=(knowledge.characteristics(vm).get(("reliability", "assessment")) or {}).get("value"),
         colour=r["colour"],
-        seats=filters.seats(r["body"], r["title"], r["variant"]),
+        seats=seat_n,
         origin=filters.origin(r["make"]),
-        engine_cc=r["engine_cc"] or filters.engine_cc(r["title"], r["variant"]),
+        engine_cc=engine_cc,
         filters=filters.load(us.get("filters_json"), s.min_year),
     )
-    # Title + grade only: dealer descriptions carry boilerplate such as "service across hybrid, PHEV, SUV ... vehicles".
-    text = " ".join(x for x in (r["title"], r["variant"]) if x)
-    mi.powertrain, mi.powertrain_note, _src = knowledge.classify_powertrain(r["make"], r["model"], r["year"], text, r["fuel"])
+    mi.powertrain, mi.powertrain_note, _src = pt
     mi.dims = knowledge.dimensions(r["make"], r["model"], r["year"], r["variant"])
     mi.size, mi.size_note = knowledge.size_vs_reference(mi.dims)
     mi.reference = knowledge.reference_vehicle()
@@ -410,6 +420,7 @@ def apply_new_knowledge(conn: sqlite3.Connection, s: Settings, providers: list[P
     mark = f"{__version__}:{hashlib.sha256(raw).hexdigest()[:16]}"
     if db.kv_get(conn, "knowledge_applied") == mark:
         return False
+    learning.learn(conn, db.iso(now))  # learned model facts are available at once, not only after the next search
     reevaluate_all(conn, s, providers, now, None)
     with db.tx(conn):
         db.kv_set(conn, "knowledge_applied", mark)
@@ -650,6 +661,11 @@ def _run_sources(conn, s: Settings, providers: list[Provider], run_id: int, now_
 
 def _finish_run(conn, s, providers, run_id, now_fn, prog, results, errors, t0, kind_label) -> None:
     prog.phase("evaluating")
+    # learn model facts (engine size, seats) from all collected adverts first, so they apply in this same run
+    try:
+        log.info("learned specs: %s", learning.learn(conn, db.iso(now_fn())))
+    except Exception:  # noqa: BLE001 - learning is an aid; a failure never blocks the collection
+        log.exception("learning model facts failed")
     counts = reevaluate_all(conn, s, providers, now_fn(), run_id)
     lists = current_lists(conn, s, now_fn(), include_synthetic=any(p.synthetic for p in providers))
     ok = sum(1 for _p, st, _e, _x in results if st == "succeeded")

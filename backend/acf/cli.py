@@ -167,7 +167,9 @@ def potential_gaps(conn) -> dict:
         g["cars"] += 1
         g["open"].update(unc)
     top = sorted(groups.items(), key=lambda kv: -kv[1]["cars"])
+    learned = {r[0]: r[1] for r in conn.execute("SELECT status, COUNT(*) FROM learned_specs GROUP BY status")}
     return {
+        "learned_specs": learned,
         "potential": len(rows),
         "open_items": items.most_common(),
         "groups": [{"vehicle": k, "cars": g["cars"], "open": dict(g["open"])} for k, g in top],

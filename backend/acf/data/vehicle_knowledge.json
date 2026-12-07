@@ -1375,6 +1375,13 @@
     "wheelbase_mm": 2640,
     "source": "toyota-jp-chr-zyx10-201805",
     "evidence": "型式 DAA-ZYX10 全長×全幅×全高 4360×1795×1550mm ホイールベース 2640mm"
+   },
+   "specs": {
+    "powertrain": "FULL_HEV",
+    "engine_cc": 1797,
+    "seats": 5,
+    "source": "toyota-jp-chr-zyx10-201805",
+    "evidence": "Toyota C-HR G, 型式 DAA-ZYX10 (the hybrid model code): 乗車定員 5名; エンジン型式 2ZR-FXE; 総排気量 1797cc."
    }
   },
   {
@@ -1654,6 +1661,25 @@
     "wheelbase_mm": 2600,
     "source": "toyota-jp-corolla-fielder-e160-202109",
     "evidence": "Official Toyota Japan 2022 specification table: Corolla Fielder overall length 4,400 mm; wheelbase 2,600 mm. Hybrid 2WD is listed in the same specification table."
+   }
+  },
+  {
+   "id": "specs-toyota-corolla-fielder-e160-hybrid",
+   "make": "Toyota",
+   "model": "Corolla",
+   "generation": "Corolla Fielder E160 hybrid (NKE165G), listed as model 'Corolla' with grade 'Fielder ...'",
+   "market": "any",
+   "year_from": 2013,
+   "year_to": 2025,
+   "match_regex": "fielder",
+   "body": "Station wagon",
+   "equipment": {},
+   "specs": {
+    "powertrain": "FULL_HEV",
+    "engine_cc": 1496,
+    "seats": 5,
+    "source": "toyota-jp-corolla-fielder-e160-202109",
+    "evidence": "Spec table: 乗車定員 5 名; hybrid engine 型式 1NZ-FXE; 総排気量 1.496 L; hybrid 車両型式 6AA-NKE165G."
    }
   },
   {

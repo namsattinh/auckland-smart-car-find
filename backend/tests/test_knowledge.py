@@ -306,3 +306,15 @@ def test_sourced_fielder_renegade_and_haval_h6_dimensions_and_trim_evidence():
     ultra = knowledge.equipment(knowledge.match("GWM", "H6", 2023, "Ultra Hybrid", "NZ-new", data), data)
     assert all(ultra[f].state == "STANDARD" for f in ("touchscreen", "adaptive_cruise", "aeb"))
     assert ultra["blind_spot"].state == "UNKNOWN"
+
+
+def test_model_code_specs_fill_engine_size_and_seats_only_for_the_same_powertrain():
+    """Owner 2026-12-07: what the advert does not state is looked up in sourced model-code facts and stored."""
+    from acf import knowledge as k
+
+    chr_ = k.specs("Toyota", "C-HR", 2017, "HYBRID", "FULL_HEV")
+    assert chr_["engine_cc"][0] == 1797 and chr_["seats"][0] == 5 and chr_["engine_cc"][1] == "toyota-jp-chr-zyx10-201805"
+    assert k.specs("Toyota", "C-HR", 2017, "S-T", "NOT_HYBRID") == {}  # the 1.2 turbo petrol is not the hybrid
+    assert k.specs("Toyota", "Corolla", 2019, "Fielder Hybrid", "FULL_HEV")["engine_cc"][0] == 1496
+    assert k.specs("Toyota", "Corolla", 2019, "Touring Hybrid", "FULL_HEV") == {}  # other body/generation: not guessed
+    assert k.specs("Toyota", "C-HR", 2021, "HYBRID", "FULL_HEV") == {}  # outside the sourced years

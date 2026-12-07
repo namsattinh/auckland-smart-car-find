@@ -312,3 +312,55 @@ def test_new_knowledge_rescores_everything_once(conn, settings, provider, clock)
     assert pipeline.apply_new_knowledge(conn, settings, [provider], clock()) is False  # same knowledge: nothing to do
     db.kv_set(conn, "knowledge_applied", "old")
     assert pipeline.apply_new_knowledge(conn, settings, [provider], clock()) is True  # knowledge changed: once more
+
+
+def test_server_learns_model_facts_from_other_adverts_and_reuses_them(conn, settings, clock):
+    """Owner 2026-12-07: a fact stated consistently by adverts from >= 2 sources is stored and re-used for cars of the
+    same make/model/year/powertrain whose own advert is silent; a contradiction stops it being used."""
+    from acf import learning
+
+    site = SyntheticSite(
+        [
+            good_car("1", variant="Hybrid G 2.5 7 Seater", features=[]),
+            good_car("2", variant="Hybrid GX 2.5 7 Seater", features=[]),
+            good_car("3", variant="Hybrid G"),  # silent: no engine size, no seats
+        ]
+    )
+    run(conn, settings, [FixtureProvider(site)], clock)
+    for sid in ("other_dealer", "third"):
+        conn.execute(
+            "INSERT INTO listing_sources(id, name, base_url, integration, availability, permission_basis)"
+            " VALUES (?, ?, 'https://example.invalid', 'synthetic', 'working', 'test')",
+            (sid, sid),
+        )
+    # the synthetic adverts all state 1990 cc / 5 seats: set what each advert states for this test
+    conn.execute(
+        "UPDATE vehicle_listings SET engine_cc=2487, body='5 Doors, RV/SUV, 7 seats' WHERE source_listing_id IN ('1','2')"
+    )
+    conn.execute("UPDATE vehicle_listings SET engine_cc=NULL, body='RV/SUV' WHERE source_listing_id='3'")
+    conn.execute("UPDATE vehicle_listings SET source_id='other_dealer' WHERE source_listing_id='2'")
+    out = learning.learn(conn, "2026-12-02T00:00:00Z")
+    assert out["learned"] == 2
+    got = learning.lookup(conn, "Toyota", "RAV4", 2019, "FULL_HEV")
+    assert got == {"engine_cc": 2487, "seats": 7}
+    assert learning.lookup(conn, "Toyota", "RAV4", 2020, "FULL_HEV") == {}  # other year: not assumed
+    # the silent advert is now evaluated with the learned facts
+    lid = conn.execute("SELECT id FROM vehicle_listings WHERE source_listing_id='3'").fetchone()[0]
+    pipeline.evaluate_listing(conn, lid, settings, pipeline.user_settings(conn), clock(), None, "unknown")
+    unc = json.loads(
+        conn.execute("SELECT uncertainties_json FROM vehicle_matching_results WHERE listing_id=?", (lid,)).fetchone()[0]
+    )
+    assert "Engine size not verified" not in unc and "Seats not verified" not in unc
+    # a third source contradicting the engine size -> conflict, no longer used
+    conn.execute("UPDATE vehicle_listings SET source_id='third', engine_cc=1987 WHERE source_listing_id='3'")
+    learning.learn(conn)
+    assert learning.lookup(conn, "Toyota", "RAV4", 2019, "FULL_HEV") == {"seats": 7}
+
+
+def test_one_source_alone_teaches_nothing(conn, settings, clock):
+    from acf import learning
+
+    site = SyntheticSite([good_car("1"), good_car("2")])
+    run(conn, settings, [FixtureProvider(site)], clock)  # both adverts state 1990 cc / 5 seats, but one source
+    assert learning.learn(conn)["learned"] == 0
+    assert learning.lookup(conn, "Toyota", "RAV4", 2019, "FULL_HEV") == {}

@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.4.5 — 2026-12-07 (server-only, no APK)
+- **The server finds missing model facts by itself** (owner request): after each scheduled collection it learns engine
+  size and seat count per make/model/year/powertrain from the adverts it already holds (>= 2 sources agreeing, no
+  contradiction), stores them in `learned_specs` (migration 0010, additive) and re-uses them for every car whose advert
+  is silent, with no new search. Equipment is never learned this way (per-car).
+- Curated model-code `specs` in the Vehicle Knowledge Database (Toyota C-HR hybrid ZYX10: 1797 cc, 5 seats; Corolla
+  Fielder hybrid: 1496 cc, 5 seats; toyota.jp sources).
+
 ## v3.4.4 — 2026-12-07 (app + APK)
 - Filter defaults (owner): body styles RV/SUV + Station wagon; engine size 1.5 L or larger. A filter the owner already
   stored keeps its own values.

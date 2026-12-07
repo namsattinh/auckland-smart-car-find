@@ -69,6 +69,16 @@ def validate(data: dict) -> None:
                 raise KnowledgeError(f"{v['id']}: dimensions need a known source and evidence")
             if not (3000 <= int(dims.get("length_mm", 0)) <= 6000 and 2000 <= int(dims.get("wheelbase_mm", 0)) <= 3500):
                 raise KnowledgeError(f"{v['id']}: implausible dimensions")
+        sp = v.get("specs")
+        if sp:
+            if sp.get("source") not in sources or not sp.get("evidence"):
+                raise KnowledgeError(f"{v['id']}: specs need a known source and evidence")
+            if sp.get("powertrain") not in POWERTRAIN_CLASSES:
+                raise KnowledgeError(f"{v['id']}: specs need the powertrain they apply to")
+            if "engine_cc" in sp and not 600 <= int(sp["engine_cc"]) <= 7000:
+                raise KnowledgeError(f"{v['id']}: implausible engine_cc")
+            if "seats" in sp and not 2 <= int(sp["seats"]) <= 9:
+                raise KnowledgeError(f"{v['id']}: implausible seats")
         for c in v.get("characteristics", []):
             if c.get("source") not in sources or not c.get("value") or c.get("confidence") not in ("high", "medium", "low"):
                 raise KnowledgeError(f"{v['id']}: characteristic {c.get('key')} needs a known source, value and confidence")
@@ -169,6 +179,35 @@ def dimensions(
         return None
     # several entries (e.g. grade-specific): the smallest figures are used, never an optimistic one
     return min(found, key=lambda x: (x["wheelbase_mm"], x["length_mm"]))
+
+
+def specs(
+    make: str | None,
+    model: str | None,
+    year: int | None,
+    grade_text: str | None,
+    powertrain: str | None,
+    data: dict | None = None,
+) -> dict:
+    """Sourced model-code facts (engine_cc, seats) for cars whose listing does not state them (owner 2026-12-07:
+    "the server must look the information up and keep it"). Only entries for the car's own powertrain apply (a C-HR
+    hybrid is 1797 cc, a C-HR petrol is not). Conflicting entries: the smaller engine (never optimistic for the
+    'at least' rule) and no seat count."""
+    data = data or load()
+    if not (make and model and year and powertrain):
+        return {}
+    vm = match(make, model, year, grade_text, "any", data)
+    found = [v["specs"] | {"variant_id": v["id"]} for v in vm.variants if (v.get("specs") or {}).get("powertrain") == powertrain]
+    out: dict = {}
+    ccs = [x for x in found if "engine_cc" in x]
+    if ccs:
+        best = min(ccs, key=lambda x: int(x["engine_cc"]))
+        out["engine_cc"] = (int(best["engine_cc"]), best["source"], best["evidence"], best["variant_id"])
+    seats = {int(x["seats"]) for x in found if "seats" in x}
+    if len(seats) == 1:
+        x = next(x for x in found if "seats" in x)
+        out["seats"] = (seats.pop(), x["source"], x["evidence"], x["variant_id"])
+    return out
 
 
 def size_vs_reference(dims: dict | None, data: dict | None = None) -> tuple[str, str]:
