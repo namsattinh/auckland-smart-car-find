@@ -3,6 +3,12 @@
 Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. Detailed history: `PROJECT_HANDOVER.md`,
 `CHANGELOG.md`; full implementation description: `docs/ACF_cach_hoat_dong_latest.txt`.
 
+## v3.4.4 (2026-12-07, Claude; app change, APK built)
+- Defaults RV/SUV + Station wagon, engine ≥ 1.5 L; Save button (server-side saved filter, re-applied at app start);
+  km shown as "000 km". v3.4.3 (server-only): `gaps` diagnostic + full re-score at worker start when knowledge changes.
+- Production gaps (2026-12-07): 48 potential; open items: touchscreen 44, BSM 40, AEB 36, ACC 31, engine size 28,
+  seats 25, hybrid type 11, colour 7. Largest group: Toyota C-HR 2017 Hybrid (7 cars). Next: extend the knowledge DB.
+
 ## v3.4.2 (2026-12-07, Claude; app change, APK built)
 - Refresh Now button: "Running…" while running, then "Refresh Now" + "Finished" below it; hint/coverage texts shortened.
 

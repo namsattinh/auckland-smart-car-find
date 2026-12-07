@@ -17,7 +17,7 @@ Owner-adjustable rules come from the Cars-tab filter (`acf/filters.py`, stored i
 changed with the app's **Update** button). Defaults are shown in brackets.
 1. **Availability:** `active` and verified within `ACF_VERIFY_MAX_AGE_HOURS` (26). Sold/expired/withdrawn → rejected.
 2. **Region:** Auckland (fixed). Unknown → unverified; elsewhere → rejected.
-3. **Body** [Hatchback, Station wagon, RV/SUV]. Choices: RV/SUV, station wagon, hatchback, sedan, coupe,
+3. **Body** [RV/SUV, Station wagon] (default since 2026-12-07; was + Hatchback). Choices: RV/SUV, station wagon, hatchback, sedan, coupe,
    convertible, people mover, ute, van. Unknown body → potential (an unknown body whose size is evidenced as ≥ Evoque
    counts as RV/SUV when RV/SUV is selected).
    **Size: no longer a condition (owner decision 2026-12-07).** The former "at least Evoque" rule (length ≥ 4355 mm
@@ -46,7 +46,7 @@ changed with the app's **Update** button). Defaults are shown in brackets.
 11. **Country of origin** [Europe (EU + UK), Japan, Korea; choices also Americas, China] — the brand's home region
     (`filters.origin`, a fixed make → region table; ownership changes such as Volvo/Geely do not change the region;
     MG = China). A make missing from the table → "Country of origin not verified" (potential); other region → rejected.
-12. **Engine size** [2.0 L] — a single choice (1.0 … 4.0 L or Any); a car qualifies when its nominal size
+12. **Engine size** [1.5 L] (default since 2026-12-07; was 2.0 L) — a single choice (1.0 … 4.0 L or Any); a car qualifies when its nominal size
     (cc / 1000 rounded to 0.1, so 1998 cc and 1990 cc = 2.0 L) is ≥ the choice. Read only from the listing itself
     (engine field "1798 cc", or "2.0P", "1.5PEH", "2.4D", "2.5 PETROL" in the title/grade; Mazda grade codes such as
     "20S" are not read). Not stated → "Engine size not verified" (potential); smaller → rejected. Not applied to

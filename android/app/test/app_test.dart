@@ -62,8 +62,10 @@ class FakeServer {
   };
   List<Map<String, dynamic>> searches = [];
   int nextSearchId = 1;
+  Map<String, dynamic>? savedFilters; // v3.4.4: the filter kept with Save
   Map<String, dynamic> filtersOut() => {
     'filters': filters,
+    'saved': savedFilters,
     'defaults': {
       'bodies': ['hatchback', 'station_wagon', 'suv'],
       'min_size': 'evoque',
@@ -259,7 +261,9 @@ class FakeServer {
       case 'GET /filters':
         return http.Response(jsonEncode(filtersOut()), 200);
       case 'PUT /filters':
-        filters = Map<String, dynamic>.from((jsonDecode(req.body) as Map)['filters'] as Map);
+        final pb = jsonDecode(req.body) as Map;
+        filters = Map<String, dynamic>.from(pb['filters'] as Map);
+        if (pb['save'] == true) savedFilters = Map<String, dynamic>.from(filters);
         jobStatus = 'running';
         return http.Response(jsonEncode({...filtersOut(), 'reevaluated_in_s': 0.4, 'job': job()}), 200);
       case 'GET /catalog':
@@ -776,6 +780,39 @@ void main() {
     expect(f['km_from'], 0);
     expect(find.byKey(const Key('job-progress')), findsOneWidget);
     expect(find.textContaining('re-filtered in 0.4 s'), findsOneWidget);
+    s.jobStatus = 'succeeded';
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('filters: Save keeps the filter and it is used again when the app opens', (t) async {
+    tall(t);
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('filters')));
+    await t.pumpAndSettle();
+    // km shown as "100" + "000 km" (owner 2026-12-07: no "thousand")
+    expect(find.text('000 km'), findsOneWidget);
+    expect(find.text('km'), findsOneWidget); // Min: 0 km
+    await t.ensureVisible(find.byKey(const Key('f-save')));
+    await t.tap(find.byKey(const Key('f-save')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    expect(s.savedFilters, isNotNull);
+    expect(find.textContaining('Filter saved'), findsOneWidget);
+    s.jobStatus = 'succeeded';
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
+    // another device/app version changed the active filter; opening the app restores the saved one
+    s.filters = {
+      ...s.filters,
+      'fuels': ['PETROL'],
+    };
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    expect(s.filters['fuels'], ['HEV', 'PHEV']);
     s.jobStatus = 'succeeded';
     await t.pump(const Duration(seconds: 3));
     await t.pumpAndSettle();

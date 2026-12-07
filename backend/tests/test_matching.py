@@ -87,10 +87,20 @@ def test_location_filter():
 def test_not_suv_rejected_but_7_seat_suv_model_accepted():
     only_suv = {**filters.defaults(), "bodies": ["suv"]}
     assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", filters=only_suv)).classification == "rejected"
-    # default bodies include hatchbacks; since 2026-12-07 no size rule (other filters, e.g. engine size, still apply)
-    assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", size="fail")).classification == "confirmed"
-    assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", size="unknown")).classification == "confirmed"
-    assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", engine_cc=1798)).classification == "rejected"
+    # since 2026-12-07 the default bodies are RV/SUV + Station wagon (no hatchback) and there is no size rule
+    assert matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius")).classification == "rejected"
+    hatch = {**filters.defaults(), "bodies": ["hatchback"]}
+    assert (
+        matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", size="fail", filters=hatch)).classification == "confirmed"
+    )
+    assert (
+        matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", engine_cc=1798, filters=hatch)).classification
+        == "confirmed"
+    )
+    assert (
+        matching.evaluate(mi(body="5 Doors, Hatchback", model="Prius", engine_cc=1197, filters=hatch)).classification
+        == "rejected"
+    )
     assert matching.evaluate(mi(body="People Mover", model="X-Trail")).classification == "confirmed"  # size evidenced
 
 
@@ -308,14 +318,16 @@ def test_origin_filter_default_eu_japan_korea():
 
 
 def test_engine_size_filter_single_choice_at_least():
-    """Owner request 2026-12-01: single engine-size choice (default 2.0 L); cars >= the choice qualify."""
+    """Owner request 2026-12-01: single engine-size choice (default 1.5 L since 2026-12-07); cars >= the choice qualify."""
     from acf import filters as f
 
     assert f.nominal_litres(1998) == 2.0 and f.nominal_litres(1990) == 2.0 and f.nominal_litres(1798) == 1.8
     assert matching.evaluate(mi(engine_cc=1987)).classification == "confirmed"  # sold as 2.0 L
     assert matching.evaluate(mi(engine_cc=2487)).classification == "confirmed"
-    r = matching.evaluate(mi(engine_cc=1598))
+    assert matching.evaluate(mi(engine_cc=1598)).classification == "confirmed"
+    r = matching.evaluate(mi(engine_cc=1598, filters={**f.defaults(), "engine_min_l": "2.0"}))
     assert r.classification == "rejected" and any("engine 1.6 L below 2.0 L" in x for x in r.reasons)
+    assert matching.evaluate(mi(engine_cc=1197)).classification == "rejected"  # below the 1.5 L default
     unk = matching.evaluate(mi(engine_cc=None))
     assert unk.classification == "potential" and "Engine size not verified" in unk.uncertainties
     assert matching.evaluate(mi(engine_cc=1598, filters={**f.defaults(), "engine_min_l": "1.6"})).classification == "confirmed"
@@ -332,7 +344,7 @@ def test_engine_size_filter_single_choice_at_least():
 
 def test_v330_size_rule_is_separate_and_legacy_filters_are_migrated():
     d = filters.defaults()
-    assert d["bodies"] == ["hatchback", "station_wagon", "suv"] and d["min_size"] == "any" and d["seats"] == ["5", "6", "7"]
+    assert d["bodies"] == ["suv", "station_wagon"] and d["min_size"] == "any" and d["seats"] == ["5", "6", "7"]
     # stored v3.2 default ("SUV or equivalent >= Evoque") -> the new default body styles, size rule kept;
     # every other stored setting (seats, price elsewhere) is preserved
     old = filters.load('{"bodies": ["suv_evoque"], "seats": ["5", "7"]}')
@@ -346,5 +358,5 @@ def test_v330_size_rule_is_separate_and_legacy_filters_are_migrated():
         filters.validate({"min_size": "huge"}, this_year=2026)
     big_wagon = mi(body="Station Wagon", model="Unknownwagon", size="pass")
     assert matching.evaluate(big_wagon).classification == "confirmed"
-    any_size = {**filters.defaults(), "min_size": "any"}
+    any_size = {**filters.defaults(), "min_size": "any", "bodies": ["hatchback", "station_wagon", "suv"]}
     assert matching.evaluate(mi(body="Hatchback", model="Swift", size="fail", filters=any_size)).classification == "confirmed"

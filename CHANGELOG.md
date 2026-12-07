@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.4.4 — 2026-12-07 (app + APK)
+- Filter defaults (owner): body styles RV/SUV + Station wagon; engine size 1.5 L or larger. A filter the owner already
+  stored keeps its own values.
+- New **Save** button in the filter: keeps the filter on the server (`PUT /filters` with `"save": true`, returned as
+  `saved` by `GET /filters`); whenever the app opens (also after an update) it re-applies the saved filter.
+  Update applies a filter without changing the saved one.
+- Kilometres shown as "100" + "000 km" (Min "0 km") instead of "nghìn km".
+
 ## v3.4.3 — 2026-12-07 (server-only, no APK)
 - New read-only diagnostic `acf gaps` (`acf-admin ci gaps`, deploy workflow action `gaps`): aggregate open items of
   potential matches per make/model/year/variant/fuel (no links, prices or personal data), so the Vehicle Knowledge

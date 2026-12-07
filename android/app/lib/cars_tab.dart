@@ -256,13 +256,25 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
         _fi = fi;
         _setDraft(fi.filters.copy());
       });
+      // owner 2026-12-07: when the app opens (also after an app update) the saved filter is used again
+      final saved = fi.saved;
+      if (saved != null && !saved.sameAs(fi.filters)) {
+        final applied = await widget.api.saveFilters(saved);
+        if (!mounted) return;
+        setState(() {
+          _fi = applied;
+          _setDraft(applied.filters.copy());
+          _filterMsg = L.t('Using your saved filter.', 'Đang dùng bộ lọc đã lưu.');
+        });
+        await _load();
+      }
     } on ApiException catch (e) {
       if (e.unauthorized) await widget.onUnauthorized();
       // an older server without /filters: the panel stays hidden
     }
   }
 
-  Future<void> _update() async {
+  Future<void> _update({bool keep = false}) async {
     final f = _draft!;
     final err = validateFilters(f, thisYear: DateTime.now().year);
     if (err != null) {
@@ -274,16 +286,21 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
       _filterMsg = null;
     });
     await _guard(() async {
-      final fi = await widget.api.saveFilters(f);
+      final fi = await widget.api.saveFilters(f, keep: keep);
       if (!mounted) return;
       setState(() {
         _fi = fi;
         _setDraft(fi.filters.copy());
         final secs = fi.reevaluatedInS?.toStringAsFixed(1);
-        _filterMsg = L.t(
-          'Saved. All stored listings were re-filtered${secs != null ? ' in $secs s' : ''} (no new search).',
-          'Đã lưu. Toàn bộ tin đã lưu được lọc lại${secs != null ? ' trong $secs giây' : ''} (không tìm xe mới).',
-        );
+        _filterMsg = keep
+            ? L.t(
+                'Filter saved: it is used again when the app opens or after an update.',
+                'Đã lưu bộ lọc: sẽ dùng lại khi mở app hoặc sau khi cập nhật.',
+              )
+            : L.t(
+                'Applied. All stored listings were re-filtered${secs != null ? ' in $secs s' : ''} (no new search).',
+                'Đã áp dụng. Toàn bộ tin đã lưu được lọc lại${secs != null ? ' trong $secs giây' : ''} (không tìm xe mới).',
+              );
       });
       await _load();
       if (fi.job != null && !fi.job!.finished) _startPolling(fi.job!);
@@ -341,7 +358,8 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             labelText: label,
             border: const OutlineInputBorder(),
             isDense: true,
-            suffixText: L.t('thousand km', 'nghìn km'),
+            // owner 2026-12-07: "000 km" instead of "thousand km" (Min shows 0 km)
+            suffixText: v == null ? null : (v == 0 ? 'km' : '000 km'),
           ),
           child: Text(v == null ? any : '${v ~/ 1000}', key: Key('$key-value')),
         ),
@@ -421,7 +439,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             onChanged: (v) => setState(() => f.engineMinL = v.isEmpty ? null : v.first),
           ),
           gap,
-          Text(L.t('Kms (thousand km)', 'Số km (nghìn km)'), style: Theme.of(context).textTheme.labelLarge),
+          Text(L.t('Kms', 'Số km'), style: Theme.of(context).textTheme.labelLarge),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -449,6 +467,15 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
                 child: Text(L.t('Defaults', 'Mặc định')),
               ),
               const Spacer(),
+              OutlinedButton.icon(
+                key: const Key('f-save'),
+                onPressed: (_savingFilters || (fi.saved != null && f.sameAs(fi.saved!)))
+                    ? null
+                    : () => _update(keep: true),
+                icon: const Icon(Icons.save_outlined),
+                label: Text(L.t('Save', 'Lưu')),
+              ),
+              const SizedBox(width: 8),
               FilledButton.icon(
                 key: const Key('f-update'),
                 onPressed: (!changed || _savingFilters) ? null : _update,
@@ -883,7 +910,7 @@ class _KmDialogState extends State<_KmDialog> {
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
       decoration: InputDecoration(
-        suffixText: L.t('thousand km', 'nghìn km'),
+        suffixText: '000 km',
         hintText: widget.allowAny ? L.t('Any', 'Bất kỳ') : '0',
         border: const OutlineInputBorder(),
       ),

@@ -174,3 +174,9 @@ The owner approves before any new APK build.
   horizontally at a readable speed when it does not fit).
 - Refresh Now only re-filters the data already on the server (latest daily search) with the current filter and returns
   at once ("server chỉ dựa vào thông tin trong phần Bộ lọc để lọc lại, rồi gửi về app"); no long wait.
+- Later the same day: default body styles "RV/SUV" and "Station wagon"; default engine size 1.5 L or larger; km shown
+  as "000 km" instead of "nghìn" (Min 0); a **Save** button keeps the filter, which the app re-applies when it is
+  opened again or after an update. Refresh Now button: "Running…" while running, then "Refresh Now" + "Finished".
+- Potential cars: the server must look up and store vehicle information (make/model/year/fuel) instead of leaving
+  items "not verified"; once complete and matching, the car moves to Confirmed (Vehicle Knowledge Database +
+  automatic full re-score when the knowledge changes).

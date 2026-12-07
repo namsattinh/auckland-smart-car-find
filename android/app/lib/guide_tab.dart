@@ -282,7 +282,7 @@ class _GuideTabState extends State<GuideTab> {
               key: const Key('guide-engine'),
             ),
             b(
-              '${L.t('Kilometres: from ', 'Số km: từ ')}${(f.kmFrom ?? 0) ~/ 1000}${L.t(' to ', ' đến ')}${f.kmTo == null ? any : '${f.kmTo! ~/ 1000}'}${L.t(' thousand km (required).', ' nghìn km (bắt buộc).')}',
+              '${L.t('Kilometres: from ', 'Số km: từ ')}${(f.kmFrom ?? 0) == 0 ? '0' : '${f.kmFrom! ~/ 1000} 000'}${L.t(' to ', ' đến ')}${f.kmTo == null ? any : '${f.kmTo! ~/ 1000} 000'}${L.t(' km (required).', ' km (bắt buộc).')}',
             ),
           ],
           p(

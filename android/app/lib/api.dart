@@ -273,7 +273,7 @@ class OwnerFilters {
     required this.kmFrom,
     required this.kmTo,
     this.origins = const ['EU', 'JP', 'KR'],
-    this.engineMinL = '2.0',
+    this.engineMinL = '1.5',
     this.minSize = 'any',
   });
   List<String> bodies;
@@ -298,7 +298,7 @@ class OwnerFilters {
     kmFrom: j['km_from'] as int?,
     kmTo: j['km_to'] as int?,
     origins: j.containsKey('origins') ? ((j['origins'] ?? []) as List).cast<String>().toList() : ['EU', 'JP', 'KR'],
-    engineMinL: j.containsKey('engine_min_l') ? j['engine_min_l']?.toString() : '2.0',
+    engineMinL: j.containsKey('engine_min_l') ? j['engine_min_l']?.toString() : '1.5',
     minSize: (j['min_size'] ?? 'any') as String,
   );
   Map<String, dynamic> toJson() => {
@@ -337,6 +337,7 @@ class FilterInfo {
   List<Choice> minSizes = const [];
   List<Choice> engineSizes = const [];
   final Map<String, dynamic> fixedRules;
+  OwnerFilters? saved; // owner 2026-12-07: the filter kept with Save (re-applied when the app opens)
   final RefreshJob? job; // the re-check queued by Update
   final double? reevaluatedInS;
   factory FilterInfo.fromJson(Map<String, dynamic> j) {
@@ -354,7 +355,8 @@ class FilterInfo {
       )
       ..origins = Choice.list(c['origins'])
       ..minSizes = Choice.list(c['min_sizes'])
-      ..engineSizes = Choice.list(c['engine_sizes']);
+      ..engineSizes = Choice.list(c['engine_sizes'])
+      ..saved = j['saved'] == null ? null : OwnerFilters.fromJson(j['saved'] as Map<String, dynamic>);
   }
 }
 
@@ -372,7 +374,7 @@ String? validateFilters(OwnerFilters f, {required int thisYear}) {
   if (f.kmFrom != null && f.kmTo != null && f.kmFrom! > f.kmTo!) {
     return L.t('Kms: "From" is above "To"', 'Km: Min lớn hơn Max');
   }
-  if (f.kmTo != null && f.kmTo! > 1000000) return L.t('Kms: at most 1000 thousand km', 'Km: tối đa 1000 nghìn km');
+  if (f.kmTo != null && f.kmTo! > 1000000) return L.t('Kms: at most 1000 000 km', 'Km: tối đa 1000 000 km');
   return null;
 }
 
@@ -698,8 +700,9 @@ class ApiClient {
       RefreshJob.fromJson((await _send('GET', '/refresh/$id')) as Map<String, dynamic>);
   Future<AboutInfo> about() async => AboutInfo.fromJson((await _send('GET', '/about')) as Map<String, dynamic>);
   Future<FilterInfo> filters() async => FilterInfo.fromJson((await _send('GET', '/filters')) as Map<String, dynamic>);
-  Future<FilterInfo> saveFilters(OwnerFilters f) async =>
-      FilterInfo.fromJson((await _send('PUT', '/filters', {'filters': f.toJson()})) as Map<String, dynamic>);
+  Future<FilterInfo> saveFilters(OwnerFilters f, {bool keep = false}) async => FilterInfo.fromJson(
+    (await _send('PUT', '/filters', {'filters': f.toJson(), if (keep) 'save': true})) as Map<String, dynamic>,
+  );
   Future<Catalog> catalog() async => Catalog.fromJson((await _send('GET', '/catalog')) as Map<String, dynamic>);
   Future<List<SavedSearch>> searches() async {
     final d = (await _send('GET', '/searches')) as Map<String, dynamic>;

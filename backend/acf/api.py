@@ -347,9 +347,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # ---- owner filter (Cars tab check-box lists + Update) ----------------------------------------
     def _filters_out(conn) -> dict:
         us = pipeline.user_settings(conn)
+        saved = db.kv_get(conn, "saved_filters")
         return {
             "filters": filters.load(us["filters_json"], s.min_year),
             "defaults": filters.defaults(s.min_year),
+            # owner 2026-12-07: the filter kept with Save; the app re-applies it when opened (survives app updates)
+            "saved": filters.load(json.dumps(saved), s.min_year) if saved else None,
             "choices": {
                 "bodies": [{"id": k, "label": v} for k, v in filters.BODIES.items()],
                 "min_sizes": [{"id": k, "label": v} for k, v in filters.MIN_SIZES.items()],
@@ -381,7 +384,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(422, f"invalid filter: {e}") from None
         with db.tx(conn):
             conn.execute("UPDATE user_settings SET filters_json=?, updated_at=? WHERE id=1", (json.dumps(f), db.now_iso()))
-            db.event(conn, "settings", f"filters updated by device {dev}: {json.dumps(f)}")
+            if body.get("save") is True:  # Save button: keep this filter for the next app start / update
+                db.kv_set(conn, "saved_filters", f)
+            db.event(
+                conn, "settings", f"filters {'saved' if body.get('save') is True else 'updated'} by device {dev}: {json.dumps(f)}"
+            )
         job = _refilter_now(conn, "Update")
         return {
             **_filters_out(conn),

@@ -70,7 +70,8 @@ ORIGINS: dict[str, str] = {
 ENGINE_SIZES: list[str] = ["1.0", "1.2", "1.3", "1.4", "1.5", "1.6", "1.8", "2.0", "2.2", "2.4", "2.5", "3.0", "3.5", "4.0"]
 
 
-DEFAULT_BODIES = ("hatchback", "station_wagon", "suv")
+DEFAULT_BODIES = ("suv", "station_wagon")  # owner 2026-12-07: RV/SUV + Station wagon
+LEGACY_DEFAULT_BODIES = ("hatchback", "station_wagon", "suv")
 
 
 def defaults(min_year: int = 2016) -> dict:
@@ -85,7 +86,7 @@ def defaults(min_year: int = 2016) -> dict:
         "km_from": 0,
         "km_to": 100_000,
         "origins": ["EU", "JP", "KR"],
-        "engine_min_l": "2.0",
+        "engine_min_l": "1.5",  # owner 2026-12-07 (was 2.0)
     }
 
 
@@ -104,7 +105,7 @@ def _legacy(f: dict) -> dict:
     bodies = f.get("bodies")
     if isinstance(bodies, list) and LEGACY_SUV_EVOQUE in bodies:
         if bodies == [LEGACY_SUV_EVOQUE]:
-            f["bodies"] = list(DEFAULT_BODIES)
+            f["bodies"] = list(LEGACY_DEFAULT_BODIES)
         else:
             f["bodies"] = list(dict.fromkeys("suv" if b == LEGACY_SUV_EVOQUE else b for b in bodies))
         f.setdefault("min_size", "evoque")

@@ -311,7 +311,7 @@ def test_about_lists_criteria_and_sources(settings, client, token):
     cr = j["criteria"]
     assert cr["region"] == "Auckland" and cr["max_price_nzd"] == 35000 and cr["default_max_price_nzd"] == 35000
     assert (
-        cr["filters"]["bodies"] == ["hatchback", "station_wagon", "suv"]
+        cr["filters"]["bodies"] == ["suv", "station_wagon"]
         and "all currently verified active matches" in cr["result_list_policy"]
     )
     assert cr["reference_vehicle"]["wheelbase_mm"] == 2660 and sum(cr["score_weights"].values()) == 100
@@ -322,8 +322,9 @@ def test_about_lists_criteria_and_sources(settings, client, token):
 
 def test_filters_defaults_update_persist_and_reapply(settings, client, token):
     j = client.get("/api/v1/filters", headers=H(token)).json()
+    assert j["saved"] is None
     assert j["filters"] == {
-        "bodies": ["hatchback", "station_wagon", "suv"],
+        "bodies": ["suv", "station_wagon"],
         "min_size": "any",
         "seats": ["5", "6", "7"],
         "year_from": 2016,
@@ -333,7 +334,7 @@ def test_filters_defaults_update_persist_and_reapply(settings, client, token):
         "km_from": 0,
         "km_to": 100000,
         "origins": ["EU", "JP", "KR"],
-        "engine_min_l": "2.0",
+        "engine_min_l": "1.5",
     }
     assert {c["id"] for c in j["choices"]["origins"]} == {"AMERICAS", "EU", "JP", "KR", "CN"}
     assert [c["id"] for c in j["choices"]["engine_sizes"]][:3] == ["1.0", "1.2", "1.3"]
@@ -366,3 +367,16 @@ def test_diagnostics_reports_sources_without_links_or_secrets(settings, client, 
     h = client.get("/api/v1/history", headers=H(token)).json()["runs"][0]
     assert h["started_local"].endswith(("NZDT", "NZST")) and h["finished_local"].endswith(("NZDT", "NZST"))
     assert client.get("/api/v1/diagnostics").status_code == 401
+
+
+def test_save_button_keeps_the_filter_for_the_next_app_start(settings, client, token):
+    """Owner 2026-12-07: Save keeps the filter on the server; GET /filters returns it as "saved" (survives updates)."""
+    f = client.get("/api/v1/filters", headers=H(token)).json()["filters"]
+    f2 = {**f, "bodies": ["suv"], "engine_min_l": "2.0"}
+    r = client.put("/api/v1/filters", json={"filters": f2}, headers=H(token)).json()
+    assert r["saved"] is None  # Update alone does not change the saved filter
+    r = client.put("/api/v1/filters", json={"filters": f2, "save": True}, headers=H(token)).json()
+    assert r["saved"]["bodies"] == ["suv"] and r["saved"]["engine_min_l"] == "2.0"
+    client.put("/api/v1/filters", json={"filters": f}, headers=H(token))
+    j = client.get("/api/v1/filters", headers=H(token)).json()
+    assert j["filters"]["bodies"] == f["bodies"] and j["saved"]["bodies"] == ["suv"]
