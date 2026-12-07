@@ -3,6 +3,14 @@
 Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. Detailed history: `PROJECT_HANDOVER.md`,
 `CHANGELOG.md`; full implementation description: `docs/ACF_cach_hoat_dong_latest.txt`.
 
+## v3.4.5 (2026-12-07, Claude; server-only)
+- Owner: the server (not Claude) must find missing model facts by itself. `acf/learning.py` + `learned_specs`
+  (migration 0010): engine size / seats per make|model|year|powertrain learned from collected adverts (>= 2 sources,
+  no contradiction) after each collection and at worker start after a release. Curated `specs` for C-HR / Fielder.
+- Production after deploy: learned 324, conflict 93, insufficient 1281; potential 48 -> 32; "Engine size not verified"
+  28 -> 10, "Seats not verified" 25 -> 6. Remaining open items are equipment (touchscreen 29, BSM 24, AEB 21, ACC 17)
+  which is per car/grade and is deliberately not learned. Owner asked Claude NOT to do manual research (quota).
+
 ## v3.4.4 (2026-12-07, Claude; app change, APK built)
 - Defaults RV/SUV + Station wagon, engine ≥ 1.5 L; Save button (server-side saved filter, re-applied at app start);
   km shown as "000 km". v3.4.3 (server-only): `gaps` diagnostic + full re-score at worker start when knowledge changes.
