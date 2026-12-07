@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.6.3 — 2026-12-07 (server + web, no APK)
+- Web loading screen: "Loading… / Đang tải…" with a spinner while the app (about 4 MB on the first visit) downloads,
+  instead of a blank page; removed on Flutter's first frame. Clear bilingual messages when the browser lacks
+  WebAssembly/WebGL (e.g. in-app browsers), when a file fails to download, or after 60 s, with a Reload link.
+
 ## v3.6.2 — 2026-12-07 (app + APK + web)
 - Shortlist cars are re-checked **only with the daily search** (owner request), inside the same job: the cars the
   search itself did not check are fetched once through their known link. The 3-hourly check and
