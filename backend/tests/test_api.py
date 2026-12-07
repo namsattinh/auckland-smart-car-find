@@ -26,24 +26,34 @@ def H(t):
     return {"Authorization": f"Bearer {t}"}
 
 
+# admin functions: always need an enrolled device token
 PRIVATE = [
-    ("get", "/api/v1/cars"),
     ("get", "/api/v1/settings"),
     ("put", "/api/v1/settings"),
-    ("post", "/api/v1/refresh"),
-    ("get", "/api/v1/history"),
     ("get", "/api/v1/emails"),
-    ("get", "/api/v1/providers"),
-    ("get", "/api/v1/refresh/x"),
-    ("get", "/api/v1/cars/1"),
     ("get", "/api/v1/research/backlog"),
     ("get", "/api/v1/knowledge/summary"),
-    ("get", "/api/v1/about"),
-    ("get", "/api/v1/filters"),
-    ("put", "/api/v1/filters"),
+    ("get", "/api/v1/diagnostics"),
+    ("get", "/api/v1/app/latest"),
+    ("post", "/api/v1/app/download-link"),
+    ("get", "/api/v1/trademe/missing-prices"),
+    ("put", "/api/v1/cars/1/owner-price"),
     ("get", "/api/v1/imports"),
     ("post", "/api/v1/imports"),
     ("delete", "/api/v1/imports/1"),
+    ("get", "/api/v1/me"),
+]
+# web version without login (owner 2026-12-07): open to anyone with the address
+PUBLIC = [
+    ("get", "/api/v1/cars"),
+    ("get", "/api/v1/filters"),
+    ("get", "/api/v1/catalog"),
+    ("get", "/api/v1/searches"),
+    ("get", "/api/v1/mysearch"),
+    ("post", "/api/v1/refresh"),
+    ("get", "/api/v1/history"),
+    ("get", "/api/v1/providers"),
+    ("get", "/api/v1/about"),
 ]
 
 
@@ -51,6 +61,24 @@ PRIVATE = [
 def test_private_endpoints_reject_unauthenticated(client, method, path):
     assert getattr(client, method)(path).status_code == 401
     assert getattr(client, method)(path, headers=H("wrong")).status_code == 401
+
+
+@pytest.mark.parametrize("method,path", PUBLIC)
+def test_public_web_endpoints_need_no_login(settings, client, method, path):
+    assert getattr(client, method)(path).status_code in (200, 202)
+    # a wrong/revoked token is still refused, so the phone app goes back to enrollment
+    assert getattr(client, method)(path, headers=H("wrong")).status_code == 401
+    import dataclasses
+
+    closed = TestClient(create_app(dataclasses.replace(settings, public_web=False)))
+    assert getattr(closed, method)(path).status_code == 401  # ACF_PUBLIC_WEB=false closes the web again
+
+
+def test_public_web_can_change_filters_but_not_see_tracking_links(settings, client, token):
+    f = client.get("/api/v1/filters").json()["filters"]
+    r = client.put("/api/v1/filters", json={"filters": f | {"bodies": ["suv"]}, "save": True})
+    assert r.status_code == 200 and r.json()["saved"]["bodies"] == ["suv"]
+    assert client.get("/api/v1/filters", headers=H(token)).json()["filters"]["bodies"] == ["suv"]  # same data as the app
 
 
 def test_health_is_public_and_has_no_secrets(client):
@@ -163,6 +191,14 @@ def test_refresh_flow_and_cars(settings, client, token):
     assert hist["kind"] == "scheduled"  # the re-filter adds no collection run
     detail = client.get(f"/api/v1/cars/{cars['cars'][0]['id']}", headers=H(token)).json()
     assert any(e["feature"] == "adaptive_cruise" and e["status"] == "confirmed" for e in detail["equipment"])
+    # web visitors (no login) see the same cars, but a Trade Me click-tracking link stays private
+    cid = cars["cars"][0]["id"]
+    with db.connect(settings.db_path) as c3:
+        c3.execute("UPDATE vehicle_listings SET url='https://link.mail.trademe.co.nz/ls/click?x=1' WHERE id=?", (cid,))
+    pub = {x["id"]: x for x in client.get("/api/v1/cars").json()["cars"]}
+    assert len(pub) == 2 and pub[cid]["url"] is None and all(x["url"] for i, x in pub.items() if i != cid)
+    assert client.get(f"/api/v1/cars/{cid}").json()["url"] is None
+    assert client.get(f"/api/v1/cars/{cid}", headers=H(token)).json()["url"].startswith("https://link.mail.trademe")
 
 
 def test_cars_api_returns_tracked_listings_after_temporary_source_failure(settings, client, token):
@@ -380,46 +416,6 @@ def test_save_button_keeps_the_filter_for_the_next_app_start(settings, client, t
     client.put("/api/v1/filters", json={"filters": f}, headers=H(token))
     j = client.get("/api/v1/filters", headers=H(token)).json()
     assert j["filters"]["bodies"] == f["bodies"] and j["saved"]["bodies"] == ["suv"]
-
-
-def test_accounts_login_remember_and_logout(settings, client, token):
-    """Owner 2026-12-07: web login page (username + password + remember me); Settings lists/creates accounts."""
-    assert client.get("/api/v1/accounts").status_code == 401  # private
-    r = client.post("/api/v1/accounts", json={"username": "owner", "password": "short"}, headers=H(token))
-    assert r.status_code == 422 and "at least 8" in r.json()["detail"]
-    r = client.post("/api/v1/accounts", json={"username": "owner", "password": "a-long-pass"}, headers=H(token))
-    assert r.status_code == 201 and r.json()["username"] == "owner"
-    assert (
-        client.post("/api/v1/accounts", json={"username": "OWNER", "password": "a-long-pass"}, headers=H(token)).status_code
-        == 422
-    )
-    lst = client.get("/api/v1/accounts", headers=H(token)).json()
-    assert [a["username"] for a in lst["accounts"]] == ["owner"] and "pw_hash" not in lst["accounts"][0]
-    # wrong password / unknown user -> 401, same message
-    assert client.post("/api/v1/auth/login", json={"username": "owner", "password": "nope-nope"}).status_code == 401
-    assert client.post("/api/v1/auth/login", json={"username": "ghost", "password": "a-long-pass"}).status_code == 401
-    # remember me: no expiry; without: a 12 h session
-    rem = client.post("/api/v1/auth/login", json={"username": "owner", "password": "a-long-pass", "remember": True}).json()
-    ses = client.post("/api/v1/auth/login", json={"username": "owner", "password": "a-long-pass"}).json()
-    assert rem["expires_at"] is None and ses["expires_at"] is not None
-    assert client.get("/api/v1/cars", headers=H(rem["token"])).status_code == 200
-    me = client.get("/api/v1/accounts", headers=H(rem["token"])).json()
-    assert me["current_account_id"] == lst["accounts"][0]["id"]
-    # an expired session is refused
-    c = db.connect(settings.db_path)
-    c.execute("UPDATE devices SET expires_at='2000-01-01T00:00:00Z' WHERE expires_at IS NOT NULL")
-    c.commit()
-    c.close()
-    assert client.get("/api/v1/cars", headers=H(ses["token"])).status_code == 401
-    # logout revokes only this browser's token
-    assert client.post("/api/v1/auth/logout", headers=H(rem["token"])).status_code == 200
-    assert client.get("/api/v1/cars", headers=H(rem["token"])).status_code == 401
-    assert client.get("/api/v1/cars", headers=H(token)).status_code == 200
-    # only hashes are stored
-    c = db.connect(settings.db_path)
-    stored = c.execute("SELECT pw_hash FROM accounts").fetchone()[0]
-    c.close()
-    assert stored.startswith("scrypt$") and "a-long-pass" not in stored
 
 
 def test_web_app_is_served_and_api_routes_win(settings, tmp_path):

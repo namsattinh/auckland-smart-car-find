@@ -35,6 +35,6 @@ const kServerKey = 'acf_server_url';
 const kDefaultServer = 'https://nst-nasdaq-scanner.duckdns.org/acf';
 
 /// The web version (owner 2026-12-07) is served by the same server at `host/acf/`: it talks to the server it was
-/// loaded from, shows a login page instead of the enrollment code, and has no APK update. Tests can switch it on.
+/// loaded from, needs no login (admin settings stay on the enrolled phone) and has no APK update. Tests can switch it on.
 bool webMode = kIsWeb;
 String get defaultServerUrl => kIsWeb ? '${Uri.base.origin}/acf' : kDefaultServer;

@@ -2,13 +2,14 @@
 
 ## v3.5.0 — 2026-12-07 (app + APK + web)
 - **Web version** (owner request) at `https://nst-nasdaq-scanner.duckdns.org/acf/`: the same Flutter app built for the
-  browser (`flutter build web --base-href /acf/`), served by the ACF API from the release's `web/` folder; it uses the
-  same server data and filters as the Android app.
-- **Accounts and login page:** username + password (scrypt hashes, migration 0011 additive). Login issues a device
-  token; "Remember me" keeps it (web: browser storage, phone: secure storage); without it the session ends after 12 h
-  and the token is not stored. Login attempts are rate-limited (20/hour per address).
-- **Settings → Accounts:** lists the existing accounts and creates new ones; Sign out revokes the session token.
-- The phone app also opens on the login page; "Use activation code" keeps the old enrolment path.
+  browser (`flutter build web --base-href /acf/`), served by the ACF API from the release's `web/` folder. **No login**
+  (owner decision): opening the address shows the Cars page at once; anyone with the address can view cars, change
+  and save the filter, use My Car Search, Refresh Now, History and the Guide. Same server data as the Android app.
+- Admin functions stay on the enrolled phone only (device token): e-mail recipients, daily time, automatic e-mail
+  switch, app updates, source diagnostics, owner-entered Trade Me prices, imports. Web Settings shows only the language.
+- Trade Me click-tracking links stay private: the server hides them from web visitors (the phone app still opens them).
+- Public changes are rate-limited (120 filter/search changes per hour per address; Refresh Now per address).
+  `ACF_PUBLIC_WEB=false` closes the web version again. A wrong or revoked token is still refused (phone re-enrols).
 - CI builds the web version; releases include it (debug `*.symbols` removed).
 
 ## v3.4.5 — 2026-12-07 (server-only, no APK)

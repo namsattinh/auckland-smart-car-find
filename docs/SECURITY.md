@@ -13,10 +13,13 @@
 | Database | Never exposed. Backups are local (0750), with gzip, SHA-256 and a restore drill. |
 | NASDAQ Scanner | Separate users, paths, units, port, DB, credentials and keys. The only shared change is the optional, owner-approved Caddy route. It is reversible (`acf_caddy_route.sh rollback`) and restores itself automatically if NASDAQ health fails. |
 
-## Accounts and web login (v3.5.0)
-- Accounts (`accounts` table) store only scrypt hashes (n=2^14, r=8, p=1, 16-byte salt); usernames 3–32 of
-  `[A-Za-z0-9._-]`, passwords ≥ 8 characters. Only an authenticated device/session can list or create accounts.
-- `POST /api/v1/auth/login` returns a device token (stored hashed like every device token). Without "Remember me" the
-  token expires after 12 h server-side and the client keeps it in memory only. `POST /api/v1/auth/logout` revokes it.
-- Login is rate-limited to 20 attempts per hour per client address; wrong username and wrong password give the same 401.
-- The web app is served with `X-Frame-Options: DENY`; API responses are `Cache-Control: no-store`.
+## Web version without login (v3.5.0, owner decision 2026-12-07)
+- `/acf/` serves the Flutter web build. Requests **without** a token are public visitors (`ACF_PUBLIC_WEB`, default
+  true): cars, car details, filters (read/update/save), catalog, My Car Search, Refresh Now (re-filter only), history,
+  providers and the Guide. Anyone with the address can change the shared filter, which also drives the daily e-mail.
+- Still token-only: settings (recipients, time, automatic e-mail), e-mail deliveries, diagnostics, research backlog,
+  knowledge summary, app update/download, Trade Me missing prices and owner prices, imports, `/me`.
+- A presented but wrong/revoked token gets 401 (no silent downgrade to public).
+- Trade Me click-tracking links (`link.mail.trademe.co.nz`) are replaced by `null` for public visitors.
+- Rate limits for public visitors: 120 filter/search changes per hour per client address; Refresh Now uses the
+  per-address refresh limit. The web is served with `X-Frame-Options: DENY`; API answers are `Cache-Control: no-store`.

@@ -126,6 +126,19 @@ class _MySearchTabState extends State<MySearchTab> {
   }
 
   Future<void> _open(Car c) async {
+    if (c.url.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            L.t(
+              'Trade Me alert links open only in the Android app.',
+              'Link từ email Trade Me chỉ mở được trong app Android.',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
     final ok = await widget.launcher.open(c.url);
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

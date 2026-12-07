@@ -164,12 +164,8 @@ class FakeServer {
     },
   ];
   String? latestApp = '3.3.2';
+  bool publicWeb = false; // v3.5.0 server: cars/filters/searches/refresh/history/guide need no login
   final requests = <http.Request>[];
-  final accounts = <Map<String, dynamic>>[
-    {'id': 1, 'username': 'owner', 'created_at': '2026-12-07T01:00:00Z', 'last_login_at': null},
-  ];
-  Map? lastLogin;
-  bool loggedOut = false;
 
   MockClient client() => MockClient((req) async {
     requests.add(req);
@@ -181,28 +177,10 @@ class FakeServer {
           ? http.Response(jsonEncode({'token': 'tok123'}), 200)
           : http.Response(jsonEncode({'detail': 'invalid or expired enrollment code'}), 400);
     }
-    if (path == '/auth/login') {
-      final b = jsonDecode(req.body) as Map;
-      lastLogin = b;
-      final ok = accounts.any((a) => a['username'] == b['username']) && b['password'] == 'secret-pass';
-      return ok
-          ? http.Response(jsonEncode({'token': 'tok123', 'username': b['username']}), 200)
-          : http.Response(jsonEncode({'detail': 'wrong username or password'}), 401);
-    }
-    if (req.headers['Authorization'] != 'Bearer tok123') {
+    const adminOnly = {'/settings', '/diagnostics', '/app/latest', '/app/download-link', '/trademe/missing-prices'};
+    final anonymousOk = publicWeb && req.headers['Authorization'] == null && !adminOnly.contains(path);
+    if (req.headers['Authorization'] != 'Bearer tok123' && !anonymousOk) {
       return http.Response(jsonEncode({'detail': 'authentication required'}), 401);
-    }
-    if (path == '/accounts' && req.method == 'GET') {
-      return http.Response(jsonEncode({'accounts': accounts, 'current_account_id': 1}), 200);
-    }
-    if (path == '/accounts' && req.method == 'POST') {
-      final b = jsonDecode(req.body) as Map;
-      accounts.add({'id': accounts.length + 1, 'username': b['username'], 'created_at': '2026-12-07T02:00:00Z'});
-      return http.Response(jsonEncode({'id': accounts.length, 'username': b['username']}), 201);
-    }
-    if (path == '/auth/logout') {
-      loggedOut = true;
-      return http.Response(jsonEncode({'signed_out': true}), 200);
     }
     final sm = RegExp(r'^/searches/(\d+)$').firstMatch(path);
     if (sm != null) {
@@ -546,8 +524,6 @@ void main() {
     final s = FakeServer();
     final store = MemoryTokenStore();
     await t.pumpWidget(appWith(s, store, FakeLauncher()));
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('use-code'))); // the phone opens with the login page; the code is one tap away
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('server')), 'https://example.test/acf');
     await t.enterText(find.byKey(const Key('code')), 'WRONG-CODE1');
@@ -1199,72 +1175,8 @@ void main() {
     await store.write(kTokenKey, 'revoked');
     await t.pumpWidget(appWith(s, store, FakeLauncher()));
     await t.pumpAndSettle();
-    expect(find.byKey(const Key('login-submit')), findsOneWidget); // back to the sign-in page
+    expect(find.text('Connect this phone'), findsOneWidget);
     expect(store.data[kTokenKey], isNull);
-  });
-
-  testWidgets('login page: wrong password, remember me, then the main page', (t) async {
-    final s = FakeServer();
-    final store = MemoryTokenStore();
-    await t.pumpWidget(appWith(s, store, FakeLauncher()));
-    await t.pumpAndSettle();
-    await t.enterText(find.byKey(const Key('login-user')), 'owner');
-    await t.enterText(find.byKey(const Key('login-pass')), 'wrong-pass');
-    await t.tap(find.byKey(const Key('login-submit')));
-    await t.pumpAndSettle();
-    expect(find.text('Wrong username or password.'), findsOneWidget);
-    await t.enterText(find.byKey(const Key('login-pass')), 'secret-pass');
-    await t.tap(find.byKey(const Key('login-submit')));
-    await t.pumpAndSettle();
-    expect(s.lastLogin!['remember'], isTrue); // "Remember me" is ticked by default
-    expect(store.data[kTokenKey], 'tok123'); // remembered: kept for the next visit
-    expect(find.text('Smart Car Finder - Cars'), findsOneWidget);
-  });
-
-  testWidgets('login without remember me keeps nothing for the next visit', (t) async {
-    final s = FakeServer();
-    final store = MemoryTokenStore();
-    await t.pumpWidget(appWith(s, store, FakeLauncher()));
-    await t.pumpAndSettle();
-    await t.enterText(find.byKey(const Key('login-user')), 'owner');
-    await t.enterText(find.byKey(const Key('login-pass')), 'secret-pass');
-    await t.tap(find.byKey(const Key('login-remember')));
-    await t.tap(find.byKey(const Key('login-submit')));
-    await t.pumpAndSettle();
-    expect(s.lastLogin!['remember'], isFalse);
-    expect(store.data[kTokenKey], isNull);
-    expect(find.text('Smart Car Finder - Cars'), findsOneWidget);
-  });
-
-  testWidgets('settings lists the accounts, creates a new one and signs out', (t) async {
-    tall(t);
-    final s = FakeServer();
-    final store = await signedIn();
-    await t.pumpWidget(appWith(s, store, FakeLauncher()));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Settings').last);
-    await t.pumpAndSettle();
-    await t.ensureVisible(find.byKey(const Key('accounts-card')));
-    expect(find.textContaining('owner'), findsWidgets);
-    await t.tap(find.byKey(const Key('account-new')));
-    await t.pumpAndSettle();
-    await t.enterText(find.byKey(const Key('new-user')), 'family');
-    await t.enterText(find.byKey(const Key('new-pass')), 'another-pass');
-    await t.enterText(find.byKey(const Key('new-pass2')), 'different');
-    await t.tap(find.byKey(const Key('new-save')));
-    await t.pumpAndSettle();
-    expect(find.text('The passwords do not match.'), findsOneWidget);
-    await t.enterText(find.byKey(const Key('new-pass2')), 'another-pass');
-    await t.tap(find.byKey(const Key('new-save')));
-    await t.pumpAndSettle();
-    expect(s.accounts.map((a) => a['username']), ['owner', 'family']);
-    expect(find.byKey(const Key('account-family')), findsOneWidget);
-    await t.ensureVisible(find.byKey(const Key('sign-out')));
-    await t.tap(find.byKey(const Key('sign-out')));
-    await t.pumpAndSettle();
-    expect(s.loggedOut, isTrue);
-    expect(store.data[kTokenKey], isNull);
-    expect(find.byKey(const Key('login-submit')), findsOneWidget);
   });
 
   testWidgets('cars: total number of confirmed and potential cars; filter summary is never cut', (t) async {
@@ -1536,5 +1448,50 @@ void main() {
     expect(find.text('You have the latest version.'), findsOneWidget);
     expect(find.byKey(const Key('app-update-button')), findsNothing);
     expect(find.byKey(const Key('app-update-check')), findsOneWidget);
+  });
+
+  testWidgets('web version: opens the main page at once (no login); settings keep only the language', (t) async {
+    tall(t);
+    webMode = true;
+    addTearDown(() => webMode = false);
+    final s = FakeServer()..publicWeb = true;
+    s.cars.add({
+      'id': 7,
+      'name': 'Toyota C-HR Hybrid',
+      'year': 2018,
+      'odometer_km': 70000,
+      'fuel': 'Hybrid',
+      'price_nzd': 24990,
+      'price_includes_orc': false,
+      'url': null, // a Trade Me tracking link: hidden by the server from web visitors
+      'verified_at': '2026-12-01T18:00:00Z',
+    });
+    final l = FakeLauncher();
+    final store = MemoryTokenStore();
+    await t.pumpWidget(appWith(s, store, l));
+    await t.pumpAndSettle();
+    expect(find.text('Smart Car Finder - Cars'), findsOneWidget);
+    expect(find.byKey(const Key('code')), findsNothing);
+    expect(find.text('Toyota RAV4 Hybrid X'), findsOneWidget);
+    expect(find.byKey(const Key('missing-prices')), findsNothing);
+    expect(s.requests.every((r) => r.headers['Authorization'] == null), isTrue);
+    expect(store.data.containsKey(kTokenKey), isFalse);
+    await t.tap(find.byKey(const Key('view-7')));
+    await t.pumpAndSettle();
+    expect(l.opened, isEmpty);
+    expect(find.text('Trade Me alert links open only in the Android app.'), findsOneWidget);
+    await t.tap(find.byKey(const Key('view-1')));
+    await t.pumpAndSettle();
+    expect(l.opened, ['https://synthetic.acf.test/car/1/x']);
+    await t.tap(find.text('Settings'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('web-settings-note')), findsOneWidget);
+    expect(find.byKey(const Key('price')), findsNothing);
+    expect(find.byKey(const Key('language')), findsOneWidget);
+    expect(s.requests.any((r) => r.url.path.endsWith('/settings')), isFalse);
+    await t.tap(find.text('History'));
+    await t.pumpAndSettle();
+    expect(s.requests.any((r) => r.url.path.endsWith('/diagnostics')), isFalse);
+    expect(find.text('Smart Car Finder - History'), findsOneWidget);
   });
 }

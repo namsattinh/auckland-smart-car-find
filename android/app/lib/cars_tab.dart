@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'api.dart';
+import 'storage.dart';
 import 'l10n.dart';
 import 'missing_prices.dart';
 import 'widgets.dart';
@@ -237,6 +238,19 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
   }
 
   Future<void> _open(Car c) async {
+    if (c.url.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            L.t(
+              'Trade Me alert links open only in the Android app.',
+              'Link từ email Trade Me chỉ mở được trong app Android.',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
     final ok = await widget.launcher.open(c.url);
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -605,21 +619,22 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
                 key: const Key('coverage-note'),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic),
               ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  key: const Key('missing-prices'),
-                  onPressed: () => Navigator.of(context)
-                      .push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => MissingPricesScreen(api: widget.api, launcher: widget.launcher),
-                        ),
-                      )
-                      .then((_) => _load()),
-                  icon: const Icon(Icons.price_change_outlined, size: 18),
-                  label: Text(L.t('Trade Me cars without a price', 'Xe Trade Me thiếu giá')),
+              if (!webMode) // owner-entered prices are an admin function of the enrolled phone
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const Key('missing-prices'),
+                    onPressed: () => Navigator.of(context)
+                        .push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => MissingPricesScreen(api: widget.api, launcher: widget.launcher),
+                          ),
+                        )
+                        .then((_) => _load()),
+                    icon: const Icon(Icons.price_change_outlined, size: 18),
+                    label: Text(L.t('Trade Me cars without a price', 'Xe Trade Me thiếu giá')),
+                  ),
                 ),
-              ),
             ],
           );
         },

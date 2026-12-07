@@ -85,12 +85,11 @@ See ARCHITECTURE.md → Data model and `backend/acf/migrations/0001_init.sql`.
   - one message per recipient;
   - states `accepted` / `failed` / `unknown`; "accepted" is NOT inbox delivery.
 
-## Web version and accounts (v3.5.0)
+## Web version (v3.5.0)
 - `https://nst-nasdaq-scanner.duckdns.org/acf/` (trailing slash; http redirects to https via NASDAQ's Caddy) serves the
   same Flutter app built for the browser from the release's `web/` folder (`ACF_WEB_DIR` overrides). Same API, same data.
-- Both web and phone open on a login page (username/password, "Remember me"). Accounts are created in
-  Settings → Accounts by any signed-in device; the first account must be created from the already-enrolled phone app
-  (or via an activation code: "Use activation code").
+- **No login** (owner decision 2026-12-07): public visitors can view and filter; admin functions stay token-only
+  (docs/SECURITY.md). `ACF_PUBLIC_WEB=false` closes it. Trade Me tracking links are hidden from the web.
 - Bare `/acf` (no slash) is not routed: the Caddy block is `handle_path /acf/*`. Adding `redir /acf /acf/` would be a
   shared-infrastructure change to NASDAQ's Caddyfile and needs the owner's approval.
 - Each release is about 13 MB compressed (web ≈ 30 MB unpacked); old releases on the VM are not pruned automatically.

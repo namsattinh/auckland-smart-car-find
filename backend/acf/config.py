@@ -31,6 +31,8 @@ class Settings:
     web_dir: Path | None = field(
         default_factory=lambda: Path(_env("ACF_WEB_DIR", str(Path(__file__).resolve().parents[2] / "web")))  # type: ignore[arg-type]
     )
+    # web version without login (owner 2026-12-07): read/filter endpoints open to anyone with the address
+    public_web: bool = field(default_factory=lambda: _bool("ACF_PUBLIC_WEB", True))
     apk_dir: Path = field(default_factory=lambda: Path(_env("ACF_APK_DIR", "/var/lib/auckland-smart-car-finder/app")))  # type: ignore[arg-type]
     backup_dir: Path = field(default_factory=lambda: Path(_env("ACF_BACKUP_DIR", "/var/lib/auckland-smart-car-finder/backups")))  # type: ignore[arg-type]
     timezone: str = "Pacific/Auckland"

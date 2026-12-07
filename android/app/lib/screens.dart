@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'accounts.dart';
 import 'api.dart';
 import 'app_update.dart';
 import 'cars_tab.dart';
@@ -30,10 +29,9 @@ class UrlLauncherLinkLauncher implements LinkLauncher {
 // =================================================================================================
 // Enrollment (first start): server address + one-time code -> device token in encrypted storage.
 class EnrollScreen extends StatefulWidget {
-  const EnrollScreen({super.key, required this.apiFactory, required this.onEnrolled, this.onUseAccount});
+  const EnrollScreen({super.key, required this.apiFactory, required this.onEnrolled});
   final ApiClient Function(String, String?) apiFactory;
   final Future<void> Function(String server, String token) onEnrolled;
-  final VoidCallback? onUseAccount;
 
   @override
   State<EnrollScreen> createState() => _EnrollScreenState();
@@ -110,12 +108,6 @@ class _EnrollScreenState extends State<EnrollScreen> {
             onPressed: _busy ? null : _submit,
             child: Text(_busy ? L.t('Connecting…', 'Đang kết nối…') : L.t('Connect', 'Kết nối')),
           ),
-          if (widget.onUseAccount != null)
-            TextButton(
-              key: const Key('use-account'),
-              onPressed: widget.onUseAccount,
-              child: Text(L.t('Sign in with an account', 'Đăng nhập bằng tài khoản')),
-            ),
         ],
       ),
     );
@@ -242,8 +234,36 @@ class _SettingsTabState extends State<SettingsTab> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (!webMode) _load(); // the web version has no e-mail/schedule settings (admin, enrolled phone only)
   }
+
+  Widget _languagePicker() => SegmentedButton<String>(
+    key: const Key('language'),
+    segments: const [
+      ButtonSegment(value: 'en', label: Text('English')),
+      ButtonSegment(value: 'vi', label: Text('Tiếng Việt')),
+    ],
+    selected: {L.lang},
+    onSelectionChanged: (v) => L.setLanguage(v.first),
+  );
+
+  /// Web version (no login): language only. E-mail recipients, the daily time and app updates stay on the phone.
+  Widget _webSettings(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(16),
+    children: [
+      Text(L.t('Language', 'Ngôn ngữ'), style: const TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 6),
+      _languagePicker(),
+      const SizedBox(height: 20),
+      Text(
+        L.t(
+          'E-mail recipients, the daily update time and app updates are managed in the Android app.',
+          'Người nhận email, giờ cập nhật hằng ngày và cập nhật app được chỉnh trong app Android.',
+        ),
+        key: const Key('web-settings-note'),
+      ),
+    ],
+  );
 
   void _apply(AppSettings s) {
     _price.text = s.maxPriceNzd.toString();
@@ -323,6 +343,7 @@ class _SettingsTabState extends State<SettingsTab> {
 
   @override
   Widget build(BuildContext context) {
+    if (webMode) return _webSettings(context);
     if (_loading && _price.text.isEmpty) return const Center(child: CircularProgressIndicator());
     if (_price.text.isEmpty && _error != null) return Center(child: errorBox(context, _error!, _load));
     return Form(
@@ -330,34 +351,11 @@ class _SettingsTabState extends State<SettingsTab> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (!webMode) ...[
-            AppUpdateCard(api: widget.api, launcher: widget.launcher ?? const UrlLauncherLinkLauncher()),
-            const SizedBox(height: 16),
-          ],
-          AccountsCard(
-            api: widget.api,
-            onUnauthorized: widget.onUnauthorized,
-            onSignOut: () async {
-              try {
-                await widget.api.logout();
-              } on ApiException catch (_) {
-                // already signed out on the server: forget the local token anyway
-              }
-              await widget.onUnauthorized();
-            },
-          ),
+          AppUpdateCard(api: widget.api, launcher: widget.launcher ?? const UrlLauncherLinkLauncher()),
           const SizedBox(height: 16),
           Text(L.t('Language', 'Ngôn ngữ'), style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
-          SegmentedButton<String>(
-            key: const Key('language'),
-            segments: const [
-              ButtonSegment(value: 'en', label: Text('English')),
-              ButtonSegment(value: 'vi', label: Text('Tiếng Việt')),
-            ],
-            selected: {L.lang},
-            onSelectionChanged: (v) => L.setLanguage(v.first),
-          ),
+          _languagePicker(),
           const SizedBox(height: 20),
           TextFormField(
             key: const Key('price'),
@@ -485,11 +483,14 @@ class _HistoryTabState extends State<HistoryTab> {
     try {
       final r = await widget.api.history();
       Diagnostics? d;
-      try {
-        d = await widget.api.diagnostics();
-      } on ApiException catch (e) {
-        if (e.unauthorized) rethrow;
-        d = null; // an older server without /diagnostics: show the run list only
+      if (!webMode) {
+        // source diagnostics are an admin view (enrolled phone only)
+        try {
+          d = await widget.api.diagnostics();
+        } on ApiException catch (e) {
+          if (e.unauthorized) rethrow;
+          d = null; // an older server without /diagnostics: show the run list only
+        }
       }
       if (mounted) {
         setState(() {

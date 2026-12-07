@@ -16,6 +16,7 @@ import uuid
 from collections import defaultdict, deque
 from datetime import timedelta
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -24,6 +25,7 @@ from pydantic import BaseModel, Field, field_validator
 from acf import __version__, auth, db, filters, imports, knowledge, mysearch, pipeline, timeutil
 from acf.config import Settings, get_settings
 from acf.providers.registry import UNAVAILABLE, build_providers
+from acf.providers.trademe_email import TRACKING_HOST
 from acf.worker import Worker
 
 EMAIL_RX = re.compile(
@@ -88,18 +90,6 @@ class EnrollIn(BaseModel):
     device_name: str = Field(default="Android device", max_length=60)
 
 
-class LoginIn(BaseModel):
-    username: str = Field(min_length=1, max_length=64)
-    password: str = Field(min_length=1, max_length=200)
-    remember: bool = False
-    device_name: str = Field(default="Web browser", max_length=40)
-
-
-class AccountIn(BaseModel):
-    username: str = Field(min_length=1, max_length=64)
-    password: str = Field(min_length=1, max_length=200)
-
-
 class RateLimiter:
     def __init__(self, limit: int, window_s: int):
         self.limit, self.window = limit, window_s
@@ -137,8 +127,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     enroll_rl = RateLimiter(10, 3600)
-    login_rl = RateLimiter(20, 3600)
     refresh_rl = RateLimiter(s.refresh_rate_limit_per_hour, 3600)
+    public_write_rl = RateLimiter(120, 3600)  # public web visitors: filter/search changes per address per hour
 
     def get_conn():
         conn = db.connect(s.db_path, cross_thread=True)
@@ -158,6 +148,40 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return dev
 
     Device = Annotated[int, Depends(require_device)]
+
+    def optional_device(request: Request, conn: Conn) -> int | None:
+        """Web version (owner 2026-12-07): no login. Cars, filters, My Search, Refresh Now, History and Guide are
+        open to anyone who has the address (None = public visitor). Admin functions (e-mail recipients and time,
+        app updates, diagnostics, imports, owner prices) still need an enrolled device token."""
+        h = request.headers.get("authorization", "")
+        token = h[7:].strip() if h.lower().startswith("bearer ") else None
+        if token is None and s.public_web:
+            return None  # public web visitor
+        dev = auth.check_token(conn, token)
+        if dev is None:  # a wrong or revoked token is still refused (the phone app re-enrolls)
+            raise HTTPException(401, "authentication required", headers={"WWW-Authenticate": "Bearer"})
+        return dev
+
+    Viewer = Annotated[int | None, Depends(optional_device)]
+
+    def _client_ip(request: Request) -> str:
+        xff = request.headers.get("x-forwarded-for", "")
+        return xff.split(",")[-1].strip() if xff else (request.client.host if request.client else "?")
+
+    def _shown(car: dict, dev: int | None) -> dict:
+        """Trade Me click-tracking links stay private (authenticated, user-click only): hidden from public visitors."""
+        if dev is None and car.get("url"):
+            try:
+                host = (urlsplit(car["url"]).hostname or "").lower()
+            except ValueError:
+                host = TRACKING_HOST
+            if host == TRACKING_HOST:
+                car = car | {"url": None}
+        return car
+
+    def _public_write(dev: int | None, request: Request) -> None:
+        if dev is None and not public_write_rl.allow(_client_ip(request)):
+            raise HTTPException(429, "too many changes; try again later")
 
     @app.exception_handler(ValueError)
     async def _value_error(_req, exc: ValueError):
@@ -197,17 +221,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not token:
             raise HTTPException(400, "invalid or expired enrollment code")
         return {"token": token}
-
-    @app.post("/api/v1/auth/login")
-    def login(body: LoginIn, request: Request, conn: Conn):
-        """Web/app login with an account (owner 2026-12-07). remember=false -> the session ends after 12 h."""
-        ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[-1].strip()
-        if not login_rl.allow(ip):
-            raise HTTPException(429, "too many login attempts; try again later")
-        out = auth.login(conn, body.username, body.password, body.remember, body.device_name)
-        if not out:
-            raise HTTPException(401, "wrong username or password")
-        return out
 
     # ---- private -------------------------------------------------------------------------------
     def _worker(conn) -> Worker:
@@ -255,14 +268,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"device_id": dev}
 
     @app.get("/api/v1/cars")
-    def cars(dev: Device, conn: Conn):
+    def cars(dev: Viewer, conn: Conn):
         now = db.utcnow()
         lists = pipeline.current_lists(conn, s, now, include_synthetic=include_syn)
         rows = lists["confirmed"]  # retain every qualifying vehicle; daily searches add, they do not replace
         source_names = {r["id"]: r["name"] for r in conn.execute("SELECT id, name FROM listing_sources")}
 
         def public_car(row: dict) -> dict:
-            return pipeline.car_public(row) | {"source_name": source_names.get(row["source_id"], row["source_id"])}
+            return _shown(pipeline.car_public(row) | {"source_name": source_names.get(row["source_id"], row["source_id"])}, dev)
 
         last_ok = conn.execute(
             "SELECT finished_at FROM collection_runs WHERE status IN ('succeeded','partial') ORDER BY id DESC LIMIT 1"
@@ -304,7 +317,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     @app.get("/api/v1/cars/{listing_id}")
-    def car(listing_id: int, dev: Device, conn: Conn):
+    def car(listing_id: int, dev: Viewer, conn: Conn):
         r = conn.execute(
             "SELECT l.*, m.classification, m.reasons_json FROM vehicle_listings l LEFT JOIN vehicle_matching_results m ON m.listing_id=l.id WHERE l.id=?",
             (listing_id,),
@@ -318,7 +331,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 (listing_id,),
             )
         ]
-        d = pipeline.car_public(dict(r))
+        d = _shown(pipeline.car_public(dict(r)), dev)
         d.update(
             status=r["status"],
             status_reason=r["status_reason"],
@@ -397,13 +410,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     @app.get("/api/v1/filters")
-    def filters_get(dev: Device, conn: Conn):
+    def filters_get(dev: Viewer, conn: Conn):
         return _filters_out(conn)
 
     @app.put("/api/v1/filters")
-    def filters_put(body: dict, dev: Device, conn: Conn):
+    def filters_put(body: dict, dev: Viewer, conn: Conn, request: Request):
         """Update: save the selection and re-apply it to every stored listing now (seconds, no website opened).
         New cars and fresh availability come from the daily search."""
+        _public_write(dev, request)
         try:
             f = filters.validate(body.get("filters", body), this_year=db.utcnow().year)
         except filters.FilterError as e:
@@ -413,7 +427,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if body.get("save") is True:  # Save button: keep this filter for the next app start / update
                 db.kv_set(conn, "saved_filters", f)
             db.event(
-                conn, "settings", f"filters {'saved' if body.get('save') is True else 'updated'} by device {dev}: {json.dumps(f)}"
+                conn,
+                "settings",
+                f"filters {'saved' if body.get('save') is True else 'updated'} by {f'device {dev}' if dev else 'web'}: {json.dumps(f)}",
             )
         job = _refilter_now(conn, "Update")
         return {
@@ -425,7 +441,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---- My Car Search -----------------------------------------------------------------------------
     @app.get("/api/v1/catalog")
-    def catalog_get(dev: Device, conn: Conn):
+    def catalog_get(dev: Viewer, conn: Conn):
         return {
             "makes": mysearch.catalog(conn),
             "bodies": [{"id": k, "label": filters.BODIES[k]} for k in mysearch.BODIES],
@@ -434,7 +450,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     @app.get("/api/v1/searches")
-    def searches_list(dev: Device, conn: Conn):
+    def searches_list(dev: Viewer, conn: Conn):
         return {"searches": mysearch.list_searches(conn), "max": mysearch.MAX_SEARCHES}
 
     def _search_saved(conn, saved: dict) -> dict:
@@ -443,7 +459,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"search": saved, "job": job}
 
     @app.post("/api/v1/searches", status_code=201)
-    def searches_create(body: dict, dev: Device, conn: Conn):
+    def searches_create(body: dict, dev: Viewer, conn: Conn, request: Request):
+        _public_write(dev, request)
         try:
             saved = mysearch.save(conn, body)
         except mysearch.SearchError as e:
@@ -451,7 +468,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return _search_saved(conn, saved)
 
     @app.put("/api/v1/searches/{search_id}")
-    def searches_update(search_id: int, body: dict, dev: Device, conn: Conn):
+    def searches_update(search_id: int, body: dict, dev: Viewer, conn: Conn, request: Request):
+        _public_write(dev, request)
         try:
             saved = mysearch.save(conn, body, search_id)
         except mysearch.SearchError as e:
@@ -461,34 +479,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return _search_saved(conn, saved)
 
     @app.delete("/api/v1/searches/{search_id}")
-    def searches_delete(search_id: int, dev: Device, conn: Conn):
+    def searches_delete(search_id: int, dev: Viewer, conn: Conn, request: Request):
+        _public_write(dev, request)
         if not mysearch.delete(conn, search_id):
             raise HTTPException(404, "not found")
         return {"deleted": search_id}
 
     @app.get("/api/v1/mysearch")
-    def mysearch_matches(dev: Device, conn: Conn):
+    def mysearch_matches(dev: Viewer, conn: Conn):
         rows = mysearch.matches(conn, s, db.utcnow(), include_synthetic=include_syn)
-        items = [pipeline.car_public(r) | {"matched_searches": r["matched_searches"]} for r in rows]
+        items = [_shown(pipeline.car_public(r), dev) | {"matched_searches": r["matched_searches"]} for r in rows]
         return {"total": len(items), "shown": len(items), "items": items}
 
     @app.post("/api/v1/refresh", status_code=202)
-    def refresh(dev: Device, conn: Conn):
-        if not refresh_rl.allow(f"dev{dev}"):
+    def refresh(dev: Viewer, conn: Conn, request: Request):
+        if not refresh_rl.allow(f"dev{dev}" if dev is not None else f"ip{_client_ip(request)}"):
             raise HTTPException(429, "refresh limit reached; try again later")
         job = _refilter_now(conn, "Refresh Now")
         job.pop("reevaluated"), job.pop("reevaluated_in_s")
         return job
 
     @app.get("/api/v1/refresh/{job_id}")
-    def refresh_status(job_id: str, dev: Device, conn: Conn):
+    def refresh_status(job_id: str, dev: Viewer, conn: Conn):
         r = conn.execute("SELECT * FROM scheduled_jobs WHERE id=?", (job_id,)).fetchone()
         if not r:
             raise HTTPException(404, "job not found")
         return _job(r)
 
     @app.get("/api/v1/history")
-    def history(dev: Device, conn: Conn, limit: int = 30):
+    def history(dev: Viewer, conn: Conn, limit: int = 30):
         limit = max(1, min(limit, 200))
         rows = conn.execute(
             """SELECT r.*, d.status AS email_status, d.email_summary, d.note AS report_note
@@ -544,7 +563,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     @app.get("/api/v1/providers")
-    def providers_ep(dev: Device, conn: Conn):
+    def providers_ep(dev: Viewer, conn: Conn):
         rows = [dict(r) for r in conn.execute("SELECT * FROM listing_sources ORDER BY availability DESC, id")]
         if not include_syn:
             rows = [r for r in rows if r["id"] != "fixture"]
@@ -556,7 +575,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     @app.get("/api/v1/about")
-    def about(dev: Device, conn: Conn):
+    def about(dev: Viewer, conn: Conn):
         """Live facts for the app's Guide tab (Vietnamese text in the app). Nothing here is hard-coded in the app:
         limits, price, times, sources and their real status come from the server."""
         from acf import scoring
@@ -883,25 +902,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "price_source": row["price_source"],
             "classification": cls[0] if cls else None,
         }
-
-    # ---- accounts (owner 2026-12-07: Settings lists the accounts and creates new ones) ----------------
-    @app.get("/api/v1/accounts")
-    def accounts_list(dev: Device, conn: Conn):
-        me = conn.execute("SELECT account_id FROM devices WHERE id=?", (dev,)).fetchone()
-        return {"accounts": auth.list_accounts(conn), "current_account_id": me[0] if me else None}
-
-    @app.post("/api/v1/accounts", status_code=201)
-    def accounts_create(body: AccountIn, dev: Device, conn: Conn):
-        by = conn.execute("SELECT name FROM devices WHERE id=?", (dev,)).fetchone()
-        try:
-            return auth.create_account(conn, body.username, body.password, by[0] if by else None)
-        except auth.AccountError as e:
-            raise HTTPException(422, str(e)) from None
-
-    @app.post("/api/v1/auth/logout")
-    def logout(dev: Device, conn: Conn):
-        auth.logout(conn, dev)
-        return {"signed_out": True}
 
     @app.get("/api/v1/imports")
     def imports_list(dev: Device, conn: Conn):
