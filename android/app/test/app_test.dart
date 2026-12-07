@@ -638,6 +638,8 @@ void main() {
     expect(find.text('• Hyundai NZ: waiting'), findsOneWidget);
     final btn = t.widget<ButtonStyleButton>(find.byKey(const Key('refresh')));
     expect(btn.onPressed, isNull); // no overlapping refresh
+    expect(find.text('Running…'), findsOneWidget);
+    expect(find.byKey(const Key('refresh-finished')), findsNothing);
     s.jobStatus = 'succeeded';
     await t.pump(const Duration(seconds: 3));
     await t.pumpAndSettle();
@@ -654,6 +656,8 @@ void main() {
     expect(s.refreshCalls, 1);
     expect(find.byKey(const Key('refresh-result')), findsOneWidget);
     expect(find.textContaining('Refresh Now succeeded:'), findsOneWidget);
+    expect(find.byKey(const Key('refresh-finished')), findsOneWidget); // "Finished" under the button
+    expect(find.text('Refresh Now'), findsOneWidget);
   });
 
   testWidgets('Refresh Now says when it failed (server error or failed job)', (t) async {
@@ -1054,8 +1058,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Last check: 2026-12-02 07:40 NZDT'), findsOneWidget);
     expect(find.text('Last full search: 2026-12-02 07:35 NZDT'), findsOneWidget);
-    expect(find.textContaining('re-applies your filter to the data already on the server'), findsOneWidget);
-    expect(find.textContaining('never sends email'), findsOneWidget);
+    expect(find.textContaining('Re-filters the stored cars in seconds'), findsOneWidget);
+    expect(find.textContaining('no email'), findsOneWidget);
   });
 
   testWidgets('Language: English by default; Vietnamese switches the whole app and is remembered', (t) async {
@@ -1260,7 +1264,7 @@ void main() {
     await t.pumpWidget(appWith(s, await signedIn(), l));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('coverage-note')), findsOneWidget);
-    expect(find.textContaining('Partial coverage, not the whole market'), findsOneWidget);
+    expect(find.textContaining('Partial coverage: dealer sites'), findsOneWidget);
     expect(find.text('Source: Trade Me alert e-mail (partial coverage; availability not re-checked)'), findsOneWidget);
     await t.ensureVisible(find.byKey(const Key('view-31')));
     await t.pumpAndSettle();

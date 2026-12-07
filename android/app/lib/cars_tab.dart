@@ -40,6 +40,8 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
   final _job = ValueNotifier<RefreshJob?>(null);
   RefreshJob? _lastFinished;
   bool _reportNextRefresh = false; // the owner pressed Refresh Now: say whether it worked
+  bool _requesting = false; // Refresh Now request in flight (the button shows "Running…")
+  bool _refreshFinished = false; // owner 2026-12-07: "Finished" under the button after a successful Refresh Now
   Timer? _poll;
   bool _pollInFlight = false;
   // filter
@@ -159,8 +161,17 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
 
   Future<void> _refreshNow() async {
     _reportNextRefresh = true;
+    setState(() {
+      _refreshFinished = false;
+      _requesting = true;
+    });
     try {
-      final j = await widget.api.refresh();
+      final RefreshJob j;
+      try {
+        j = await widget.api.refresh();
+      } finally {
+        if (mounted) setState(() => _requesting = false);
+      }
       if (!mounted) return;
       if (_error != null) setState(() => _error = null);
       if (j.finished) {
@@ -191,6 +202,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
       return;
     }
     _reportNextRefresh = false;
+    setState(() => _refreshFinished = true);
     final d = _data;
     final c = d?.cars.length ?? 0, p = d?.potential.length ?? 0;
     ScaffoldMessenger.of(context)
@@ -488,7 +500,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
       child: ValueListenableBuilder<RefreshJob?>(
         valueListenable: _job,
         builder: (context, j, _) {
-          final running = j != null && !j.finished;
+          final running = _requesting || (j != null && !j.finished);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -530,7 +542,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
                               : L.t('automatic updates off', 'đã tắt tự động'))),
               ),
               if (!running) Text('Status: ${_statusText(j)}', key: const Key('status')),
-              if (running) ...[const SizedBox(height: 6), JobProgressPanel(job: j)],
+              if (running && j != null && !j.finished) ...[const SizedBox(height: 6), JobProgressPanel(job: j)],
               const SizedBox(height: 8),
               FilledButton.icon(
                 key: const Key('refresh'),
@@ -538,28 +550,30 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
                 icon: running
                     ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.refresh),
-                label: Text(running ? L.t('Refreshing…', 'Đang làm mới…') : 'Refresh Now'),
+                label: Text(running ? 'Running…' : 'Refresh Now'),
               ),
+              if (!running && _refreshFinished)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Finished',
+                    key: Key('refresh-finished'),
+                    style: TextStyle(color: Colors.green, fontWeight: FontWeight.w600),
+                  ),
+                ),
               const SizedBox(height: 4),
               Text(
                 L.t(
-                  'Refresh Now re-applies your filter to the data already on the server (a few seconds) and never sends '
-                      'email. New cars and availability checks come from the automatic daily search.',
-                  'Refresh Now lọc lại dữ liệu đã có sẵn trên máy chủ theo Bộ lọc (vài giây) và không gửi email. Xe mới và việc '
-                      'kiểm tra xe còn bán do lần tìm kiếm tự động hằng ngày thực hiện.',
+                  'Re-filters the stored cars in seconds; no email.',
+                  'Lọc lại xe đã có trong vài giây, không gửi email.',
                 ),
                 key: const Key('refresh-hint'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              const SizedBox(height: 4),
               Text(
                 L.t(
-                  'Partial coverage, not the whole market: permitted dealer websites plus Trade Me alert e-mails. Trade Me '
-                      'shows at most 10 cars per alert e-mail, so only part of Trade Me is seen; more saved searches '
-                      '(by make, model or price) give more cars.',
-                  'Chỉ bao phủ một phần, không phải toàn bộ thị trường: website các đại lý được phép cộng với email cảnh báo '
-                      'Trade Me. Mỗi email Trade Me chỉ có tối đa 10 xe nên chỉ thấy một phần Trade Me; tạo thêm saved search '
-                      '(theo hãng, dòng xe hoặc khoảng giá) sẽ có thêm xe.',
+                  'Partial coverage: dealer sites + Trade Me alerts.',
+                  'Nguồn một phần: web đại lý + email Trade Me.',
                 ),
                 key: const Key('coverage-note'),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic),

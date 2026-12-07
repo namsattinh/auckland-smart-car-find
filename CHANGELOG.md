@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.4.2 — 2026-12-07 (app + APK)
+- Cars tab: the Refresh Now button reads "Running…" while it runs and "Refresh Now" again afterwards, with
+  "Finished" shown underneath after a successful run (owner request).
+- Cars tab: the Refresh Now hint and the coverage note are shortened to one line each.
+
 ## v3.4.1 — 2026-12-07 (server-only, no APK)
 - **Fix: Refresh Now failed with "Máy chủ không phản hồi"** on the production VM. The re-filter re-read every advert's
   full text for equipment evidence (~2,500 listings) and committed once per listing; on the 1-OCPU VM this took
