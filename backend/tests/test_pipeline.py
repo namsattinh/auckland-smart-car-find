@@ -1,6 +1,6 @@
 import json
 
-from acf import pipeline
+from acf import db, pipeline
 from acf.providers.fixture import FixtureProvider
 from acf.synthetic import SyntheticSite
 from tests.conftest import good_car
@@ -294,3 +294,21 @@ def test_fast_refilter_reuses_stored_evidence_and_matches_the_full_evaluation(tm
     c.commit()
     after = _p.reevaluate_all(c, s, [p], _db.utcnow(), None, fast=True)
     assert after["confirmed"] == after["potential"] == 0
+
+
+def test_gaps_report_aggregates_open_items_of_potential_matches(conn, settings, provider, clock):
+    from acf import cli
+
+    run(conn, settings, [provider], clock)
+    out = cli.potential_gaps(conn)
+    n = conn.execute("SELECT COUNT(*) FROM vehicle_matching_results WHERE classification='potential'").fetchone()[0]
+    assert out["potential"] == n == sum(g["cars"] for g in out["groups"])
+    assert all("http" not in g["vehicle"] for g in out["groups"])  # aggregate only: no links
+
+
+def test_new_knowledge_rescores_everything_once(conn, settings, provider, clock):
+    run(conn, settings, [provider], clock)
+    assert pipeline.apply_new_knowledge(conn, settings, [provider], clock()) is True  # first start: full re-score
+    assert pipeline.apply_new_knowledge(conn, settings, [provider], clock()) is False  # same knowledge: nothing to do
+    db.kv_set(conn, "knowledge_applied", "old")
+    assert pipeline.apply_new_knowledge(conn, settings, [provider], clock()) is True  # knowledge changed: once more

@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.4.3 — 2026-12-07 (server-only, no APK)
+- New read-only diagnostic `acf gaps` (`acf-admin ci gaps`, deploy workflow action `gaps`): aggregate open items of
+  potential matches per make/model/year/variant/fuel (no links, prices or personal data), so the Vehicle Knowledge
+  Database can be extended where it removes the most "not evidenced" items.
+- When the knowledge database or the rules change (new release), the worker re-scores every car once with the full
+  evaluation at start-up (`pipeline.apply_new_knowledge`), so cars whose open items are now evidenced move to
+  Confirmed at once instead of at the next daily search.
+
 ## v3.4.2 — 2026-12-07 (app + APK)
 - Cars tab: the Refresh Now button reads "Running…" while it runs and "Refresh Now" again afterwards, with
   "Finished" shown underneath after a successful run (owner request).

@@ -402,6 +402,8 @@ def main() -> None:  # pragma: no cover - exercised on the VM
     db.migrate(conn)
     recover_after_restart(conn)
     w = Worker(conn, s, build_providers(s))
+    if pipeline.apply_new_knowledge(conn, s, w.providers, db.utcnow()):
+        log.info("knowledge or rules changed: all listings re-scored with the full evaluation")
     stop = {"flag": False}
     signal.signal(signal.SIGTERM, lambda *_: stop.update(flag=True))
     log.info("worker started")

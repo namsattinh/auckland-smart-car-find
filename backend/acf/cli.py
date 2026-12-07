@@ -25,6 +25,7 @@ def main(argv: list[str] | None = None) -> int:
     tc = sub.add_parser("trademe-check", help="read the Trade Me alert mailbox (read-only) and report what is parsed")
     tc.add_argument("--days", type=int, default=7)
     sub.add_parser("status")
+    sub.add_parser("gaps", help="aggregate open items of potential matches (make/model/year/feature; no links or prices)")
     sub.add_parser("backup")
     rc = sub.add_parser("restore-check")
     rc.add_argument("file")
@@ -61,6 +62,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             rid = pipeline.run_collection(conn, s, build_providers(s), kind="manual", progress=lambda m: print(m, flush=True))
         print(json.dumps(dict(conn.execute("SELECT * FROM collection_runs WHERE id=?", (rid,)).fetchone())))
+    elif a.cmd == "gaps":
+        print(json.dumps(potential_gaps(conn), indent=2))
     elif a.cmd == "status":
         last = conn.execute(
             "SELECT id, kind, status, started_at, finished_at, listings_collected, confirmed_matches, error FROM collection_runs ORDER BY id DESC LIMIT 1"
@@ -144,6 +147,31 @@ def _trademe_check(s, days: int, conn=None) -> int:
         out["last_poll"] = db.kv_get(conn, "trademe_last_poll_result")
     print(json.dumps(out, indent=2))
     return 0
+
+
+def potential_gaps(conn) -> dict:
+    """Why potential matches are not confirmed: counts per open item and per make/model/year/variant (aggregate only)."""
+    from collections import Counter
+
+    items: Counter = Counter()
+    groups: dict = {}
+    rows = conn.execute(
+        "SELECT l.make, l.model, l.year, l.variant, l.fuel, m.uncertainties_json FROM vehicle_matching_results m "
+        "JOIN vehicle_listings l ON l.id=m.listing_id WHERE m.classification='potential'"
+    ).fetchall()
+    for r in rows:
+        unc = json.loads(r["uncertainties_json"] or "[]")
+        items.update(unc)
+        k = " | ".join(str(r[c] or "?") for c in ("make", "model", "year", "variant", "fuel"))
+        g = groups.setdefault(k, {"cars": 0, "open": Counter()})
+        g["cars"] += 1
+        g["open"].update(unc)
+    top = sorted(groups.items(), key=lambda kv: -kv[1]["cars"])
+    return {
+        "potential": len(rows),
+        "open_items": items.most_common(),
+        "groups": [{"vehicle": k, "cars": g["cars"], "open": dict(g["open"])} for k, g in top],
+    }
 
 
 if __name__ == "__main__":

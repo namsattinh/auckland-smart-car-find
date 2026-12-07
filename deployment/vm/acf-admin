@@ -58,6 +58,7 @@ case "${1:-}" in
       collect) run_cli collect ;;
       refresh) run_cli refresh ;;
       app-status) run_cli status ;;
+      gaps) run_cli gaps ;;
       tools-version)
         # are the installed root tools identical to the running release's copies? (stale-tool detection)
         for f in acf-deploy acf-admin; do
@@ -68,7 +69,7 @@ case "${1:-}" in
           else echo "$f: STALE (installed ${inst:-missing}, release ${want:-missing})"; fi
         done
         ;;
-      *) echo "acf-admin ci: allowed: trademe-check [days] | collect | refresh | app-status | tools-version" >&2; exit 2 ;;
+      *) echo "acf-admin ci: allowed: trademe-check [days] | collect | refresh | app-status | gaps | tools-version" >&2; exit 2 ;;
     esac
     ;;
   logs) journalctl -u acf-api -u acf-worker -u acf-backup --since "-1 day" --no-pager | tail -200 ;;

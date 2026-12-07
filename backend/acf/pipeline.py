@@ -13,6 +13,7 @@ import time
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime, timedelta
+from importlib import resources
 
 from acf import db, dedup, equipment, filters, knowledge, matching
 from acf.config import Settings
@@ -395,6 +396,24 @@ def _collect_research_tasks(tasks: dict, r, market: str, evs: dict, vm, facts: d
         t["listings"] += 1
         # one missing item away from confirmed = highest value; more listings = higher value
         t["priority"] = t["listings"] * 10 + (40 if n_unc == 1 else 20 if n_unc == 2 else 0)
+
+
+def apply_new_knowledge(conn: sqlite3.Connection, s: Settings, providers: list[Provider], now: datetime) -> bool:
+    """Owner 2026-12-07: once the knowledge database (or the matching code) changes, re-score every car with the full
+    evaluation right away, so cars whose open items are now evidenced move to Confirmed without waiting for the next
+    daily search (Refresh Now re-uses stored evidence). Runs once per knowledge/code version (worker start-up)."""
+    import hashlib
+
+    from . import __version__
+
+    raw = resources.files("acf.data").joinpath("vehicle_knowledge.json").read_bytes()
+    mark = f"{__version__}:{hashlib.sha256(raw).hexdigest()[:16]}"
+    if db.kv_get(conn, "knowledge_applied") == mark:
+        return False
+    reevaluate_all(conn, s, providers, now, None)
+    with db.tx(conn):
+        db.kv_set(conn, "knowledge_applied", mark)
+    return True
 
 
 def reevaluate_all(

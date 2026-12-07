@@ -6,11 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "deploy, rollback, status, or a production check (trademe-check, collect, refresh, app-status)"
+        description: "deploy, rollback, status, or a production check (trademe-check, collect, refresh, app-status, gaps)"
         required: true
         default: deploy
         type: choice
-        options: [deploy, rollback, status, trademe-check, collect, refresh, app-status]
+        options: [deploy, rollback, status, trademe-check, collect, refresh, app-status, gaps]
       version:
         description: "Release version, e.g. v1.0.0"
         required: true
@@ -44,7 +44,7 @@ jobs:
         run: |
           [[ "$V" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad version"; exit 1; }
           [ "$C" = "I APPROVE $A $V" ] || { echo "approval phrase does not match"; exit 1; }
-          case "$A" in status|trademe-check|collect|refresh|app-status) exit 0 ;; esac  # no release change: CI gate not needed
+          case "$A" in status|trademe-check|collect|refresh|app-status|gaps) exit 0 ;; esac  # no release change: CI gate not needed
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$V" --jq .sha)
           # every check on that commit must be green, except the jobs of this very workflow run (still running)
           gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?per_page=100" \
@@ -89,6 +89,7 @@ jobs:
             collect) $SSH "admin collect" | tail -40 | tee admin.txt ;;
             refresh) $SSH "admin refresh" | tail -40 | tee admin.txt ;;
             app-status) $SSH "admin app-status" | tee admin.txt ;;
+            gaps) $SSH "admin gaps" | tee admin.txt ;;
           esac
           $SSH status
           $SSH health
