@@ -190,7 +190,10 @@ class _HomeShellState extends State<HomeShell> {
         children: [
           if (!webMode) UpdateBanner(api: widget.api, launcher: widget.launcher), // the web is always current
           Expanded(
-            child: IndexedStack(index: _tab, children: pages),
+            // owner 2026-12-07: every text can be selected and copied (long-press on Android, drag on the web)
+            child: SelectionArea(
+              child: IndexedStack(index: _tab, children: pages),
+            ),
           ),
         ],
       ),

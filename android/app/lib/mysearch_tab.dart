@@ -29,10 +29,10 @@ class MySearchTab extends StatefulWidget {
 class _MySearchTabState extends State<MySearchTab> {
   List<SavedSearch>? _searches;
   List<Car> _matches = const [];
-  List<Car> get _visible => [
+  List<Car> get _visible => newFirst([
     for (final c in _matches)
       if (!(widget.shortlist?.contains(c.id) ?? false)) c,
-  ];
+  ]);
   void _onShortlist() {
     if (mounted) setState(() {});
   }

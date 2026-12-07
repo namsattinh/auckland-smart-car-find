@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.6.5 — 2026-12-07 (app + APK + web)
+- New cars (light-blue title) are listed **first** in Confirmed, My Car Search and Potential and in the My Search tab;
+  within the new and the other cars the price order is kept (owner request).
+- Text can be **selected and copied** everywhere in the tabs (owner request): long-press on Android, drag with the
+  mouse on the web (`SelectionArea`).
+
 ## v3.6.4 — 2026-12-07 (app + APK + web)
 - New cars (owner request): only the **title is light blue**; the light card background, border and "NEW" badge are
   removed (the background was unreadable in dark mode).

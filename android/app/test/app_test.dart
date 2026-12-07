@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:auckland_smart_car_finder/api.dart';
+import 'package:auckland_smart_car_finder/cars_tab.dart';
 import 'package:auckland_smart_car_finder/app_update.dart';
 import 'package:auckland_smart_car_finder/l10n.dart';
 import 'package:auckland_smart_car_finder/main.dart';
@@ -1607,6 +1608,17 @@ void main() {
     final s = FakeServer();
     s.potential = [
       {
+        'id': 10, // cheaper and seen before: the server lists it first, the app moves the new car above it
+        'name': 'Honda Jazz Hybrid',
+        'year': 2019,
+        'odometer_km': 60000,
+        'fuel': 'Hybrid',
+        'price_nzd': 21000,
+        'url': 'https://synthetic.acf.test/car/10/x',
+        'verified_at': '2026-12-01T18:00:00Z',
+        'classification': 'potential',
+      },
+      {
         'id': 9,
         'name': 'Kia Niro Hybrid',
         'year': 2020,
@@ -1628,6 +1640,18 @@ void main() {
     expect(t.widget<Card>(find.byKey(const Key('new-9'))).color, isNull); // normal card background
     expect(t.widget<Text>(find.text('Kia Niro Hybrid')).style?.color, Colors.lightBlue);
     expect(t.widget<Text>(find.text('Toyota RAV4 Hybrid X')).style?.color, isNull);
+    // new cars first (owner 2026-12-07)
+    expect(t.getTopLeft(find.text('Kia Niro Hybrid')).dy, lessThan(t.getTopLeft(find.text('Honda Jazz Hybrid')).dy));
+    expect(newFirst([Car.fromJson(s.potential[0]), Car.fromJson(s.potential[1])]).map((c) => c.id), [9, 10]);
+  });
+
+  testWidgets('text in the app can be selected and copied', (t) async {
+    tall(t);
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    expect(find.byType(SelectionArea), findsOneWidget);
+    expect(find.descendant(of: find.byType(SelectionArea), matching: find.text('Toyota RAV4 Hybrid X')), findsWidgets);
   });
 
   testWidgets('Shortlist says it is re-checked with the daily search', (t) async {

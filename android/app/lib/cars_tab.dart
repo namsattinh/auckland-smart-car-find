@@ -40,10 +40,12 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
   CarsResponse? _data;
 
   /// Cars moved to the Shortlist leave these lists; removing them there brings them back to their place.
-  List<Car> _v(List<Car>? l) => [
+  /// New cars (first seen in the latest daily search) come first (owner 2026-12-07); the server order (price) is kept
+  /// inside each group.
+  List<Car> _v(List<Car>? l) => newFirst([
     for (final c in l ?? const <Car>[])
       if (!(widget.shortlist?.contains(c.id) ?? false)) c,
-  ];
+  ]);
   void _onShortlist() {
     if (mounted) setState(() {});
   }
@@ -831,6 +833,9 @@ Widget sectionTitle(BuildContext context, String title, String subtitle, {Key? k
         ],
       ),
     );
+
+/// New cars first, otherwise the given order (stable).
+List<Car> newFirst(List<Car> l) => [...l.where((c) => c.isNew), ...l.where((c) => !c.isNew)];
 
 class CarCard extends StatelessWidget {
   const CarCard({super.key, required this.car, required this.onOpen, this.viewKey, this.shortlist, this.trailing});
