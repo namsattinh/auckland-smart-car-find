@@ -247,3 +247,50 @@ def test_unverified_section_drops_listings_after_keep_window(conn, settings, sit
     clock.advance(days=settings.unverified_keep_days + 1)
     run(conn, settings, [provider], clock)
     assert pipeline.unverified_listings(conn, settings, clock(), include_synthetic=True) == []
+
+
+def test_fast_refilter_reuses_stored_evidence_and_matches_the_full_evaluation(tmp_path):
+    """Refresh Now / filter Update (owner 2026-12-07) must give exactly the result of a full evaluation."""
+    import json as _json
+
+    from acf import db as _db
+    from acf import pipeline as _p
+    from acf.config import Settings as _S
+    from acf.providers.fixture import FixtureProvider as _F
+    from acf.synthetic import SynCar as _Car
+    from acf.synthetic import SyntheticSite as _Site
+
+    cars = [
+        _Car(
+            str(500 + i),
+            2017 + i % 6,
+            "Toyota",
+            "RAV4",
+            f"GX Hybrid {i}",
+            30000 + i * 900,
+            "Hybrid",
+            20000 + i * 300,
+            features=["Adaptive Cruise Control", "Blind Spot Monitor"] if i % 2 else ["Cruise Control"],
+            description="Touchscreen and autonomous emergency braking. " * (i % 3),
+        )
+        for i in range(12)
+    ]
+    s = _S(db_path=tmp_path / "f.db", providers_enabled="fixture", allow_fixture_provider=True, http_min_interval_s=0)
+    c = _db.connect(s.db_path)
+    _db.migrate(c)
+    p = _F(_Site(cars))
+    _p.run_collection(c, s, [p], kind="manual")
+
+    def snap():
+        q = "SELECT listing_id, classification, reasons_json, uncertainties_json, score FROM vehicle_matching_results"
+        return sorted(tuple(r) for r in c.execute(q))
+
+    full = _p.reevaluate_all(c, s, [p], _db.utcnow(), None)
+    a = snap()
+    fast = _p.reevaluate_all(c, s, [p], _db.utcnow(), None, fast=True)
+    assert fast == full and snap() == a
+    # a filter change applies on the fast path too
+    c.execute("UPDATE user_settings SET filters_json=? WHERE id=1", (_json.dumps({"fuels": ["PHEV"]}),))
+    c.commit()
+    after = _p.reevaluate_all(c, s, [p], _db.utcnow(), None, fast=True)
+    assert after["confirmed"] == after["potential"] == 0

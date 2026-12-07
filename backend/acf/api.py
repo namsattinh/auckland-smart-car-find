@@ -211,7 +211,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         daily search discovers new cars and re-verifies every tracked listing; e-mailed cars are re-checked before
         sending. Returns a job that is already finished, so every app version shows the result at once."""
         t0 = time.monotonic()
-        counts = pipeline.reevaluate_all(conn, s, providers, db.utcnow(), None)
+        counts = pipeline.reevaluate_all(conn, s, providers, db.utcnow(), None, fast=True)
         took = round(time.monotonic() - t0, 2)
         now = db.now_iso()
         jid = str(uuid.uuid4())

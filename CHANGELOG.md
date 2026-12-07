@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.4.1 — 2026-12-07 (server-only, no APK)
+- **Fix: Refresh Now failed with "Máy chủ không phản hồi"** on the production VM. The re-filter re-read every advert's
+  full text for equipment evidence (~2,500 listings) and committed once per listing; on the 1-OCPU VM this took
+  longer than the app's 20 s limit. The re-filter now re-uses the stored equipment evidence (it depends only on the
+  advert and the knowledge data, never on the filter) and commits in batches: 26x faster in the benchmark with
+  identical results (test `test_fast_refilter_reuses_stored_evidence_and_matches_the_full_evaluation`). Collections
+  still run the full evaluation.
+
 ## v3.4.0 — 2026-12-07 (owner requests; app + server, APK built)
 - **Size vs Evoque is no longer a condition** (owner): it neither rejects a car nor appears as an open item
   ("Size vs Evoque not verified"); the Size field is removed from the Cars-tab filters. Default bodies stay

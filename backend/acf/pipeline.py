@@ -244,34 +244,51 @@ def evaluate_listing(
     run_id: int | None,
     market: str,
     tasks: dict | None = None,
+    *,
+    stored_evidence: bool = False,
 ) -> str:
+    """stored_evidence=True (Refresh Now / filter Update): re-use the equipment evidence already stored for this
+    listing instead of re-reading its whole advert text. The evidence depends only on the advert and the knowledge
+    data, never on the owner's filter, and is rebuilt by every collection (full evaluation)."""
     r = conn.execute("SELECT * FROM vehicle_listings WHERE id=?", (lid,)).fetchone()
     market = r["market"] or market
-    evs, vm, facts = equipment.evaluate_full(
-        title=r["title"],
-        features=json.loads(r["features_json"]),
-        description=r["description"],
-        make=r["make"],
-        model=r["model"],
-        year=r["year"],
-        variant=r["variant"],
-        market=market,
-    )
     now_s = db.iso(now)
-    conn.execute("DELETE FROM vehicle_specifications WHERE listing_id=?", (lid,))
-    for ev in evs.values():
-        conn.execute(
-            "INSERT INTO vehicle_specifications(listing_id, feature, status, source, evidence, confidence, verified_at, state, variant_id)"
-            " VALUES (?,?,?,?,?,?,?,?,?)",
-            (lid, ev.feature, ev.status, ev.source, ev.evidence[:700], ev.confidence, now_s, ev.state, ev.variant_id),
+    evs = None
+    if stored_evidence:
+        rows = conn.execute(
+            "SELECT feature, status, source, evidence, confidence, state, variant_id FROM vehicle_specifications WHERE listing_id=?",
+            (lid,),
+        ).fetchall()
+        got = {x["feature"]: equipment.Evidence(*tuple(x)) for x in rows}
+        if all(f in got for f in equipment.MANDATORY + equipment.OPTIONAL):
+            evs = got
+            vm = knowledge.match(r["make"], r["model"], r["year"], r["variant"], market)
+            facts = {}
+    if evs is None:
+        evs, vm, facts = equipment.evaluate_full(
+            title=r["title"],
+            features=json.loads(r["features_json"]),
+            description=r["description"],
+            make=r["make"],
+            model=r["model"],
+            year=r["year"],
+            variant=r["variant"],
+            market=market,
         )
-    conn.execute(
-        "INSERT INTO listing_variant_matches(listing_id, variant_ids, confidence, method, matched_at) VALUES (?,?,?,?,?) "
-        "ON CONFLICT(listing_id) DO UPDATE SET variant_ids=excluded.variant_ids, confidence=excluded.confidence, "
-        "method=excluded.method, matched_at=excluded.matched_at",
-        (lid, json.dumps([v["id"] for v in vm.variants]), vm.confidence, vm.method, now_s),
-    )
-    conn.execute("UPDATE vehicle_listings SET identification_confidence=? WHERE id=?", (vm.confidence, lid))
+        conn.execute("DELETE FROM vehicle_specifications WHERE listing_id=?", (lid,))
+        for ev in evs.values():
+            conn.execute(
+                "INSERT INTO vehicle_specifications(listing_id, feature, status, source, evidence, confidence, verified_at, state, variant_id)"
+                " VALUES (?,?,?,?,?,?,?,?,?)",
+                (lid, ev.feature, ev.status, ev.source, ev.evidence[:700], ev.confidence, now_s, ev.state, ev.variant_id),
+            )
+        conn.execute(
+            "INSERT INTO listing_variant_matches(listing_id, variant_ids, confidence, method, matched_at) VALUES (?,?,?,?,?) "
+            "ON CONFLICT(listing_id) DO UPDATE SET variant_ids=excluded.variant_ids, confidence=excluded.confidence, "
+            "method=excluded.method, matched_at=excluded.matched_at",
+            (lid, json.dumps([v["id"] for v in vm.variants]), vm.confidence, vm.method, now_s),
+        )
+        conn.execute("UPDATE vehicle_listings SET identification_confidence=? WHERE id=?", (vm.confidence, lid))
     mi = matching.MatchInput(
         status=r["status"],
         verified_at=db.parse_iso(r["verified_at"]),
@@ -334,7 +351,14 @@ def evaluate_listing(
     # Advertised price + ORC when ORC is known: stored for display only (eligibility uses the advertised price).
     shown = matching.total_price(r["price_nzd"], r["orc_nzd"], mi.orc_included, 0)
     conn.execute("UPDATE vehicle_listings SET total_price_nzd=? WHERE id=?", (shown, lid))
-    if tasks is not None and res.classification == "potential" and r["make"] and r["model"]:
+    if (
+        tasks is not None
+        and facts is not None
+        and not stored_evidence
+        and res.classification == "potential"
+        and r["make"]
+        and r["model"]
+    ):
         _collect_research_tasks(tasks, r, market, evs, vm, facts, len(res.uncertainties))
     return res.classification
 
@@ -373,26 +397,43 @@ def _collect_research_tasks(tasks: dict, r, market: str, evs: dict, vm, facts: d
         t["priority"] = t["listings"] * 10 + (40 if n_unc == 1 else 20 if n_unc == 2 else 0)
 
 
-def reevaluate_all(conn: sqlite3.Connection, s: Settings, providers: list[Provider], now: datetime, run_id: int | None) -> dict:
-    """Re-apply knowledge + matching (e.g. after a budget or knowledge change) to every listing still advertised."""
+def reevaluate_all(
+    conn: sqlite3.Connection,
+    s: Settings,
+    providers: list[Provider],
+    now: datetime,
+    run_id: int | None,
+    *,
+    fast: bool = False,
+) -> dict:
+    """Re-apply knowledge + matching (e.g. after a budget or knowledge change) to every listing still advertised.
+    fast=True (Refresh Now, filter Update): re-use the stored equipment evidence and commit in batches, so it takes
+    about a second even on the 1-OCPU VM; collections run the full evaluation."""
     us = user_settings(conn)
-    knowledge.sync_to_db(conn)
+    if not fast:
+        knowledge.sync_to_db(conn)
     markets = {p.id: getattr(p, "market", "unknown") for p in providers}
     counts = {"confirmed": 0, "potential": 0, "unverified": 0, "availability_unknown": 0, "rejected": 0}
     tasks: dict = {}
     rows = conn.execute(
         "SELECT id, source_id FROM vehicle_listings WHERE status NOT IN ('sold','expired','withdrawn')"
     ).fetchall()
-    for lid, src in rows:
+    batch = 500 if fast else 1  # one commit per batch: each commit is a disk sync on the VM
+    for i in range(0, len(rows), batch):
         with db.tx(conn):
-            counts[evaluate_listing(conn, lid, s, us, now, run_id, markets.get(src, "unknown"), tasks)] += 1
+            for lid, src in rows[i : i + batch]:
+                cls = evaluate_listing(
+                    conn, lid, s, us, now, run_id, markets.get(src, "unknown"), None if fast else tasks, stored_evidence=fast
+                )
+                counts[cls] += 1
     with db.tx(conn):
         conn.execute(
             "UPDATE vehicle_matching_results SET classification='rejected', reasons_json=? WHERE listing_id IN "
             "(SELECT id FROM vehicle_listings WHERE status IN ('sold','expired','withdrawn'))",
             (json.dumps(["listing no longer advertised"]),),
         )
-    knowledge.upsert_research_tasks(conn, tasks)
+    if not fast:
+        knowledge.upsert_research_tasks(conn, tasks)
     assign_vehicles(conn)
     return counts
 
@@ -674,7 +715,7 @@ def run_collection(
     run_id = _new_run(conn, s, providers, kind, report_date, now_fn)
     # apply the current rules/filter first (no network, ~1 s): listings that a rule change made relevant again (e.g.
     # the dropped Evoque size rule, 2026-12-07) count as tracked and are re-verified in this same run
-    reevaluate_all(conn, s, providers, now_fn(), None)
+    reevaluate_all(conn, s, providers, now_fn(), None, fast=True)
     prog.phase("discovering and checking")
 
     def plan(p: Provider, c) -> list[ListingRef]:
