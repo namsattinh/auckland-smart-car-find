@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.6.0 — 2026-12-07 (app + APK + web)
+- **Shortlist** (owner request; Vietnamese "Xe đã chọn"): every car card in Cars and My Search has a tick box; a ticked
+  car is kept in the new **Shortlist** tab. The list is stored on the server (table `shortlist`, migration 0011,
+  additive), so the web and the Android app share it (at most 100 cars).
+- The worker re-checks shortlisted cars through their known link when the last check is older than
+  `ACF_SHORTLIST_CHECK_HOURS` (default 3 h), at most every 15 minutes, only when no other job runs; no discovery, no
+  e-mail. Cars known to be sold are not fetched again; Trade Me alert cars keep their last state (never requested).
+- A shortlisted car that is sold or leaves the results stays in the Shortlist, labelled "Still advertised",
+  "No longer available (sold or removed)" or "Could not be checked last time", until the viewer unticks it.
+- API: `GET /api/v1/shortlist`, `PUT|DELETE /api/v1/shortlist/{id}` (public like the filters, rate-limited);
+  car lists carry `shortlisted`.
+
 ## v3.5.1 — 2026-12-07 (server-only, no APK)
 - The web address works without the trailing slash: `https://nst-nasdaq-scanner.duckdns.org/acf` answers with a
   permanent redirect to `/acf/` (owner request). New `acf_caddy_route.sh redirect` adds one `redir` line inside the ACF

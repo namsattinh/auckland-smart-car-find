@@ -431,3 +431,48 @@ def test_web_app_is_served_and_api_routes_win(settings, tmp_path):
     assert c.get("/main.dart.js").status_code == 200
     h = c.get("/api/v1/health")
     assert h.status_code == 200 and h.json()["status"] == "ok" and h.headers["cache-control"] == "no-store"
+
+
+def test_shortlist_tick_keep_and_recheck(settings, client, token):
+    """Owner 2026-12-07: a ticked car moves into the Shortlist tab (shared by web and app) and is re-checked regularly;
+    a car that is sold stays there, marked as no longer available, until the viewer removes it."""
+    import dataclasses
+
+    from acf import shortlist
+    from acf.synthetic import SyntheticSite
+    from tests.conftest import good_car
+
+    site = SyntheticSite([good_car("81001"), good_car("81002")])
+    provider = FixtureProvider(site)
+    c = db.connect(settings.db_path)
+    pipeline.run_collection(c, settings, [provider], kind="manual")
+    c.close()
+    cars = client.get("/api/v1/cars").json()
+    shown = cars["cars"] + cars["potential"]
+    assert shown and not any(x["shortlisted"] for x in shown)
+    cid = shown[0]["id"]
+    assert client.put(f"/api/v1/shortlist/{cid}").json() == {"listing_id": cid, "shortlisted": True, "added": True}
+    assert client.put(f"/api/v1/shortlist/{cid}").json()["added"] is False  # ticking twice keeps one entry
+    assert client.put("/api/v1/shortlist/999999").status_code == 404
+    again = client.get("/api/v1/cars", headers=H(token)).json()  # the phone sees the web's choice
+    assert {x["id"]: x["shortlisted"] for x in again["cars"] + again["potential"]}[cid] is True
+    sl = client.get("/api/v1/shortlist").json()
+    assert sl["total"] == 1 and sl["items"][0]["id"] == cid and sl["items"][0]["availability"] == "active"
+    # the regular re-check finds the car sold: it stays in the shortlist, marked gone
+    c = db.connect(settings.db_path)
+    src_id = c.execute("SELECT source_listing_id FROM vehicle_listings WHERE id=?", (cid,)).fetchone()[0]
+    site.cars[src_id].state = "sold"
+    s0 = dataclasses.replace(settings, shortlist_check_hours=0)
+    assert shortlist.check(c, s0, [provider]) == 1
+    assert shortlist.check(c, s0, [provider]) == 0  # looks again at most every 15 minutes
+    c.close()
+    item = client.get("/api/v1/shortlist").json()["items"][0]
+    assert item["availability"] == "gone" and item["status"] == "sold"
+    gone = client.get("/api/v1/cars").json()
+    assert cid not in {x["id"] for x in gone["cars"] + gone["potential"]}  # left the results, kept in the shortlist
+    # a car known to be sold is not fetched again
+    c = db.connect(settings.db_path)
+    assert shortlist.due(c, db.utcnow(), 0) == []
+    c.close()
+    assert client.delete(f"/api/v1/shortlist/{cid}").json()["removed"] is True
+    assert client.get("/api/v1/shortlist").json()["total"] == 0

@@ -38,6 +38,9 @@ class Car {
     this.matchedSearches = const [],
     this.status,
     this.statusReason,
+    this.shortlisted = false,
+    this.availability,
+    this.lastCheckedLocal,
   });
   final int id;
   final String name;
@@ -60,6 +63,9 @@ class Car {
   final List<String> matchedSearches;
   final String? status;
   final String? statusReason;
+  final bool shortlisted; // ticked into the Shortlist tab (server-side, shared by web and app)
+  final String? availability; // Shortlist only: active | gone | unverified
+  final String? lastCheckedLocal;
 
   factory Car.fromJson(Map<String, dynamic> j) => Car(
     id: j['id'] as int,
@@ -83,12 +89,30 @@ class Car {
     matchedSearches: ((j['matched_searches'] ?? []) as List).cast<String>(),
     status: j['status'] as String?,
     statusReason: j['status_reason'] as String?,
+    shortlisted: (j['shortlisted'] ?? false) as bool,
+    availability: j['availability'] as String?,
+    lastCheckedLocal: j['last_checked_local'] as String?,
   );
 
   /// Everything the card shows; used to skip rebuilding cards that did not change.
   String get signature =>
       '$id|$name|$year|$odometerKm|$fuel|$priceNzd|$priceIncludesOrc|$orcNzd|$classification|'
       '${uncertainties.join(',')}|$score|$completeness|${sourceName ?? source}|${matchedSearches.join(',')}|$status|$statusReason';
+}
+
+class ShortlistInfo {
+  ShortlistInfo(this.items, this.checkEveryHours, this.lastCheckLocal);
+  final List<Car> items;
+  final String checkEveryHours;
+  final String? lastCheckLocal;
+  factory ShortlistInfo.fromJson(Map<String, dynamic> j) {
+    final h = (j['check_every_hours'] as num?) ?? 3;
+    return ShortlistInfo(
+      [for (final c in (j['items'] as List? ?? const [])) Car.fromJson(c as Map<String, dynamic>)],
+      h == h.roundToDouble() ? h.round().toString() : h.toString(),
+      j['last_check_local'] as String?,
+    );
+  }
 }
 
 class SourceProgress {
@@ -693,6 +717,10 @@ class ApiClient {
     return (d as Map)['token'] as String;
   }
 
+  Future<ShortlistInfo> shortlist() async =>
+      ShortlistInfo.fromJson((await _send('GET', '/shortlist')) as Map<String, dynamic>);
+  Future<void> addToShortlist(int id) async => _send('PUT', '/shortlist/$id');
+  Future<void> removeFromShortlist(int id) async => _send('DELETE', '/shortlist/$id');
   Future<CarsResponse> cars() async => CarsResponse.fromJson((await _send('GET', '/cars')) as Map<String, dynamic>);
   Future<AppSettings> settings() async =>
       AppSettings.fromJson((await _send('GET', '/settings')) as Map<String, dynamic>);

@@ -15,11 +15,12 @@
 
 ## Web version without login (v3.5.0, owner decision 2026-12-07)
 - `/acf/` serves the Flutter web build. Requests **without** a token are public visitors (`ACF_PUBLIC_WEB`, default
-  true): cars, car details, filters (read/update/save), catalog, My Car Search, Refresh Now (re-filter only), history,
+  true): cars, car details, filters (read/update/save), catalog, My Car Search, Shortlist (v3.6.0), Refresh Now
+  (re-filter only), history,
   providers and the Guide. Anyone with the address can change the shared filter, which also drives the daily e-mail.
 - Still token-only: settings (recipients, time, automatic e-mail), e-mail deliveries, diagnostics, research backlog,
   knowledge summary, app update/download, Trade Me missing prices and owner prices, imports, `/me`.
 - A presented but wrong/revoked token gets 401 (no silent downgrade to public).
 - Trade Me click-tracking links (`link.mail.trademe.co.nz`) are replaced by `null` for public visitors.
-- Rate limits for public visitors: 120 filter/search changes per hour per client address; Refresh Now uses the
+- Rate limits for public visitors: 120 filter/search/shortlist changes per hour per client address; Refresh Now uses the
   per-address refresh limit. The web is served with `X-Frame-Options: DENY`; API answers are `Cache-Control: no-store`.

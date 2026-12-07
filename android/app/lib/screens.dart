@@ -10,6 +10,7 @@ import 'cars_tab.dart';
 import 'l10n.dart';
 import 'guide_tab.dart';
 import 'mysearch_tab.dart';
+import 'shortlist.dart';
 import 'storage.dart';
 import 'widgets.dart';
 
@@ -141,12 +142,30 @@ String get kAuthorLine => L.t(
 
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
+  late final ShortlistModel _shortlist = ShortlistModel(widget.api);
+
+  @override
+  void dispose() {
+    _shortlist.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final pages = [
-      CarsTab(api: widget.api, launcher: widget.launcher, onUnauthorized: widget.onUnauthorized),
-      MySearchTab(api: widget.api, launcher: widget.launcher, onUnauthorized: widget.onUnauthorized),
+      CarsTab(api: widget.api, launcher: widget.launcher, onUnauthorized: widget.onUnauthorized, shortlist: _shortlist),
+      MySearchTab(
+        api: widget.api,
+        launcher: widget.launcher,
+        onUnauthorized: widget.onUnauthorized,
+        shortlist: _shortlist,
+      ),
+      ShortlistTab(
+        api: widget.api,
+        model: _shortlist,
+        launcher: widget.launcher,
+        onUnauthorized: widget.onUnauthorized,
+      ),
       SettingsTab(api: widget.api, launcher: widget.launcher, onUnauthorized: widget.onUnauthorized),
       HistoryTab(api: widget.api, onUnauthorized: widget.onUnauthorized),
       GuideTab(api: widget.api, onUnauthorized: widget.onUnauthorized),
@@ -154,6 +173,7 @@ class _HomeShellState extends State<HomeShell> {
     final titles = [
       L.t('Cars', 'Xe'),
       L.t('My Car Search', 'Tìm kiếm của tôi'),
+      L.t('Shortlist', 'Xe đã chọn'),
       L.t('Settings', 'Cài đặt'),
       L.t('History', 'Lịch sử'),
       L.t('Guide', 'Hướng dẫn'),
@@ -189,6 +209,12 @@ class _HomeShellState extends State<HomeShell> {
             selectedIcon: Icon(Icons.manage_search),
             label: L.t('My Search', 'Tìm riêng'),
             key: Key('tab-mysearch'),
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.bookmark_border),
+            selectedIcon: Icon(Icons.bookmark),
+            label: L.t('Shortlist', 'Xe đã chọn'),
+            key: Key('tab-shortlist'),
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),

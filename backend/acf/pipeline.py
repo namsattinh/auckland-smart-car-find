@@ -871,7 +871,13 @@ def recheck_tracked(
 
 
 def revalidate_listings(
-    conn: sqlite3.Connection, s: Settings, providers: list[Provider], ids: list[int], now_fn=db.utcnow
+    conn: sqlite3.Connection,
+    s: Settings,
+    providers: list[Provider],
+    ids: list[int],
+    now_fn=db.utcnow,
+    *,
+    fast: bool = False,
 ) -> int:
     """Re-check the given listings now (per source in parallel, rate limits kept); returns how many were fetched."""
     from concurrent.futures import ThreadPoolExecutor
@@ -901,7 +907,7 @@ def revalidate_listings(
 
     with ThreadPoolExecutor(max_workers=max(1, min(s.max_parallel_sources, len(by_src)))) as ex:
         n = sum(ex.map(one, list(by_src)))
-    reevaluate_all(conn, s, providers, now_fn(), None)
+    reevaluate_all(conn, s, providers, now_fn(), None, fast=fast)
     return n
 
 

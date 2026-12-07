@@ -22,7 +22,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from acf import __version__, auth, db, filters, imports, knowledge, mysearch, pipeline, timeutil
+from acf import __version__, auth, db, filters, imports, knowledge, mysearch, pipeline, shortlist, timeutil
 from acf.config import Settings, get_settings
 from acf.providers.registry import UNAVAILABLE, build_providers
 from acf.providers.trademe_email import TRACKING_HOST
@@ -274,8 +274,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rows = lists["confirmed"]  # retain every qualifying vehicle; daily searches add, they do not replace
         source_names = {r["id"]: r["name"] for r in conn.execute("SELECT id, name FROM listing_sources")}
 
+        picked = shortlist.ids(conn)
+
         def public_car(row: dict) -> dict:
-            return _shown(pipeline.car_public(row) | {"source_name": source_names.get(row["source_id"], row["source_id"])}, dev)
+            extra = {"source_name": source_names.get(row["source_id"], row["source_id"]), "shortlisted": row["id"] in picked}
+            return _shown(pipeline.car_public(row) | extra, dev)
 
         last_ok = conn.execute(
             "SELECT finished_at FROM collection_runs WHERE status IN ('succeeded','partial') ORDER BY id DESC LIMIT 1"
@@ -488,8 +491,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/v1/mysearch")
     def mysearch_matches(dev: Viewer, conn: Conn):
         rows = mysearch.matches(conn, s, db.utcnow(), include_synthetic=include_syn)
-        items = [_shown(pipeline.car_public(r), dev) | {"matched_searches": r["matched_searches"]} for r in rows]
+        picked = shortlist.ids(conn)
+        items = [
+            _shown(pipeline.car_public(r), dev) | {"matched_searches": r["matched_searches"], "shortlisted": r["id"] in picked}
+            for r in rows
+        ]
         return {"total": len(items), "shown": len(items), "items": items}
+
+    # ---- Shortlist (owner 2026-12-07): ticked cars, shared by web and app, re-checked regularly ----------------
+    @app.get("/api/v1/shortlist")
+    def shortlist_get(dev: Viewer, conn: Conn):
+        items = [_shown(c, dev) for c in shortlist.items(conn, include_synthetic=include_syn)]
+        last = db.kv_get(conn, "shortlist_last_check")
+        return {
+            "items": items,
+            "total": len(items),
+            "max_items": shortlist.MAX_ITEMS,
+            "check_every_hours": s.shortlist_check_hours,
+            "last_check_local": timeutil.fmt_local(db.parse_iso(last)) if last else None,
+        }
+
+    @app.put("/api/v1/shortlist/{listing_id}")
+    def shortlist_add(listing_id: int, dev: Viewer, conn: Conn, request: Request):
+        _public_write(dev, request)
+        try:
+            added = shortlist.add(conn, listing_id)
+        except shortlist.ShortlistError as e:
+            raise HTTPException(404 if "unknown" in str(e) else 422, str(e)) from None
+        return {"listing_id": listing_id, "shortlisted": True, "added": added}
+
+    @app.delete("/api/v1/shortlist/{listing_id}")
+    def shortlist_remove(listing_id: int, dev: Viewer, conn: Conn, request: Request):
+        _public_write(dev, request)
+        return {"listing_id": listing_id, "shortlisted": False, "removed": shortlist.remove(conn, listing_id)}
 
     @app.post("/api/v1/refresh", status_code=202)
     def refresh(dev: Viewer, conn: Conn, request: Request):

@@ -48,12 +48,14 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   **Refresh Now** (owner 2026-12-07): re-applies the filter to the stored data at once (`reevaluate_all`, job kind
   `refilter`, seconds), opens no website, never discovers, never emails; the admin `refresh` still runs `recheck_tracked`.
   The daily search (`run_collection`) discovers incrementally with bounded parallelism. Cars-tab **Update** saves the
-  filter and re-filters stored data at once (no discovery, no re-check job). App tabs: Cars, My Search, Settings,
+  filter and re-filters stored data at once (no discovery, no re-check job). App tabs: Cars, My Search, Shortlist, Settings,
   History, **Guide** (built from live `/about` data — keep it in sync), author marquee "Johnny_Vu". App language
   English (default) or Vietnamese (`lib/l10n.dart`, every UI text as `L.t('English', 'Tiếng Việt')`).
 - **Web version** (owner 2026-12-07, v3.5.0): the same Flutter app at `https://<nsv2 domain>/acf/`, **no login**; public
   visitors may view/filter/save/refresh; admin functions (recipients, time, app update, diagnostics, prices, imports)
   stay device-token only; Trade Me tracking links are hidden from the web (`ACF_PUBLIC_WEB`, docs/SECURITY.md).
+- **Shortlist** (owner 2026-12-07, v3.6.0; VI "Xe đã chọn"): tick box on each car card; ticked cars kept server-side
+  (`acf/shortlist.py`) in their own tab, re-checked every `ACF_SHORTLIST_CHECK_HOURS`; sold ones stay, labelled.
 - **Trade Me:** only via the owner's own saved-search alert e-mails read over IMAP from a dedicated Gmail
   (`providers/trademe_email.py`, `acf-admin set-trademe-mail`); never request trademe.co.nz; such listings are at
   most potential.

@@ -164,6 +164,8 @@ class FakeServer {
     },
   ];
   String? latestApp = '3.3.2';
+  final shortlisted = <int>{}; // v3.6.0 Shortlist (server-side)
+  final shortlistGone = <int>{};
   bool publicWeb = false; // v3.5.0 server: cars/filters/searches/refresh/history/guide need no login
   final requests = <http.Request>[];
 
@@ -193,6 +195,39 @@ class FakeServer {
       searches = [for (final x in searches) x['id'] == id ? b : x];
       return http.Response(jsonEncode({'search': b, 'job': job()}), 200);
     }
+    final slm = RegExp(r'^/shortlist/(\d+)$').firstMatch(path);
+    if (slm != null) {
+      final id = int.parse(slm.group(1)!);
+      if (req.method == 'PUT') shortlisted.add(id);
+      if (req.method == 'DELETE') shortlisted.remove(id);
+      return http.Response(jsonEncode({'listing_id': id, 'shortlisted': req.method == 'PUT'}), 200);
+    }
+    if (path == '/shortlist') {
+      final all = {
+        for (final c in [...cars, ...mySearch, ...potential]) c['id'] as int: c,
+      };
+      return http.Response(
+        jsonEncode({
+          'items': [
+            for (final id in shortlisted)
+              if (all[id] != null)
+                {
+                  ...all[id]!,
+                  'shortlisted': true,
+                  'availability': shortlistGone.contains(id) ? 'gone' : 'active',
+                  'status': shortlistGone.contains(id) ? 'sold' : 'active',
+                  'last_checked_local': '2026-12-07 15:00 NZDT',
+                },
+          ],
+          'check_every_hours': 3,
+          'last_check_local': '2026-12-07 15:00 NZDT',
+        }),
+        200,
+      );
+    }
+    List<Map<String, dynamic>> marked(List<Map<String, dynamic>> l) => [
+      for (final c in l) {...c, 'shortlisted': shortlisted.contains(c['id'])},
+    ];
     final op = RegExp(r'^/cars/(\d+)/owner-price$').firstMatch(path);
     if (op != null && req.method == 'PUT') {
       final id = int.parse(op.group(1)!);
@@ -224,10 +259,10 @@ class FakeServer {
         return http.Response(
           jsonEncode({
             'count': cars.length,
-            'cars': cars,
+            'cars': marked(cars),
             'confirmed_total': cars.length,
-            'my_search': mySearch,
-            'potential': potential,
+            'my_search': marked(mySearch),
+            'potential': marked(potential),
             'potential_total': potentialTotal ?? potential.length,
             'last_successful_update_local': '2026-12-02 07:40 NZDT',
             'last_full_search_local': '2026-12-02 07:35 NZDT',
@@ -1494,4 +1529,63 @@ void main() {
     expect(s.requests.any((r) => r.url.path.endsWith('/diagnostics')), isFalse);
     expect(find.text('Smart Car Finder - History'), findsOneWidget);
   });
+
+  testWidgets('Shortlist: tick a car, it appears in the Shortlist tab with its availability; untick removes it', (
+    t,
+  ) async {
+    tall(t);
+    final s = FakeServer();
+    s.potential = [
+      {
+        'id': 9,
+        'name': 'Kia Niro Hybrid',
+        'year': 2020,
+        'odometer_km': 50000,
+        'fuel': 'Hybrid',
+        'price_nzd': 26500,
+        'url': 'https://synthetic.acf.test/car/9/x',
+        'verified_at': '2026-12-01T18:00:00Z',
+        'classification': 'potential',
+      },
+    ];
+    s.shortlistGone.add(9);
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    expect(tester(t, const Key('pick-1')).value, isFalse);
+    await t.tap(find.byKey(const Key('pick-1')));
+    await t.pumpAndSettle();
+    expect(s.shortlisted, {1});
+    expect(find.text('Added to Shortlist'), findsOneWidget);
+    await t.tap(find.byKey(const Key('pick-9')));
+    await t.pumpAndSettle();
+    expect(s.shortlisted, {1, 9});
+    await t.tap(find.byKey(const Key('tab-shortlist')));
+    await t.pumpAndSettle();
+    expect(find.text('Smart Car Finder - Shortlist'), findsOneWidget);
+    expect(find.text('2 saved · 1 still advertised'), findsOneWidget);
+    expect(find.text('Still advertised · checked 2026-12-07 15:00 NZDT'), findsOneWidget);
+    expect(find.text('No longer available (sold or removed) · checked 2026-12-07 15:00 NZDT'), findsOneWidget);
+    expect(find.byKey(const Key('sl-1')), findsOneWidget);
+    // untick in the Shortlist tab: gone from the list, and the box in the Cars tab follows
+    await t.tap(find.descendant(of: find.byKey(const Key('sl-1')), matching: find.byKey(const Key('pick-1'))));
+    await t.pumpAndSettle();
+    expect(s.shortlisted, {9});
+    expect(find.byKey(const Key('sl-1')), findsNothing);
+    expect(find.text('1 saved · 0 still advertised'), findsOneWidget);
+    await t.tap(find.text('Cars'));
+    await t.pumpAndSettle();
+    expect(tester(t, const Key('pick-1')).value, isFalse);
+    expect(tester(t, const Key('pick-9')).value, isTrue);
+  });
+
+  testWidgets('Shortlist: empty state explains how to add cars', (t) async {
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('tab-shortlist')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('sl-empty')), findsOneWidget);
+  });
 }
+
+Checkbox tester(WidgetTester t, Key k) => t.widget<Checkbox>(find.byKey(k).first);

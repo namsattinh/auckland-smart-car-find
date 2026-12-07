@@ -55,3 +55,9 @@ The worker (`acf-worker`, systemd `Restart=always`) wakes every 15 s and runs `W
 | Email retries | Definite SMTP failures retried up to `ACF_EMAIL_MAX_ATTEMPTS` (3) on later ticks |
 
 All of these behaviours are covered in `backend/tests/test_worker.py`, using a simulated clock.
+
+## Shortlist re-check (v3.6.0)
+Each worker tick also calls `Worker.check_shortlist()`: at most every 15 minutes, and only when no job is queued or
+running, it re-checks the shortlisted cars whose last check is older than `ACF_SHORTLIST_CHECK_HOURS` (default 3 h)
+through their known link (`pipeline.revalidate_listings(..., fast=True)`). Sold/expired/withdrawn cars are not fetched
+again; sources that cannot be re-checked (Trade Me alert e-mails) are skipped. No discovery, never an e-mail.

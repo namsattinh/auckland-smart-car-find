@@ -7,6 +7,7 @@ import 'api.dart';
 import 'storage.dart';
 import 'l10n.dart';
 import 'missing_prices.dart';
+import 'shortlist.dart';
 import 'widgets.dart';
 
 abstract class LinkLauncher {
@@ -23,11 +24,13 @@ class CarsTab extends StatefulWidget {
     required this.launcher,
     required this.onUnauthorized,
     this.pollInterval = const Duration(seconds: 3),
+    this.shortlist,
   });
   final ApiClient api;
   final LinkLauncher launcher;
   final Future<void> Function() onUnauthorized;
   final Duration pollInterval;
+  final ShortlistModel? shortlist;
 
   @override
   State<CarsTab> createState() => _CarsTabState();
@@ -112,6 +115,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
     await _guard(() async {
       final d = await widget.api.cars();
       if (!mounted) return;
+      widget.shortlist?.syncFrom([...d.cars, ...d.mySearch, ...d.potential, ...d.unverified]);
       final sig = _signature(d);
       if (sig != _sig || _error != null || _data == null) {
         setState(() {
@@ -699,7 +703,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(L.t('No confirmed matches right now.', 'Hiện chưa có xe đạt đủ điều kiện.')),
           ),
-        for (final c in d.cars) CarCard(key: Key('car-${c.id}'), car: c, onOpen: _open),
+        for (final c in d.cars) CarCard(key: Key('car-${c.id}'), car: c, onOpen: _open, shortlist: widget.shortlist),
         if (d.mySearch.isNotEmpty) ...[
           sectionTitle(
             context,
@@ -712,7 +716,13 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             count: d.mySearch.length,
           ),
           for (final c in d.mySearch)
-            CarCard(key: Key('ms-${c.id}'), car: c, onOpen: _open, viewKey: 'ms-view-${c.id}'),
+            CarCard(
+              key: Key('ms-${c.id}'),
+              car: c,
+              onOpen: _open,
+              viewKey: 'ms-view-${c.id}',
+              shortlist: widget.shortlist,
+            ),
         ],
         ...[
           sectionTitle(
@@ -731,7 +741,8 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(L.t('No potential matches right now.', 'Hiện chưa có xe gần đạt.')),
             ),
-          for (final c in d.potential) CarCard(key: Key('car-${c.id}'), car: c, onOpen: _open),
+          for (final c in d.potential)
+            CarCard(key: Key('car-${c.id}'), car: c, onOpen: _open, shortlist: widget.shortlist),
         ],
         if (d.unverified.isNotEmpty) ...[
           sectionTitle(
@@ -743,7 +754,8 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             ),
             key: const Key('unverified-title'),
           ),
-          for (final c in d.unverified) CarCard(key: Key('unverified-${c.id}'), car: c, onOpen: _open),
+          for (final c in d.unverified)
+            CarCard(key: Key('unverified-${c.id}'), car: c, onOpen: _open, shortlist: widget.shortlist),
         ],
         const SizedBox(height: 16),
       ]);
@@ -789,10 +801,11 @@ Widget sectionTitle(BuildContext context, String title, String subtitle, {Key? k
     );
 
 class CarCard extends StatelessWidget {
-  const CarCard({super.key, required this.car, required this.onOpen, this.viewKey});
+  const CarCard({super.key, required this.car, required this.onOpen, this.viewKey, this.shortlist});
   final Car car;
   final void Function(Car) onOpen;
   final String? viewKey;
+  final ShortlistModel? shortlist; // shows the tick box that keeps the car in the Shortlist tab
 
   @override
   Widget build(BuildContext context) {
@@ -805,7 +818,18 @@ class CarCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(c.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: shortlist == null ? 0 : 10),
+                    child: Text(c.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+                if (shortlist != null) ShortlistBox(model: shortlist!, car: c),
+              ],
+            ),
             const SizedBox(height: 4),
             if (c.status == 'temporarily_unavailable' || c.status == 'verification_failed' || c.status == 'unknown')
               Padding(

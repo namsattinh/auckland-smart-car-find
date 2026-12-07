@@ -4,12 +4,20 @@ import 'package:flutter/services.dart';
 import 'api.dart';
 import 'cars_tab.dart';
 import 'l10n.dart';
+import 'shortlist.dart';
 import 'widgets.dart';
 
 /// My Car Search: the owner's own saved searches (stored on the server, run daily). Matches form a separate,
 /// unlimited list; Auckland, the colour rule and "verified currently advertised" always apply.
 class MySearchTab extends StatefulWidget {
-  const MySearchTab({super.key, required this.api, required this.launcher, required this.onUnauthorized});
+  const MySearchTab({
+    super.key,
+    required this.api,
+    required this.launcher,
+    required this.onUnauthorized,
+    this.shortlist,
+  });
+  final ShortlistModel? shortlist;
   final ApiClient api;
   final LinkLauncher launcher;
   final Future<void> Function() onUnauthorized;
@@ -46,6 +54,7 @@ class _MySearchTabState extends State<MySearchTab> {
     await _guard(() async {
       final r = await Future.wait([widget.api.searches(), widget.api.cars()]);
       if (!mounted) return;
+      widget.shortlist?.syncFrom((r[1] as CarsResponse).mySearch);
       setState(() {
         _searches = r[0] as List<SavedSearch>;
         _matches = (r[1] as CarsResponse).mySearch;
@@ -223,7 +232,13 @@ class _MySearchTabState extends State<MySearchTab> {
               key: const Key('ms-tab-title'),
             ),
             for (final c in _matches)
-              CarCard(key: Key('mst-${c.id}'), car: c, onOpen: _open, viewKey: 'mst-view-${c.id}'),
+              CarCard(
+                key: Key('mst-${c.id}'),
+                car: c,
+                onOpen: _open,
+                viewKey: 'mst-view-${c.id}',
+                shortlist: widget.shortlist,
+              ),
           ],
         ),
       ),

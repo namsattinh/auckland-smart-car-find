@@ -94,6 +94,11 @@ See ARCHITECTURE.md → Data model and `backend/acf/migrations/0001_init.sql`.
   `caddy-redirect`). If NASDAQ's Caddyfile is ever rewritten, re-run `apply` (it now includes the redirect).
 - Each release is about 13 MB compressed (web ≈ 30 MB unpacked); old releases on the VM are not pruned automatically.
 
+## Shortlist (v3.6.0)
+- Tick box on every car card; ticked cars live in the Shortlist tab (`acf/shortlist.py`, table `shortlist`, shared by
+  web and app). Re-checked every `ACF_SHORTLIST_CHECK_HOURS` (3 h) by the worker; sold cars stay listed as
+  "No longer available" until unticked. App tabs: Cars, My Search, Shortlist, Settings, History, Guide.
+
 ## Android
 - Application id `nz.aucklandsmartcarfinder.auckland_smart_car_finder` (independent of the NASDAQ app). versionCode = X·10000 + Y·100 + Z.
 - First start: enter the server address (default `https://nst-nasdaq-scanner.duckdns.org/acf`) and the one-time code from `sudo acf-admin enroll`.
