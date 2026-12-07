@@ -18,6 +18,102 @@ bool isNewerVersion(String latest, String current) {
   return false;
 }
 
+/// Downloads the newest APK through a short-lived link (opened in the phone's browser); Android then asks the owner
+/// to install it (an app outside Google Play can never install itself silently).
+Future<void> startAppUpdate(BuildContext context, ApiClient api, LinkLauncher launcher) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final url = await api.appDownloadUrl();
+    final ok = await launcher.open(url);
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(
+          ok
+              ? L.t(
+                  'Downloading the new version. When it finishes, open the file and tap Update '
+                      '(allow installs from your browser if Android asks).',
+                  'Đang tải bản mới. Tải xong, mở file và bấm Cập nhật '
+                      '(nếu Android hỏi, cho phép trình duyệt cài ứng dụng).',
+                )
+              : L.t('Could not open the download link.', 'Không mở được đường link tải.'),
+        ),
+      ),
+    );
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(L.t('Update failed: $e', 'Cập nhật lỗi: $e'))));
+  }
+}
+
+/// Owner request 2026-12-07: when the app opens and the server has a newer APK, say so at the top of every tab with
+/// an Update button (no need to look in Settings). "Later" hides it until the app is opened again.
+class UpdateBanner extends StatefulWidget {
+  const UpdateBanner({super.key, required this.api, required this.launcher});
+  final ApiClient api;
+  final LinkLauncher launcher;
+
+  @override
+  State<UpdateBanner> createState() => _UpdateBannerState();
+}
+
+class _UpdateBannerState extends State<UpdateBanner> {
+  String? _newer;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.api
+        .latestAppVersion()
+        .then((v) {
+          if (mounted && v != null && isNewerVersion(v, appVersion)) setState(() => _newer = v);
+        })
+        .catchError((Object _) {}); // offline: no banner; Settings still offers the check
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = _newer;
+    if (v == null) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      key: const Key('update-banner'),
+      color: cs.tertiaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+        child: Row(
+          children: [
+            Icon(Icons.system_update, color: cs.onTertiaryContainer),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                L.t('App version $v is ready (you have $appVersion).', 'Đã có app bản $v (bạn đang dùng $appVersion).'),
+                style: TextStyle(color: cs.onTertiaryContainer, fontWeight: FontWeight.w600),
+              ),
+            ),
+            TextButton(
+              key: const Key('update-banner-later'),
+              onPressed: () => setState(() => _newer = null),
+              child: Text(L.t('Later', 'Để sau')),
+            ),
+            FilledButton(
+              key: const Key('update-banner-button'),
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      setState(() => _busy = true);
+                      await startAppUpdate(context, widget.api, widget.launcher);
+                      if (mounted) setState(() => _busy = false);
+                    },
+              child: Text(L.t('Update', 'Cập nhật')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Settings: the installed app version and, when the server has a newer APK, an Update button. The APK comes from
 /// our own server through a 10-minute link (the GitHub repository is private); Android installs it as an update.
 class AppUpdateCard extends StatefulWidget {
@@ -58,33 +154,8 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
 
   Future<void> _update() async {
     setState(() => _busy = true);
-    try {
-      final url = await widget.api.appDownloadUrl();
-      final ok = await widget.launcher.open(url);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 8),
-          content: Text(
-            ok
-                ? L.t(
-                    'Downloading the new version. When it finishes, open the file and tap Update '
-                        '(allow installs from your browser if Android asks).',
-                    'Đang tải bản mới. Tải xong, mở file và bấm Cập nhật '
-                        '(nếu Android hỏi, cho phép trình duyệt cài ứng dụng).',
-                  )
-                : L.t('Could not open the download link.', 'Không mở được đường link tải.'),
-          ),
-        ),
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(L.t('Update failed: $e', 'Cập nhật lỗi: $e'))));
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    await startAppUpdate(context, widget.api, widget.launcher);
+    if (mounted) setState(() => _busy = false);
   }
 
   @override

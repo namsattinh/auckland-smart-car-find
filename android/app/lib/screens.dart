@@ -166,7 +166,14 @@ class _HomeShellState extends State<HomeShell> {
           child: Marquee(text: kAuthorLine, animate: widget.animateMarquee),
         ),
       ),
-      body: IndexedStack(index: _tab, children: pages),
+      body: Column(
+        children: [
+          UpdateBanner(api: widget.api, launcher: widget.launcher),
+          Expanded(
+            child: IndexedStack(index: _tab, children: pages),
+          ),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,

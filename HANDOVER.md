@@ -5,7 +5,8 @@ Read this first when you RESUME PROJECT. Update it when you HANDOVER PROJECT. De
 
 ## v3.4.0 (2026-12-07, Claude; owner requested app changes, so an APK is built)
 - Evoque size rule dropped (matching + app filter + guide); ORC wording; Confirmed/Potential totals; scrolling filter
-  summary. Existing listings are re-classified by the next collection/refresh (`reevaluate_all`).
+  summary; instant Refresh Now (re-filter only) with a success/failure message; update banner when the app opens;
+  reliable APK build (`scripts/ci_build_apk.sh`). Existing listings are re-classified by the next collection/refresh (`reevaluate_all`).
 
 ## v3.3.6 (2026-12-06, Claude; server-only, owner approved: "không cần build khi chỉ thay đổi phía máy chủ")
 - New sources: easyauto123 (AutoPlay) and 10 MotorCentral dealer sites (`acf/providers/motorcentral.py`), all on by

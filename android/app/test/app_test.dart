@@ -36,6 +36,8 @@ class FakeServer {
     'email_sender_configured': true,
   };
   String jobStatus = 'queued';
+  bool refreshInstant = false; // v3.4.0 server: Refresh Now re-filters and answers with a finished job
+  int? refreshHttpError;
   int refreshCalls = 0;
   int transientRefreshStatusFailures = 0;
   bool offline = false;
@@ -242,6 +244,11 @@ class FakeServer {
         return http.Response(jsonEncode(settings), 200);
       case 'POST /refresh':
         refreshCalls++;
+        if (refreshHttpError != null) return http.Response(jsonEncode({'detail': 'server error'}), refreshHttpError!);
+        if (refreshInstant) {
+          jobStatus = 'succeeded';
+          return http.Response(jsonEncode({...job(), 'kind': 'refilter'}), 202);
+        }
         return http.Response(jsonEncode({'job_id': 'j1', 'status': 'queued', 'progress': 'Queued'}), 202);
       case 'GET /refresh/j1':
         if (transientRefreshStatusFailures > 0) {
@@ -636,6 +643,56 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('Refresh finished in 2 min 05 s'), findsOneWidget);
     expect(find.textContaining('saved to History'), findsOneWidget);
+  });
+
+  testWidgets('Refresh Now (instant re-filter) says it succeeded, with the totals', (t) async {
+    final s = FakeServer()..refreshInstant = true;
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('refresh')));
+    await t.pumpAndSettle();
+    expect(s.refreshCalls, 1);
+    expect(find.byKey(const Key('refresh-result')), findsOneWidget);
+    expect(find.textContaining('Refresh Now succeeded:'), findsOneWidget);
+  });
+
+  testWidgets('Refresh Now says when it failed (server error or failed job)', (t) async {
+    final s = FakeServer()..refreshHttpError = 500;
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('refresh')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Refresh Now failed:'), findsOneWidget);
+    // a queued job that ends as failed (older server)
+    s.refreshHttpError = null;
+    await t.tap(find.byKey(const Key('refresh')));
+    await t.pump();
+    s.jobStatus = 'failed';
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Refresh Now failed:'), findsOneWidget);
+  });
+
+  testWidgets('a newer app on the server is announced when the app opens, with an Update button', (t) async {
+    final s = FakeServer()..latestApp = '99.0.0';
+    final l = FakeLauncher();
+    await t.pumpWidget(appWith(s, await signedIn(), l));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('update-banner')), findsOneWidget);
+    expect(find.textContaining('App version 99.0.0 is ready'), findsOneWidget);
+    await t.tap(find.byKey(const Key('update-banner-button')));
+    await t.pumpAndSettle();
+    expect(l.opened.single, endsWith('/api/v1/app/apk/synthetic-token'));
+    await t.tap(find.byKey(const Key('update-banner-later')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('update-banner')), findsNothing);
+  });
+
+  testWidgets('no update banner when the app is current', (t) async {
+    final s = FakeServer()..latestApp = appVersion;
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('update-banner')), findsNothing);
   });
 
   testWidgets('refresh polling retries after a temporary network interruption', (t) async {

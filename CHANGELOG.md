@@ -17,6 +17,11 @@
   `scripts/ci_build_apk.sh` (CI + Release) now retries 5 times with growing pauses and fresh dependency resolution.
   The release signature check now uses one `apksigner` and fails if no signer was verified (with several build-tools
   versions installed the old glob ran the wrong command and the check silently passed).
+- App: **Refresh Now reports the result** (owner): a green message "Refresh Now thành công: N xe đạt, M xe gần đạt"
+  or a red "Refresh Now thất bại: <reason>" (server error, network error or a failed job).
+- App: **update banner on opening** (owner): when the server has a newer APK, a bar at the top of every tab says
+  "Đã có app bản X (bạn đang dùng Y)" with **Cập nhật** / **Để sau**; Android still asks to confirm the install
+  (an app outside Google Play cannot install itself silently).
 - App: the filter summary line ("HEV/PHEV · 2016–Bất kỳ · 0–100k km") is never cut: it scrolls sideways at a readable
   speed (30 px/s, 1.5 s pause at each end) when it does not fit.
 

@@ -39,6 +39,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
   bool _loading = true;
   final _job = ValueNotifier<RefreshJob?>(null);
   RefreshJob? _lastFinished;
+  bool _reportNextRefresh = false; // the owner pressed Refresh Now: say whether it worked
   Timer? _poll;
   bool _pollInFlight = false;
   // filter
@@ -147,6 +148,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             _poll = null;
             setState(() => _lastFinished = j);
             await _load();
+            _reportRefresh(j);
           }
         }, showError: false);
       } finally {
@@ -156,12 +158,70 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
   }
 
   Future<void> _refreshNow() async {
-    await _guard(() async {
+    _reportNextRefresh = true;
+    try {
       final j = await widget.api.refresh();
       if (!mounted) return;
       if (_error != null) setState(() => _error = null);
-      _startPolling(j);
-    });
+      if (j.finished) {
+        // v3.4.0 server: the filter is re-applied at once and the job comes back finished
+        _job.value = j;
+        setState(() => _lastFinished = j);
+        await _load();
+        _reportRefresh(j);
+      } else {
+        _startPolling(j);
+      }
+    } on ApiException catch (e) {
+      if (e.unauthorized) {
+        await widget.onUnauthorized();
+        return;
+      }
+      _reportFailure(e.message);
+    } catch (e) {
+      _reportFailure('$e');
+    }
+  }
+
+  /// Owner request 2026-12-07: every Refresh Now says whether it succeeded or failed.
+  void _reportRefresh(RefreshJob j) {
+    if (!_reportNextRefresh || !mounted) return;
+    if (j.status != 'succeeded') {
+      _reportFailure(j.error ?? j.status);
+      return;
+    }
+    _reportNextRefresh = false;
+    final d = _data;
+    final c = d?.cars.length ?? 0, p = d?.potential.length ?? 0;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          key: const Key('refresh-result'),
+          backgroundColor: Colors.green.shade700,
+          content: Text(
+            L.t(
+              'Refresh Now succeeded: $c confirmed, $p potential.',
+              'Refresh Now thành công: $c xe đạt, $p xe gần đạt.',
+            ),
+          ),
+        ),
+      );
+  }
+
+  void _reportFailure(String why) {
+    _reportNextRefresh = false;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          key: const Key('refresh-result'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+          duration: const Duration(seconds: 8),
+          content: Text(L.t('Refresh Now failed: $why', 'Refresh Now thất bại: $why')),
+        ),
+      );
   }
 
   Future<void> _open(Car c) async {
