@@ -80,6 +80,9 @@ sudo systemctl start acf-api acf-worker
 ```bash
 sudo bash /opt/auckland-smart-car-finder/current/deployment/vm/acf_caddy_route.sh rollback
 ```
+The redirect `/acf` → `/acf/` (v3.5.1) is part of `apply`; on an existing route add it with
+`acf_caddy_route.sh redirect` (GitHub: deploy workflow action `caddy-redirect`). It restores itself on any failure.
+
 If a later NASDAQ host re-setup rewrites its Caddyfile, the `/acf/` route disappears. NASDAQ is unaffected; the app shows "Cannot reach the server". Re-apply the route with `... acf_caddy_route.sh apply`.
 
 ## Uninstall (does not touch NASDAQ)

@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.5.1 — 2026-12-07 (server-only, no APK)
+- The web address works without the trailing slash: `https://nst-nasdaq-scanner.duckdns.org/acf` answers with a
+  permanent redirect to `/acf/` (owner request). New `acf_caddy_route.sh redirect` adds one `redir` line inside the ACF
+  block of the shared Caddyfile with the usual safety (backup, `caddy validate`, NASDAQ + ACF health before/after,
+  automatic restore). Run from GitHub through the deploy workflow action `caddy-redirect` (`caddy-status` reads it).
+
 ## v3.5.0 — 2026-12-07 (app + APK + web)
 - **Web version** (owner request) at `https://nst-nasdaq-scanner.duckdns.org/acf/`: the same Flutter app built for the
   browser (`flutter build web --base-href /acf/`), served by the ACF API from the release's `web/` folder. **No login**

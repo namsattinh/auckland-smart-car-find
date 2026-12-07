@@ -59,6 +59,10 @@ case "${1:-}" in
       refresh) run_cli refresh ;;
       app-status) run_cli status ;;
       gaps) run_cli gaps ;;
+      caddy-redirect)
+        # owner-approved 2026-12-07: /acf -> /acf/ redirect in the shared Caddy route (auto-restores on any failure)
+        bash "$OPT/current/deployment/vm/acf_caddy_route.sh" redirect ;;
+      caddy-status) bash "$OPT/current/deployment/vm/acf_caddy_route.sh" status ;;
       tools-version)
         # are the installed root tools identical to the running release's copies? (stale-tool detection)
         for f in acf-deploy acf-admin; do
@@ -69,7 +73,7 @@ case "${1:-}" in
           else echo "$f: STALE (installed ${inst:-missing}, release ${want:-missing})"; fi
         done
         ;;
-      *) echo "acf-admin ci: allowed: trademe-check [days] | collect | refresh | app-status | gaps | tools-version" >&2; exit 2 ;;
+      *) echo "acf-admin ci: allowed: trademe-check [days] | collect | refresh | app-status | gaps | tools-version | caddy-redirect | caddy-status" >&2; exit 2 ;;
     esac
     ;;
   logs) journalctl -u acf-api -u acf-worker -u acf-backup --since "-1 day" --no-pager | tail -200 ;;

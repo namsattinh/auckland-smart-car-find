@@ -90,8 +90,8 @@ See ARCHITECTURE.md → Data model and `backend/acf/migrations/0001_init.sql`.
   same Flutter app built for the browser from the release's `web/` folder (`ACF_WEB_DIR` overrides). Same API, same data.
 - **No login** (owner decision 2026-12-07): public visitors can view and filter; admin functions stay token-only
   (docs/SECURITY.md). `ACF_PUBLIC_WEB=false` closes it. Trade Me tracking links are hidden from the web.
-- Bare `/acf` (no slash) is not routed: the Caddy block is `handle_path /acf/*`. Adding `redir /acf /acf/` would be a
-  shared-infrastructure change to NASDAQ's Caddyfile and needs the owner's approval.
+- Bare `/acf` redirects (308) to `/acf/` since v3.5.1 (owner-approved; `acf_caddy_route.sh redirect`, deploy action
+  `caddy-redirect`). If NASDAQ's Caddyfile is ever rewritten, re-run `apply` (it now includes the redirect).
 - Each release is about 13 MB compressed (web ≈ 30 MB unpacked); old releases on the VM are not pruned automatically.
 
 ## Android
