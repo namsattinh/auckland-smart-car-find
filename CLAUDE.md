@@ -58,7 +58,7 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   (it leaves Cars/My Search); there, select + **Delete** moves cars back. Kept server-side (`acf/shortlist.py`),
   re-checked only with the daily search (v3.6.2); sold ones stay, labelled. Matching and e-mail are unaffected.
 - **New cars** (owner 2026-12-07, v3.6.4–3.6.5): cars first seen in the latest daily search have a light-blue title only (no background/badge) and are listed first in each list (price order kept within groups), `is_new`.
-- **Order, search, price range** (owner 2026-12-08, v3.7.0): app lists sorted new → name A–Z → newest year → lowest price; a search box narrows the shown list; the Cars filter has price From/To (`price_to` empty = Settings maximum).
+- **Order, search, price range** (owner 2026-12-08, v3.7.0): app lists sorted new → name A–Z → newest year → lowest price; a search box narrows the shown list; the Cars filter has price From/To (defaults 0 / 35,000; Settings has no price since v3.7.1; advertised price, ORC ignored).
 - **Copyable text** (owner 2026-12-07, v3.6.5): the tabs are wrapped in `SelectionArea` (long-press on Android, drag on the web).
 - **Trade Me:** only via the owner's own saved-search alert e-mails read over IMAP from a dedicated Gmail
   (`providers/trademe_email.py`, `acf-admin set-trademe-mail`); never request trademe.co.nz; such listings are at

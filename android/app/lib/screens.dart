@@ -250,7 +250,7 @@ class SettingsTab extends StatefulWidget {
 
 class _SettingsTabState extends State<SettingsTab> {
   final _formKey = GlobalKey<FormState>();
-  final _price = TextEditingController();
+  bool _loaded = false; // settings received from the server
   final List<TextEditingController> _emails = [];
   TimeOfDay _time = const TimeOfDay(hour: 8, minute: 0);
   bool _auto = true;
@@ -295,7 +295,7 @@ class _SettingsTabState extends State<SettingsTab> {
   );
 
   void _apply(AppSettings s) {
-    _price.text = s.maxPriceNzd.toString();
+    _loaded = true;
     final p = s.deliveryTime.split(':');
     _time = TimeOfDay(hour: int.parse(p[0]), minute: int.parse(p[1]));
     _auto = s.autoEnabled;
@@ -352,12 +352,7 @@ class _SettingsTabState extends State<SettingsTab> {
     });
     try {
       final saved = await widget.api.saveSettings(
-        AppSettings(
-          maxPriceNzd: int.parse(_price.text.trim()),
-          deliveryTime: _hhmm,
-          autoEnabled: _auto,
-          recipients: emails,
-        ),
+        AppSettings(deliveryTime: _hhmm, autoEnabled: _auto, recipients: emails),
       );
       if (!mounted) return;
       setState(() => _apply(saved));
@@ -373,8 +368,8 @@ class _SettingsTabState extends State<SettingsTab> {
   @override
   Widget build(BuildContext context) {
     if (webMode) return _webSettings(context);
-    if (_loading && _price.text.isEmpty) return const Center(child: CircularProgressIndicator());
-    if (_price.text.isEmpty && _error != null) return Center(child: errorBox(context, _error!, _load));
+    if (_loading && !_loaded) return const Center(child: CircularProgressIndicator());
+    if (!_loaded && _error != null) return Center(child: errorBox(context, _error!, _load));
     return Form(
       key: _formKey,
       child: ListView(
@@ -385,22 +380,6 @@ class _SettingsTabState extends State<SettingsTab> {
           Text(L.t('Language', 'Ngôn ngữ'), style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           _languagePicker(),
-          const SizedBox(height: 20),
-          TextFormField(
-            key: const Key('price'),
-            controller: _price,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(
-              labelText: L.t('Maximum Car Price (NZD)', 'Giá xe tối đa (NZD)'),
-              helperText: L.t(
-                'Advertised price; on-road costs are never added',
-                'Giá rao bán; không cộng chi phí lăn bánh (ORC)',
-              ),
-              border: OutlineInputBorder(),
-            ),
-            validator: (v) => validatePrice(v ?? ''),
-          ),
           const SizedBox(height: 20),
           Text(L.t('Daily Update Time', 'Giờ cập nhật hằng ngày'), style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),

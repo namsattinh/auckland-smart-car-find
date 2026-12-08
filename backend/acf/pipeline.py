@@ -34,7 +34,8 @@ def user_settings(conn: sqlite3.Connection) -> dict:
 
 
 def effective_max_price(us: dict, min_year: int = 2016) -> int:
-    """The Cars-tab filter's price "To" when set (owner 2026-12-08), otherwise the maximum price in Settings."""
+    """The Cars-tab filter's price "To" (owner 2026-12-08, default 35,000). The Settings price is no longer shown; it is
+    used only for a filter saved by v3.7.0 with an empty "To"."""
     to = filters.load(us.get("filters_json"), min_year).get("price_to")
     return to if isinstance(to, int) and not isinstance(to, bool) else us["max_price_nzd"]
 

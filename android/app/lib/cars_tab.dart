@@ -352,7 +352,13 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
 
   /// Km entry in a small dialog (thousand km). Typing inside the scrolling filter list was unreliable on the
   /// owner's phone, so the number is entered in a focused dialog field instead. Empty = Any (Max) / 0 (Min).
-  Future<int?> _askKm(String title, int? current, {required bool allowAny, bool price = false}) async {
+  Future<int?> _askKm(
+    String title,
+    int? current, {
+    required bool allowAny,
+    bool price = false,
+    int emptyValue = 0,
+  }) async {
     final unit = price ? 1 : 1000;
     final out = await showDialog<String>(
       context: context,
@@ -365,7 +371,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
     );
     if (out == null) return current; // cancelled
     final v = out.trim();
-    if (v.isEmpty) return allowAny ? null : 0;
+    if (v.isEmpty) return allowAny ? null : emptyValue;
     return int.parse(v) * unit;
   }
 
@@ -397,13 +403,13 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
       child: InkWell(
         key: Key(key),
         onTap: () async {
-          final r = await _askKm(title, v, allowAny: allowAny, price: true);
+          final r = await _askKm(title, v, allowAny: false, price: true, emptyValue: allowAny ? defaultPriceTo : 0);
           if (mounted) setState(() => on(r));
         },
         child: InputDecorator(
           decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
           child: Text(
-            v == null ? (allowAny ? '${L.t('Settings', 'Settings')}: $price' : '0') : formatNzd(v),
+            v == null ? (allowAny ? price : '0') : formatNzd(v),
             key: Key('$key-value'),
             overflow: TextOverflow.ellipsis,
           ),
@@ -530,7 +536,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
               priceField(
                 L.t('To:', 'Đến:'),
                 f.priceTo,
-                L.t('Price — To (empty = Settings maximum)', 'Giá — Đến (để trống = mức tối đa trong Settings)'),
+                L.t('Price — To (empty = 35,000)', 'Giá — Đến (để trống = 35.000)'),
                 true,
                 (v) => f.priceTo = v,
                 'f-price-to',
@@ -540,10 +546,10 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
           const SizedBox(height: 8),
           Text(
             L.t(
-              'Always applied: Auckland · no black or blue cars · '
-                  'listing verified as currently advertised. Price "To" empty = $price (Settings).',
-              'Luôn áp dụng: Auckland · không xe màu đen/xanh dương · '
-                  'tin đã xác minh còn đang rao. Giá "Đến" để trống = $price (Settings).',
+              'Always applied: Auckland · no black or blue cars · listing verified as currently advertised. '
+                  'Price = the advertised price, whether or not it includes on-road costs.',
+              'Luôn áp dụng: Auckland · không xe màu đen/xanh dương · tin đã xác minh còn đang rao. '
+                  'Giá = giá rao, không phân biệt đã gồm phí lăn bánh hay chưa.',
             ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -891,6 +897,9 @@ Widget sectionTitle(BuildContext context, String title, String subtitle, {Key? k
         ],
       ),
     );
+
+/// Default price "To" of the Cars filter (owner 2026-12-08).
+const defaultPriceTo = 35000;
 
 /// Display order (owner 2026-12-08): new cars first, then make (and model) A–Z, newest year first, lowest advertised
 /// price first; ties keep the server order.

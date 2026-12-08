@@ -99,7 +99,7 @@ See ARCHITECTURE.md → Data model and `backend/acf/migrations/0001_init.sql`.
   selection boxes + Select all + Delete move cars back. Ticked cars live in the Shortlist tab (`acf/shortlist.py`, table `shortlist`, shared by
   web and app). Re-checked only inside the daily search job (v3.6.2); sold cars stay listed as
   "No longer available" until unticked. App tabs: Cars, My Search, Shortlist, Settings, History, Guide.
-- New cars (first seen in the latest daily search) have a light-blue title only (`is_new`, v3.6.4; the background/badge was unreadable in dark mode). Web CanvasKit loads from Google's CDN (v3.6.4). New cars are listed first; all tab text is selectable/copyable (v3.6.5). The web page reloads itself when a newer version is deployed (version.json check, v3.6.6). v3.7.0: price From/To in the Cars filter, lists sorted new → make A–Z → newest year → lowest price, search box on Cars/My Search.
+- New cars (first seen in the latest daily search) have a light-blue title only (`is_new`, v3.6.4; the background/badge was unreadable in dark mode). Web CanvasKit loads from Google's CDN (v3.6.4). New cars are listed first; all tab text is selectable/copyable (v3.6.5). The web page reloads itself when a newer version is deployed (version.json check, v3.6.6). v3.7.0: price From/To in the Cars filter, lists sorted new → make A–Z → newest year → lowest price, search box on Cars/My Search. v3.7.1: Settings has no price; filter price defaults From 0 / To 35,000.
 
 ## Android
 - Application id `nz.aucklandsmartcarfinder.auckland_smart_car_finder` (independent of the NASDAQ app). versionCode = X·10000 + Y·100 + Z.

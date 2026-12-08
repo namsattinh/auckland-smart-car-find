@@ -809,8 +809,8 @@ void main() {
     await t.tap(find.byKey(const Key('km-ok')));
     await t.pumpAndSettle();
     expect(t.widget<Text>(find.byKey(const Key('f-km-to-value'))).data, '80');
-    // Price From/To (owner 2026-12-08): To empty = the Settings maximum
-    expect(t.widget<Text>(find.byKey(const Key('f-price-to-value'))).data, contains('Settings'));
+    // Price From/To (owner 2026-12-08): no "Settings" price any more
+    expect(t.widget<Text>(find.byKey(const Key('f-price-to-value'))).data, isNot(contains('Settings')));
     for (final (key, value) in [('f-price-from', '15000'), ('f-price-to', '40000')]) {
       await t.ensureVisible(find.byKey(Key(key)));
       await t.tap(find.byKey(Key(key)));
@@ -1000,17 +1000,16 @@ void main() {
     expect(validateSearch(SavedSearch(name: 'ok', make: 'Toyota', yearMin: 2016), thisYear: 2026), isNull);
   });
 
-  testWidgets('settings: defaults, change price/time/recipients, save', (t) async {
+  testWidgets('settings: defaults, change time/recipients, save (no price: it is in the Cars filter)', (t) async {
     tall(t);
     final s = FakeServer();
     await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
     await t.pumpAndSettle();
     await t.tap(find.text('Settings'));
     await t.pumpAndSettle();
-    expect(find.text('30000'), findsOneWidget);
+    expect(find.byKey(const Key('price')), findsNothing); // owner 2026-12-08: removed from Settings
     expect(find.text('08:00'), findsOneWidget);
     expect(find.text('Time Zone: Pacific/Auckland'), findsOneWidget);
-    await t.enterText(find.byKey(const Key('price')), '35000');
     await t.tap(find.byKey(const Key('add-email')));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('email-0')), 'one@example.com');
@@ -1037,7 +1036,6 @@ void main() {
     await t.pumpAndSettle();
     final put = s.requests.lastWhere((r) => r.method == 'PUT');
     expect(jsonDecode(put.body), {
-      'max_price_nzd': 35000,
       'delivery_time': '07:30',
       'auto_enabled': true,
       'recipients': ['one@example.com', 'two@example.com'],
@@ -1133,7 +1131,7 @@ void main() {
       findsOneWidget,
     );
     await t.scrollUntilVisible(find.byKey(const Key('guide-price')), 120, scrollable: sc);
-    expect(find.textContaining('tối đa NZD \$30,000'), findsOneWidget);
+    expect(find.textContaining('đến NZD \$30,000 (bộ lọc ở tab Xe)'), findsOneWidget);
     await t.scrollUntilVisible(find.byKey(const Key('guide-lists')), 120, scrollable: sc);
     expect(find.textContaining('Giữ tất cả xe còn được xác minh đang rao'), findsOneWidget);
     await t.scrollUntilVisible(find.byKey(const Key('guide-last-refresh')), 120, scrollable: sc);

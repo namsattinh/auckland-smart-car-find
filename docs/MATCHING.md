@@ -35,7 +35,8 @@ changed with the app's **Update** button). Defaults are shown in brackets.
 7. **Odometer** [0–100,000 km] — a hard filter (owner amendment; replaces the old preference). Unknown → potential.
 8. **Price:** the **advertised price** ≤ the maximum in Settings [NZD 35,000]. On-road costs (ORC) are never added
    Since v3.7.0 (owner 2026-12-08) the Cars-tab filter has a price range: `price_from` (default 0; below it → rejected) and
-   `price_to` (default empty = the Settings maximum; when set it replaces that maximum, `pipeline.effective_max_price`).
+   `price_to` (default 35,000, `pipeline.effective_max_price`). Since v3.7.1 Settings has no price (owner 2026-12-08); whether
+   the advertised price includes on-road costs is ignored.
    or subtracted; when stated they are stored and shown separately. Unknown price → unverified.
 9. **Fuel / powertrain** [HEV + PHEV] (`knowledge.classify_powertrain`): cited powertrain rules
    (Toyota THS II, Honda e:HEV, Nissan e-POWER, Kia/Hyundai HEV, Mitsubishi PHEV, "PHEV" in title/grade …) give

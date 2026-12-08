@@ -106,10 +106,8 @@ class _GuideTabState extends State<GuideTab> {
       ),
     );
 
-    final price = i.maxPriceNzd == null
-        ? L.t('the amount in Settings', 'mức trong Settings')
-        : formatNzd(i.maxPriceNzd);
     final f = i.filters;
+    final price = formatNzd(f?.priceTo ?? i.maxPriceNzd ?? 35000);
     final fi = _fi;
     final any = L.t('any', 'bất kỳ');
     String labels(List<String> ids, List<Choice>? choices) {
@@ -284,12 +282,6 @@ class _GuideTabState extends State<GuideTab> {
             b(
               '${L.t('Kilometres: from ', 'Số km: từ ')}${(f.kmFrom ?? 0) == 0 ? '0' : '${f.kmFrom! ~/ 1000} 000'}${L.t(' to ', ' đến ')}${f.kmTo == null ? any : '${f.kmTo! ~/ 1000} 000'}${L.t(' km (required).', ' km (bắt buộc).')}',
             ),
-            b(
-              '${L.t('Advertised price: from ', 'Giá rao: từ ')}${formatNzd(f.priceFrom ?? 0)}${L.t(' to ', ' đến ')}'
-              '${f.priceTo == null ? L.t('the maximum in Settings', 'mức tối đa trong Settings') : formatNzd(f.priceTo)}'
-              '${L.t(' (required; on-road costs never added).', ' (bắt buộc; không cộng phí lăn bánh).')}',
-              key: const Key('guide-price-range'),
-            ),
           ],
           p(
             L.t(
@@ -313,10 +305,10 @@ class _GuideTabState extends State<GuideTab> {
           ),
           b(
             L.t(
-              'Price: the advertised price, up to $price (change it in Settings). On-road costs (ORC) are never added or '
-                  'subtracted; if the seller states them, the app shows them separately.',
-              'Giá: dùng giá rao bán, tối đa $price (chỉnh trong Settings). Chi phí lăn bánh (ORC) không được cộng hay '
-                  'trừ vào giá; nếu người bán ghi ORC thì ứng dụng hiện riêng.',
+              'Price: the advertised price from ${formatNzd(f?.priceFrom ?? 0)} to $price (Cars filter), whether or not it '
+                  'includes on-road costs.',
+              'Giá: giá rao từ ${formatNzd(f?.priceFrom ?? 0)} đến $price (bộ lọc ở tab Xe), không phân biệt đã gồm phí lăn '
+                  'bánh hay chưa.',
             ),
             key: const Key('guide-price'),
           ),

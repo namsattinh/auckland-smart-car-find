@@ -42,7 +42,8 @@ def validate_email(v: str) -> str:
 
 
 class SettingsIn(BaseModel):
-    max_price_nzd: int = Field(ge=1000, le=1_000_000, description="Maximum drive-away price incl. on-road costs")
+    # no longer shown in the app (owner 2026-12-08: the price range is in the Cars filter); optional, kept as stored
+    max_price_nzd: int | None = Field(default=None, ge=1000, le=1_000_000, description="Legacy maximum price")
     delivery_time: str = Field(description="HH:MM, 24-hour, Pacific/Auckland")
     auto_enabled: bool
     recipients: list[str] = Field(default_factory=list, max_length=MAX_RECIPIENTS)
@@ -372,6 +373,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.put("/api/v1/settings")
     def put_settings(body: SettingsIn, dev: Device, conn: Conn):
         before = pipeline.user_settings(conn)
+        if body.max_price_nzd is None:  # the app no longer sends it (owner 2026-12-08)
+            body.max_price_nzd = before["max_price_nzd"]
         with db.tx(conn):
             conn.execute(
                 "UPDATE user_settings SET max_price_nzd=?, delivery_time=?, auto_enabled=?, updated_at=? WHERE id=1",
@@ -411,7 +414,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
             "fixed_rules": {
                 "region": "Auckland",
-                "max_price_nzd": us["max_price_nzd"],
+                "max_price_nzd": pipeline.effective_max_price(us, s.min_year),
                 "colour": "no black or blue (all variants); unknown colour is never confirmed",
                 "verified_within_hours": s.verify_max_age_hours,
             },
@@ -661,9 +664,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "region": "Auckland",
                 "filters": filters.load(us["filters_json"], s.min_year),
                 "filter_defaults": filters.defaults(s.min_year),
-                "max_price_nzd": us["max_price_nzd"],
+                "max_price_nzd": pipeline.effective_max_price(us, s.min_year),
                 "default_max_price_nzd": 35000,
-                "price_rule": "advertised price; on-road costs are never added or subtracted (stored separately when known)",
+                "price_rule": "advertised price, From/To in the Cars filter; whether it includes on-road costs is ignored",
                 "colour_rule": "black and blue (all variants) excluded everywhere incl. My Car Search; unverified colour never confirmed",
                 "reference_vehicle": {k: ref[k] for k in ("name", "length_mm", "wheelbase_mm", "luggage_l")},
                 "verified_within_hours": s.verify_max_age_hours,

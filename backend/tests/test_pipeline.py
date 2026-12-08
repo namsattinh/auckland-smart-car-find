@@ -1,6 +1,6 @@
 import json
 
-from acf import db, pipeline
+from acf import db, filters, pipeline
 from acf.providers.fixture import FixtureProvider
 from acf.synthetic import SyntheticSite
 from tests.conftest import good_car
@@ -150,7 +150,7 @@ def test_stale_listing_not_shown(conn, settings, provider, clock):
 
 def test_budget_change_reevaluates(conn, settings, provider, clock):
     run(conn, settings, [provider], clock)
-    conn.execute("UPDATE user_settings SET max_price_nzd=20000")
+    conn.execute("UPDATE user_settings SET filters_json=?", (json.dumps({**filters.defaults(), "price_to": 20000}),))
     pipeline.reevaluate_all(conn, settings, [provider], clock(), None)
     assert cars(conn, settings, clock) == []
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.7.1 — 2026-12-08 (server + app + APK + web)
+- Owner request: the **maximum price is removed from Settings**; the price range is only in the Cars filter, with
+  defaults **From 0, To 35,000**. The compared price is the advertised price, whether or not it includes on-road
+  costs (the filter and Guide texts no longer mention ORC). The API keeps `max_price_nzd` in Settings optional and
+  unchanged (used only for a v3.7.0 filter saved with an empty "To").
+
 ## v3.7.0 — 2026-12-08 (server + app + APK + web)
 - Cars filter: **advertised price From / To** (owner request). From (default 0) rejects cheaper cars; To empty = the
   maximum price in Settings, otherwise it replaces it (`price_from` / `price_to`, `pipeline.effective_max_price`).

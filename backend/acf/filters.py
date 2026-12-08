@@ -87,9 +87,9 @@ def defaults(min_year: int = 2016) -> dict:
         "km_to": 100_000,
         "origins": ["EU", "JP", "KR"],
         "engine_min_l": "1.5",  # owner 2026-12-07 (was 2.0)
-        # advertised price range (owner 2026-12-08); None "to" = the maximum price in Settings
+        # advertised price range (owner 2026-12-08): From 0, To 35,000; the price in Settings was removed
         "price_from": 0,
-        "price_to": None,
+        "price_to": 35_000,
     }
 
 

@@ -1,7 +1,9 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
-from acf import auth, db, pipeline
+from acf import auth, db, filters, pipeline
 from acf.api import create_app
 from acf.providers.fixture import FixtureProvider
 
@@ -228,8 +230,14 @@ def test_budget_change_applies_immediately(settings, client, token):
     pipeline.run_collection(c, settings, [FixtureProvider()], kind="manual")
     c.close()
     assert client.get("/api/v1/cars", headers=H(token)).json()["count"] == 2
-    body = {"max_price_nzd": 26000, "delivery_time": "08:00", "auto_enabled": True, "recipients": []}
-    client.put("/api/v1/settings", json=body, headers=H(token))
+    # owner 2026-12-08: the price range lives in the Cars filter (price "To"); Settings no longer has a price
+    body = {"delivery_time": "08:00", "auto_enabled": True, "recipients": []}
+    assert client.put("/api/v1/settings", json=body, headers=H(token)).status_code == 200
+    assert client.get("/api/v1/cars", headers=H(token)).json()["count"] == 2  # unchanged
+    c = db.connect(settings.db_path)
+    c.execute("UPDATE user_settings SET filters_json=?", (json.dumps({**filters.defaults(), "price_to": 26000}),))
+    pipeline.reevaluate_all(c, settings, [FixtureProvider()], db.utcnow(), None)
+    c.close()
     assert client.get("/api/v1/cars", headers=H(token)).json()["count"] == 1  # only the 25,785 CX-5 fits
 
 
@@ -372,7 +380,7 @@ def test_filters_defaults_update_persist_and_reapply(settings, client, token):
         "origins": ["EU", "JP", "KR"],
         "engine_min_l": "1.5",
         "price_from": 0,
-        "price_to": None,
+        "price_to": 35000,
     }
     assert {c["id"] for c in j["choices"]["origins"]} == {"AMERICAS", "EU", "JP", "KR", "CN"}
     assert [c["id"] for c in j["choices"]["engine_sizes"]][:3] == ["1.0", "1.2", "1.3"]

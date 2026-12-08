@@ -246,14 +246,14 @@ class CarsResponse {
 
 class AppSettings {
   AppSettings({
-    required this.maxPriceNzd,
+    this.maxPriceNzd,
     required this.deliveryTime,
     required this.autoEnabled,
     required this.recipients,
     this.nextUpdateLocal,
     this.emailSenderConfigured = true,
   });
-  int maxPriceNzd;
+  int? maxPriceNzd; // legacy: no longer shown (owner 2026-12-08, price range is in the Cars filter)
   String deliveryTime; // HH:MM, Pacific/Auckland
   bool autoEnabled;
   List<String> recipients;
@@ -261,7 +261,7 @@ class AppSettings {
   bool emailSenderConfigured;
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
-    maxPriceNzd: j['max_price_nzd'] as int,
+    maxPriceNzd: j['max_price_nzd'] as int?,
     deliveryTime: j['delivery_time'] as String,
     autoEnabled: j['auto_enabled'] as bool,
     recipients: ((j['recipients'] ?? []) as List).cast<String>(),
@@ -270,7 +270,7 @@ class AppSettings {
   );
 
   Map<String, dynamic> toJson() => {
-    'max_price_nzd': maxPriceNzd,
+    if (maxPriceNzd != null) 'max_price_nzd': maxPriceNzd,
     'delivery_time': deliveryTime,
     'auto_enabled': autoEnabled,
     'recipients': recipients,
