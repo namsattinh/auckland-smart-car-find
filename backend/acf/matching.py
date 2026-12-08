@@ -337,6 +337,8 @@ def evaluate(mi: MatchInput) -> MatchResult:
         basic_unknown.append("price unknown")
     elif mi.price_nzd > mi.max_price_nzd:
         hard.append(f"price {mi.price_nzd} above maximum {mi.max_price_nzd}")
+    elif flt.get("price_from") and mi.price_nzd < flt["price_from"]:
+        hard.append(f"price {mi.price_nzd} below minimum {flt['price_from']}")
     _fuel_rule(mi, flt, hard, unc)
     origins = flt.get("origins")
     if origins:

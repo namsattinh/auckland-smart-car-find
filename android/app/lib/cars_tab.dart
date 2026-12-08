@@ -40,12 +40,14 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
   CarsResponse? _data;
 
   /// Cars moved to the Shortlist leave these lists; removing them there brings them back to their place.
-  /// New cars (first seen in the latest daily search) come first (owner 2026-12-07); the server order (price) is kept
-  /// inside each group.
-  List<Car> _v(List<Car>? l) => newFirst([
+  /// Shown order (owner 2026-12-08): new cars first, then make/model A–Z, newest year, lowest price; only the cars
+  /// that match the search box.
+  List<Car> _v(List<Car>? l) => sortCars([
     for (final c in l ?? const <Car>[])
-      if (!(widget.shortlist?.contains(c.id) ?? false)) c,
+      if (!(widget.shortlist?.contains(c.id) ?? false) && carMatchesQuery(c, _query)) c,
   ]);
+  String _query = '';
+  final _search = TextEditingController();
   void _onShortlist() {
     if (mounted) setState(() {});
   }
@@ -88,6 +90,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
     widget.shortlist?.removeListener(_onShortlist);
     _poll?.cancel();
     _job.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -349,16 +352,21 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
 
   /// Km entry in a small dialog (thousand km). Typing inside the scrolling filter list was unreliable on the
   /// owner's phone, so the number is entered in a focused dialog field instead. Empty = Any (Max) / 0 (Min).
-  Future<int?> _askKm(String title, int? current, {required bool allowAny}) async {
+  Future<int?> _askKm(String title, int? current, {required bool allowAny, bool price = false}) async {
+    final unit = price ? 1 : 1000;
     final out = await showDialog<String>(
       context: context,
-      builder: (ctx) =>
-          _KmDialog(title: title, initial: current == null ? '' : '${current ~/ 1000}', allowAny: allowAny),
+      builder: (ctx) => _KmDialog(
+        title: title,
+        initial: current == null || (price && current == 0) ? '' : '${current ~/ unit}',
+        allowAny: allowAny,
+        price: price,
+      ),
     );
     if (out == null) return current; // cancelled
     final v = out.trim();
     if (v.isEmpty) return allowAny ? null : 0;
-    return int.parse(v) * 1000;
+    return int.parse(v) * unit;
   }
 
   List<Choice> _tc(List<Choice> l) => [for (final c in l) Choice(c.id, L.choice(c.id, c.label))];
@@ -383,6 +391,23 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
           for (final y in years) DropdownMenuItem<int?>(value: y, child: Text('$y')),
         ],
         onChanged: (x) => setState(() => on(x)),
+      ),
+    );
+    Widget priceField(String label, int? v, String title, bool allowAny, ValueChanged<int?> on, String key) => Expanded(
+      child: InkWell(
+        key: Key(key),
+        onTap: () async {
+          final r = await _askKm(title, v, allowAny: allowAny, price: true);
+          if (mounted) setState(() => on(r));
+        },
+        child: InputDecorator(
+          decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
+          child: Text(
+            v == null ? (allowAny ? '${L.t('Settings', 'Settings')}: $price' : '0') : formatNzd(v),
+            key: Key('$key-value'),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ),
     );
     Widget kmField(String label, int? v, String title, bool allowAny, ValueChanged<int?> on, String key) => Expanded(
@@ -413,7 +438,8 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
         // owner 2026-12-07: never cut the summary; it scrolls sideways at a readable speed when it does not fit
         subtitle: AutoScrollText(
           '${f.fuels.join('/')} · ${f.yearFrom ?? any}–${f.yearTo ?? any} · '
-          '${f.kmFrom == null ? 0 : f.kmFrom! ~/ 1000}–${f.kmTo == null ? any : f.kmTo! ~/ 1000}k km',
+          '${f.kmFrom == null ? 0 : f.kmFrom! ~/ 1000}–${f.kmTo == null ? any : f.kmTo! ~/ 1000}k km · '
+          '${(f.priceFrom ?? 0) == 0 ? r'$0' : formatNzd(f.priceFrom!)}–${f.priceTo == null ? price : formatNzd(f.priceTo!)}',
           key: const Key('filters-summary'),
         ),
         // top padding: the floating label of the first field ("Body") must not be clipped by the tile
@@ -487,13 +513,37 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
               kmField('Max:', f.kmTo, L.t('Kms — Max', 'Số km — Max'), true, (v) => f.kmTo = v, 'f-km-to'),
             ],
           ),
+          gap,
+          Text(L.t('Advertised price (NZD)', 'Giá rao (NZD)'), style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              priceField(
+                L.t('From:', 'Từ:'),
+                f.priceFrom,
+                L.t('Price — From', 'Giá — Từ'),
+                false,
+                (v) => f.priceFrom = v ?? 0,
+                'f-price-from',
+              ),
+              const SizedBox(width: 8),
+              priceField(
+                L.t('To:', 'Đến:'),
+                f.priceTo,
+                L.t('Price — To (empty = Settings maximum)', 'Giá — Đến (để trống = mức tối đa trong Settings)'),
+                true,
+                (v) => f.priceTo = v,
+                'f-price-to',
+              ),
+            ],
+          ),
           const SizedBox(height: 8),
           Text(
             L.t(
-              'Always applied: Auckland · no black or blue cars · advertised price up to $price (Settings) · '
-                  'listing verified as currently advertised.',
-              'Luôn áp dụng: Auckland · không xe màu đen/xanh dương · giá rao tối đa $price (Settings) · '
-                  'tin đã xác minh còn đang rao.',
+              'Always applied: Auckland · no black or blue cars · '
+                  'listing verified as currently advertised. Price "To" empty = $price (Settings).',
+              'Luôn áp dụng: Auckland · không xe màu đen/xanh dương · '
+                  'tin đã xác minh còn đang rao. Giá "Đến" để trống = $price (Settings).',
             ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -682,7 +732,11 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final d = _data;
-    final children = <Widget>[_header(d), _filterPanel()];
+    final children = <Widget>[
+      _header(d),
+      _filterPanel(),
+      CarSearchField(controller: _search, onChanged: (v) => setState(() => _query = v)),
+    ];
     if (_error != null && d != null) {
       children.add(
         Padding(
@@ -711,8 +765,12 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
           padding: const EdgeInsets.all(24),
           child: Text(
             L.t(
-              'No matching vehicles right now. Only listings verified as currently advertised are shown.',
-              'Hiện chưa có xe phù hợp. Chỉ hiện các tin đã xác minh còn đang rao.',
+              _query.trim().isNotEmpty
+                  ? 'No car in the list matches "${_query.trim()}".'
+                  : 'No matching vehicles right now. Only listings verified as currently advertised are shown.',
+              _query.trim().isNotEmpty
+                  ? 'Không có xe nào khớp "${_query.trim()}".'
+                  : 'Hiện chưa có xe phù hợp. Chỉ hiện các tin đã xác minh còn đang rao.',
             ),
             textAlign: TextAlign.center,
           ),
@@ -724,8 +782,8 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
           context,
           L.t('Confirmed Matches', 'Xe đạt (Confirmed)'),
           L.t(
-            'All currently verified qualifying cars — lowest advertised price first',
-            'Tất cả xe đang được xác minh còn rao và đạt tiêu chí — giá niêm yết thấp nhất trước',
+            'All currently verified qualifying cars — new first, then make A–Z, newest year, lowest price',
+            'Tất cả xe đang được xác minh còn rao và đạt tiêu chí — xe mới trước, rồi hãng A–Z, năm mới nhất, giá thấp nhất',
           ),
           key: const Key('confirmed-title'),
           count: _v(d.cars).length,
@@ -834,8 +892,76 @@ Widget sectionTitle(BuildContext context, String title, String subtitle, {Key? k
       ),
     );
 
-/// New cars first, otherwise the given order (stable).
-List<Car> newFirst(List<Car> l) => [...l.where((c) => c.isNew), ...l.where((c) => !c.isNew)];
+/// Display order (owner 2026-12-08): new cars first, then make (and model) A–Z, newest year first, lowest advertised
+/// price first; ties keep the server order.
+List<Car> sortCars(List<Car> l) {
+  final idx = {for (var i = 0; i < l.length; i++) l[i].id: i};
+  int cmp(Car a, Car b) {
+    if (a.isNew != b.isNew) return a.isNew ? -1 : 1;
+    final n = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    if (n != 0) return n;
+    final y = (b.year ?? 0).compareTo(a.year ?? 0);
+    if (y != 0) return y;
+    final p = (a.priceNzd ?? 1 << 30).compareTo(b.priceNzd ?? 1 << 30);
+    return p != 0 ? p : idx[a.id]!.compareTo(idx[b.id]!);
+  }
+
+  return [...l]..sort(cmp);
+}
+
+/// Search box (owner 2026-12-08): every word typed must appear in the car's name, year, fuel, source or price.
+bool carMatchesQuery(Car c, String query) {
+  final words = query.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+  if (words.isEmpty) return true;
+  final text = [
+    c.name,
+    c.year?.toString() ?? '',
+    c.fuel ?? '',
+    c.powertrain ?? '',
+    c.sourceName ?? c.source ?? '',
+    c.priceNzd?.toString() ?? '',
+  ].join(' ').toLowerCase();
+  return words.every(text.contains);
+}
+
+/// The search field shown above a list of cars.
+class CarSearchField extends StatelessWidget {
+  const CarSearchField({super.key, required this.controller, required this.onChanged, this.fieldKey = 'car-search'});
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final String fieldKey;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+    child: ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => TextField(
+        key: Key(fieldKey),
+        controller: controller,
+        onChanged: onChanged,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          isDense: true,
+          prefixIcon: const Icon(Icons.search),
+          hintText: L.t('Search the list (e.g. Outlander 2021)', 'Tìm trong danh sách (vd. Outlander 2021)'),
+          border: const OutlineInputBorder(),
+          suffixIcon: controller.text.isEmpty
+              ? null
+              : IconButton(
+                  key: Key('$fieldKey-clear'),
+                  tooltip: L.t('Clear', 'Xoá'),
+                  icon: const Icon(Icons.clear),
+                  onPressed: () {
+                    controller.clear();
+                    onChanged('');
+                  },
+                ),
+        ),
+      ),
+    ),
+  );
+}
 
 class CarCard extends StatelessWidget {
   const CarCard({super.key, required this.car, required this.onOpen, this.viewKey, this.shortlist, this.trailing});
@@ -965,10 +1091,11 @@ class CarCard extends StatelessWidget {
 
 /// Km entry dialog (thousand km). It owns its text controller, so the controller lives exactly as long as the dialog.
 class _KmDialog extends StatefulWidget {
-  const _KmDialog({required this.title, required this.initial, required this.allowAny});
+  const _KmDialog({required this.title, required this.initial, required this.allowAny, this.price = false});
   final String title;
   final String initial;
   final bool allowAny;
+  final bool price; // NZD instead of thousand km
 
   @override
   State<_KmDialog> createState() => _KmDialogState();
@@ -987,13 +1114,14 @@ class _KmDialogState extends State<_KmDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: Text(widget.title),
     content: TextField(
-      key: const Key('km-input'),
+      key: Key(widget.price ? 'price-input' : 'km-input'),
       controller: _c,
       autofocus: true,
       keyboardType: TextInputType.number,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(widget.price ? 7 : 4)],
       decoration: InputDecoration(
-        suffixText: '000 km',
+        prefixText: widget.price ? r'$ ' : null,
+        suffixText: widget.price ? 'NZD' : '000 km',
         hintText: widget.allowAny ? L.t('Any', 'Bất kỳ') : '0',
         border: const OutlineInputBorder(),
       ),
@@ -1001,7 +1129,11 @@ class _KmDialogState extends State<_KmDialog> {
     ),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: Text(L.t('Cancel', 'Huỷ'))),
-      FilledButton(key: const Key('km-ok'), onPressed: () => Navigator.pop(context, _c.text), child: const Text('OK')),
+      FilledButton(
+        key: Key(widget.price ? 'price-ok' : 'km-ok'),
+        onPressed: () => Navigator.pop(context, _c.text),
+        child: const Text('OK'),
+      ),
     ],
   );
 }

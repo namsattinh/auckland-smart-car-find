@@ -371,6 +371,8 @@ def test_filters_defaults_update_persist_and_reapply(settings, client, token):
         "km_to": 100000,
         "origins": ["EU", "JP", "KR"],
         "engine_min_l": "1.5",
+        "price_from": 0,
+        "price_to": None,
     }
     assert {c["id"] for c in j["choices"]["origins"]} == {"AMERICAS", "EU", "JP", "KR", "CN"}
     assert [c["id"] for c in j["choices"]["engine_sizes"]][:3] == ["1.0", "1.2", "1.3"]

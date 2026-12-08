@@ -87,6 +87,9 @@ def defaults(min_year: int = 2016) -> dict:
         "km_to": 100_000,
         "origins": ["EU", "JP", "KR"],
         "engine_min_l": "1.5",  # owner 2026-12-07 (was 2.0)
+        # advertised price range (owner 2026-12-08); None "to" = the maximum price in Settings
+        "price_from": 0,
+        "price_to": None,
     }
 
 
@@ -123,7 +126,11 @@ def validate(f: dict, *, this_year: int) -> dict:
         if key in ("bodies", "seats", "fuels", "origins") and not v:
             raise FilterError(f"{key}: choose at least one")
         out[key] = [x for x in (list(allowed) if isinstance(allowed, dict) else allowed) if x in v]  # canonical order
-    for lo, hi, lim_lo, lim_hi in (("year_from", "year_to", 1990, this_year + 1), ("km_from", "km_to", 0, 1_000_000)):
+    for lo, hi, lim_lo, lim_hi in (
+        ("year_from", "year_to", 1990, this_year + 1),
+        ("km_from", "km_to", 0, 1_000_000),
+        ("price_from", "price_to", 0, 1_000_000),
+    ):
         a, b = f.get(lo, out[lo]), f.get(hi, out[hi])
         for name, x in ((lo, a), (hi, b)):
             if x is not None and (not isinstance(x, int) or isinstance(x, bool) or not lim_lo <= x <= lim_hi):

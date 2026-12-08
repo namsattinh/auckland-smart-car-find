@@ -299,6 +299,8 @@ class OwnerFilters {
     this.origins = const ['EU', 'JP', 'KR'],
     this.engineMinL = '1.5',
     this.minSize = 'any',
+    this.priceFrom = 0,
+    this.priceTo,
   });
   List<String> bodies;
   List<String> seats;
@@ -310,6 +312,8 @@ class OwnerFilters {
   int? kmTo;
   List<String> origins; // brand home region: AMERICAS | EU | JP | KR | CN
   String? engineMinL; // single choice, e.g. "2.0" = 2.0 L or larger; null = Any
+  int? priceFrom; // NZD advertised price (owner 2026-12-08)
+  int? priceTo; // null = the maximum price in Settings
   String minSize; // no longer used by the server (size rule dropped 2026-12-07); kept for compatibility
 
   factory OwnerFilters.fromJson(Map<String, dynamic> j) => OwnerFilters(
@@ -324,6 +328,8 @@ class OwnerFilters {
     origins: j.containsKey('origins') ? ((j['origins'] ?? []) as List).cast<String>().toList() : ['EU', 'JP', 'KR'],
     engineMinL: j.containsKey('engine_min_l') ? j['engine_min_l']?.toString() : '1.5',
     minSize: (j['min_size'] ?? 'any') as String,
+    priceFrom: (j['price_from'] ?? 0) as int?,
+    priceTo: j['price_to'] as int?,
   );
   Map<String, dynamic> toJson() => {
     'bodies': bodies,
@@ -337,6 +343,8 @@ class OwnerFilters {
     'origins': origins,
     'engine_min_l': engineMinL,
     'min_size': minSize,
+    'price_from': priceFrom,
+    'price_to': priceTo,
   };
   OwnerFilters copy() => OwnerFilters.fromJson(jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>);
   bool sameAs(OwnerFilters o) => jsonEncode(toJson()) == jsonEncode(o.toJson());
@@ -399,6 +407,12 @@ String? validateFilters(OwnerFilters f, {required int thisYear}) {
     return L.t('Kms: "From" is above "To"', 'Km: Min lớn hơn Max');
   }
   if (f.kmTo != null && f.kmTo! > 1000000) return L.t('Kms: at most 1000 000 km', 'Km: tối đa 1000 000 km');
+  if (f.priceFrom != null && f.priceTo != null && f.priceFrom! > f.priceTo!) {
+    return L.t('Price: "From" is above "To"', 'Giá: "Từ" lớn hơn "Đến"');
+  }
+  if ((f.priceFrom ?? 0) > 1000000 || (f.priceTo ?? 0) > 1000000) {
+    return L.t('Price: at most NZD 1,000,000', 'Giá: tối đa 1.000.000 NZD');
+  }
   return null;
 }
 

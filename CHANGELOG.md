@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.7.0 — 2026-12-08 (server + app + APK + web)
+- Cars filter: **advertised price From / To** (owner request). From (default 0) rejects cheaper cars; To empty = the
+  maximum price in Settings, otherwise it replaces it (`price_from` / `price_to`, `pipeline.effective_max_price`).
+- Lists shown in the order: **new cars first, then make A–Z, newest year, lowest price** (Cars and My Search tabs).
+- **Search box** above the Cars and My Search lists: every typed word must appear in the car's name, year, fuel,
+  source or price (e.g. "outlander 2021").
+
 ## v3.6.6 — 2026-12-07 (app + APK + web)
 - The web page **updates itself** (owner report: a phone kept showing the old light-blue card after v3.6.5 was
   deployed, because the browser restored the open tab). `index.html` now checks `version.json` (no-store) when the page

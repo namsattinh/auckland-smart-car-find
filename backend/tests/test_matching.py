@@ -360,3 +360,24 @@ def test_v330_size_rule_is_separate_and_legacy_filters_are_migrated():
     assert matching.evaluate(big_wagon).classification == "confirmed"
     any_size = {**filters.defaults(), "min_size": "any", "bodies": ["hatchback", "station_wagon", "suv"]}
     assert matching.evaluate(mi(body="Hatchback", model="Swift", size="fail", filters=any_size)).classification == "confirmed"
+
+
+def test_price_range_from_the_cars_filter_owner_2026_12_08():
+    flt = {**filters.defaults(), "price_from": 20000}
+    assert matching.evaluate(mi(price_nzd=20000, filters=flt)).classification == "confirmed"  # boundary included
+    r = matching.evaluate(mi(price_nzd=19999, filters=flt))
+    assert r.classification == "rejected" and any("below minimum 20000" in x for x in r.reasons)
+    assert filters.validate({**filters.defaults(), "price_from": 5000, "price_to": 40000}, this_year=2026)["price_to"] == 40000
+    import pytest
+
+    with pytest.raises(filters.FilterError):
+        filters.validate({**filters.defaults(), "price_from": 40000, "price_to": 30000}, this_year=2026)
+
+
+def test_filter_price_to_overrides_the_settings_maximum():
+    from acf import pipeline
+
+    us = {"max_price_nzd": 35000, "filters_json": None}
+    assert pipeline.effective_max_price(us) == 35000  # "To" = Any: the Settings maximum
+    us["filters_json"] = '{"price_to": 45000}'
+    assert pipeline.effective_max_price(us) == 45000

@@ -34,6 +34,8 @@ changed with the app's **Update** button). Defaults are shown in brackets.
 6. **Year** [from 2016, to Any].
 7. **Odometer** [0–100,000 km] — a hard filter (owner amendment; replaces the old preference). Unknown → potential.
 8. **Price:** the **advertised price** ≤ the maximum in Settings [NZD 35,000]. On-road costs (ORC) are never added
+   Since v3.7.0 (owner 2026-12-08) the Cars-tab filter has a price range: `price_from` (default 0; below it → rejected) and
+   `price_to` (default empty = the Settings maximum; when set it replaces that maximum, `pipeline.effective_max_price`).
    or subtracted; when stated they are stored and shown separately. Unknown price → unverified.
 9. **Fuel / powertrain** [HEV + PHEV] (`knowledge.classify_powertrain`): cited powertrain rules
    (Toyota THS II, Honda e:HEV, Nissan e-POWER, Kia/Hyundai HEV, Mitsubishi PHEV, "PHEV" in title/grade …) give
@@ -132,6 +134,8 @@ Each unresolved mandatory item of a potential match becomes a `research_tasks` r
 - A component without cited evidence counts as **0.5 (neutral)** for every car — no brand or country tiers
   (`test_no_brand_or_country_bias_without_evidence`).
 - **Evidence completeness** (0–100 %) = the weight of components that have evidence; shown next to the score.
+- App display order (v3.7.0, owner 2026-12-08): new cars first, then name (make/model) A–Z, newest year, lowest
+  advertised price; a search box narrows the shown list (client-side). The server order below is unchanged (e-mail).
 - Ranking — confirmed: **advertised price ascending first**, then suitability score ↓, evidence completeness ↓, id.
   Potential: unresolved mandatory items ↑ (fewer first), then **advertised price ascending**, suitability score ↓,
   evidence completeness ↓, id. This implements the owner's priority: among cars meeting the selected criteria,

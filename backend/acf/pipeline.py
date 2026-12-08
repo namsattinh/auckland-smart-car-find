@@ -33,6 +33,12 @@ def user_settings(conn: sqlite3.Connection) -> dict:
     return {"max_price_nzd": r[0], "delivery_time": r[1], "auto_enabled": bool(r[2]), "updated_at": r[3], "filters_json": r[4]}
 
 
+def effective_max_price(us: dict, min_year: int = 2016) -> int:
+    """The Cars-tab filter's price "To" when set (owner 2026-12-08), otherwise the maximum price in Settings."""
+    to = filters.load(us.get("filters_json"), min_year).get("price_to")
+    return to if isinstance(to, int) and not isinstance(to, bool) else us["max_price_nzd"]
+
+
 def sync_sources(conn: sqlite3.Connection, providers: list[Provider]) -> None:
     for p in providers:
         conn.execute(
@@ -318,7 +324,7 @@ def evaluate_listing(
         orc_nzd=r["orc_nzd"],
         orc_included=None if r["orc_included"] is None else bool(r["orc_included"]),
         extra_fee_allowance_nzd=s.extra_fee_allowance_nzd,
-        max_price_nzd=us["max_price_nzd"],
+        max_price_nzd=effective_max_price(us, s.min_year),
         min_year=s.min_year,
         preferred_max_km=s.preferred_max_km,
         evidence=evs,

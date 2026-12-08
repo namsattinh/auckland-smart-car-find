@@ -29,10 +29,12 @@ class MySearchTab extends StatefulWidget {
 class _MySearchTabState extends State<MySearchTab> {
   List<SavedSearch>? _searches;
   List<Car> _matches = const [];
-  List<Car> get _visible => newFirst([
+  List<Car> get _visible => sortCars([
     for (final c in _matches)
-      if (!(widget.shortlist?.contains(c.id) ?? false)) c,
+      if (!(widget.shortlist?.contains(c.id) ?? false) && carMatchesQuery(c, _query)) c,
   ]);
+  String _query = '';
+  final _search = TextEditingController();
   void _onShortlist() {
     if (mounted) setState(() {});
   }
@@ -50,6 +52,7 @@ class _MySearchTabState extends State<MySearchTab> {
   @override
   void dispose() {
     widget.shortlist?.removeListener(_onShortlist);
+    _search.dispose();
     super.dispose();
   }
 
@@ -238,6 +241,8 @@ class _MySearchTabState extends State<MySearchTab> {
                   ),
                 ),
               ),
+            if (_matches.isNotEmpty)
+              CarSearchField(controller: _search, fieldKey: 'ms-search', onChanged: (v) => setState(() => _query = v)),
             sectionTitle(
               context,
               L.t('My Car Search Matches', 'Xe khớp tìm kiếm riêng'),

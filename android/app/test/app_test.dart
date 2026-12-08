@@ -809,6 +809,17 @@ void main() {
     await t.tap(find.byKey(const Key('km-ok')));
     await t.pumpAndSettle();
     expect(t.widget<Text>(find.byKey(const Key('f-km-to-value'))).data, '80');
+    // Price From/To (owner 2026-12-08): To empty = the Settings maximum
+    expect(t.widget<Text>(find.byKey(const Key('f-price-to-value'))).data, contains('Settings'));
+    for (final (key, value) in [('f-price-from', '15000'), ('f-price-to', '40000')]) {
+      await t.ensureVisible(find.byKey(Key(key)));
+      await t.tap(find.byKey(Key(key)));
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const Key('price-input')), value);
+      await t.tap(find.byKey(const Key('price-ok')));
+      await t.pumpAndSettle();
+    }
+    expect(t.widget<Text>(find.byKey(const Key('f-price-to-value'))).data, 'NZD \$40,000');
     expect(t.widget<ButtonStyleButton>(upd).onPressed, isNotNull);
     await t.tap(upd);
     await t.pump();
@@ -818,6 +829,8 @@ void main() {
     expect(f['fuels'], ['HEV', 'PHEV', 'PETROL']);
     expect(f['km_to'], 80000);
     expect(f['km_from'], 0);
+    expect(f['price_from'], 15000);
+    expect(f['price_to'], 40000);
     expect(find.byKey(const Key('job-progress')), findsOneWidget);
     expect(find.textContaining('re-filtered in 0.4 s'), findsOneWidget);
     s.jobStatus = 'succeeded';
@@ -1642,7 +1655,48 @@ void main() {
     expect(t.widget<Text>(find.text('Toyota RAV4 Hybrid X')).style?.color, isNull);
     // new cars first (owner 2026-12-07)
     expect(t.getTopLeft(find.text('Kia Niro Hybrid')).dy, lessThan(t.getTopLeft(find.text('Honda Jazz Hybrid')).dy));
-    expect(newFirst([Car.fromJson(s.potential[0]), Car.fromJson(s.potential[1])]).map((c) => c.id), [9, 10]);
+    expect(sortCars([Car.fromJson(s.potential[0]), Car.fromJson(s.potential[1])]).map((c) => c.id), [9, 10]);
+  });
+
+  testWidgets('cars are sorted new, make A-Z, newest year, lowest price; the search box narrows the list', (t) async {
+    tall(t);
+    Map<String, dynamic> car(int id, String name, int year, int price, {bool isNew = false}) => {
+      'id': id,
+      'name': name,
+      'year': year,
+      'odometer_km': 50000,
+      'fuel': 'Hybrid',
+      'price_nzd': price,
+      'url': 'https://synthetic.acf.test/car/$id/x',
+      'verified_at': '2026-12-01T18:00:00Z',
+      'classification': 'potential',
+      'is_new': isNew,
+    };
+    final s = FakeServer();
+    s.potential = [
+      car(21, 'Toyota C-HR Hybrid', 2019, 21000),
+      car(22, 'Kia Niro Hybrid', 2019, 26000),
+      car(23, 'Kia Niro Hybrid', 2021, 29000),
+      car(24, 'Kia Niro Hybrid', 2021, 27000),
+      car(25, 'Toyota Prius', 2018, 22000, isNew: true),
+    ];
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    double y(int id) => t.getTopLeft(find.byKey(Key('car-$id'))).dy;
+    final order = [25, 24, 23, 22, 21]..sort((a, b) => y(a).compareTo(y(b)));
+    expect(order, [25, 24, 23, 22, 21]);
+    await t.enterText(find.byKey(const Key('car-search')), 'niro 2021');
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('car-23')), findsOneWidget);
+    expect(find.byKey(const Key('car-24')), findsOneWidget);
+    expect(find.byKey(const Key('car-22')), findsNothing);
+    expect(find.byKey(const Key('car-25')), findsNothing);
+    await t.enterText(find.byKey(const Key('car-search')), 'zzz');
+    await t.pumpAndSettle();
+    expect(find.textContaining('No car in the list matches "zzz"'), findsOneWidget);
+    await t.tap(find.byKey(const Key('car-search-clear')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('car-21')), findsOneWidget);
   });
 
   testWidgets('text in the app can be selected and copied', (t) async {

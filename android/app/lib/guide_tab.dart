@@ -284,6 +284,12 @@ class _GuideTabState extends State<GuideTab> {
             b(
               '${L.t('Kilometres: from ', 'Số km: từ ')}${(f.kmFrom ?? 0) == 0 ? '0' : '${f.kmFrom! ~/ 1000} 000'}${L.t(' to ', ' đến ')}${f.kmTo == null ? any : '${f.kmTo! ~/ 1000} 000'}${L.t(' km (required).', ' km (bắt buộc).')}',
             ),
+            b(
+              '${L.t('Advertised price: from ', 'Giá rao: từ ')}${formatNzd(f.priceFrom ?? 0)}${L.t(' to ', ' đến ')}'
+              '${f.priceTo == null ? L.t('the maximum in Settings', 'mức tối đa trong Settings') : formatNzd(f.priceTo)}'
+              '${L.t(' (required; on-road costs never added).', ' (bắt buộc; không cộng phí lăn bánh).')}',
+              key: const Key('guide-price-range'),
+            ),
           ],
           p(
             L.t(
