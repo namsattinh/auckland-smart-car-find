@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.7.2 — 2026-12-08 (server + app + APK + web)
+- Default maximum kms is **120,000 km** (owner request; was 100,000).
+- The filter **Defaults** button puts back the system defaults (bodies RV/SUV + Station wagon, seats 5/6/7, year ≥ 2016,
+  HEV + PHEV, the four options, 0–120,000 km, EU/Japan/Korea, engine ≥ 1.5 L, price 0–35,000) **and applies them at
+  once**. Changes made by a user apply to the shared filter but never change these defaults.
+
 ## v3.7.1 — 2026-12-08 (server + app + APK + web)
 - Owner request: the **maximum price is removed from Settings**; the price range is only in the Cars filter, with
   defaults **From 0, To 35,000**. The compared price is the advertised price, whether or not it includes on-road

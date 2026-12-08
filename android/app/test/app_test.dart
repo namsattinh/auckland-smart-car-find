@@ -1697,6 +1697,28 @@ void main() {
     expect(find.byKey(const Key('car-21')), findsOneWidget);
   });
 
+  testWidgets('Defaults puts back the system defaults and applies them at once', (t) async {
+    tall(t);
+    final s = FakeServer();
+    s.filters['km_to'] = 150000; // changed by a user
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('filters')));
+    await t.pumpAndSettle();
+    expect(t.widget<Text>(find.byKey(const Key('f-km-to-value'))).data, '150');
+    await t.ensureVisible(find.byKey(const Key('f-defaults')));
+    await t.tap(find.byKey(const Key('f-defaults')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    final put = s.requests.lastWhere((r) => r.method == 'PUT' && r.url.path.endsWith('/filters'));
+    final f = (jsonDecode(put.body) as Map)['filters'] as Map;
+    expect(f['km_to'], 100000); // the fake server's defaults
+    expect(f['bodies'], ['hatchback', 'station_wagon', 'suv']);
+    s.jobStatus = 'succeeded';
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
+  });
+
   testWidgets('text in the app can be selected and copied', (t) async {
     tall(t);
     final s = FakeServer();

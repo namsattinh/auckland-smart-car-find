@@ -126,9 +126,9 @@ def test_optional_features_never_cause_rejection():
 
 
 def test_odometer_range_is_a_hard_filter_owner_amendment():
-    # owner amendment 2026-12-01: Kms 0-100 (thousand km) excludes cars outside the range
-    assert matching.evaluate(mi(odometer_km=100000)).classification == "confirmed"  # boundary included
-    assert matching.evaluate(mi(odometer_km=100001)).classification == "rejected"
+    # owner amendment 2026-12-01: Kms is a hard range; default 0-120,000 km since 2026-12-08
+    assert matching.evaluate(mi(odometer_km=120000)).classification == "confirmed"  # boundary included
+    assert matching.evaluate(mi(odometer_km=120001)).classification == "rejected"
     flt = {**filters.defaults(), "km_to": 150000}
     lo = matching.evaluate(mi(odometer_km=60000, filters=flt))
     hi = matching.evaluate(mi(odometer_km=140000, filters=flt))

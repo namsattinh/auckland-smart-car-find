@@ -376,7 +376,7 @@ def test_filters_defaults_update_persist_and_reapply(settings, client, token):
         "fuels": ["HEV", "PHEV"],
         "options": ["touchscreen", "adaptive_cruise", "blind_spot", "aeb"],
         "km_from": 0,
-        "km_to": 100000,
+        "km_to": 120000,
         "origins": ["EU", "JP", "KR"],
         "engine_min_l": "1.5",
         "price_from": 0,

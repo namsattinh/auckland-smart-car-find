@@ -558,7 +558,13 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             children: [
               TextButton(
                 key: const Key('f-defaults'),
-                onPressed: () => setState(() => _setDraft(fi.defaults.copy())),
+                // owner 2026-12-08: Defaults puts back the system defaults and applies them at once
+                onPressed: _savingFilters
+                    ? null
+                    : () {
+                        setState(() => _setDraft(fi.defaults.copy()));
+                        if (!fi.defaults.sameAs(fi.filters)) _update();
+                      },
                 child: Text(L.t('Defaults', 'Mặc định')),
               ),
               const Spacer(),

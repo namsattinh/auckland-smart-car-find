@@ -32,7 +32,7 @@ changed with the app's **Update** button). Defaults are shown in brackets.
    → potential. Not stated / not a recognisable colour word / ambiguous alone (teal, aqua, midnight, dark) → potential.
    The colour is read only from the listing, never from a trim or model name.
 6. **Year** [from 2016, to Any].
-7. **Odometer** [0–100,000 km] — a hard filter (owner amendment; replaces the old preference). Unknown → potential.
+7. **Odometer** [0–120,000 km since 2026-12-08] — a hard filter (owner amendment; replaces the old preference). Unknown → potential.
 8. **Price:** the **advertised price** ≤ the maximum in Settings [NZD 35,000]. On-road costs (ORC) are never added
    Since v3.7.0 (owner 2026-12-08) the Cars-tab filter has a price range: `price_from` (default 0; below it → rejected) and
    `price_to` (default 35,000, `pipeline.effective_max_price`). Since v3.7.1 Settings has no price (owner 2026-12-08); whether

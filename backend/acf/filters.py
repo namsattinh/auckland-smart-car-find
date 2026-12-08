@@ -84,7 +84,7 @@ def defaults(min_year: int = 2016) -> dict:
         "fuels": ["HEV", "PHEV"],
         "options": list(MANDATORY_DEFAULT),
         "km_from": 0,
-        "km_to": 100_000,
+        "km_to": 120_000,  # owner 2026-12-08 (was 100,000)
         "origins": ["EU", "JP", "KR"],
         "engine_min_l": "1.5",  # owner 2026-12-07 (was 2.0)
         # advertised price range (owner 2026-12-08): From 0, To 35,000; the price in Settings was removed

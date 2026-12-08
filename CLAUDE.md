@@ -15,7 +15,7 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   Unknown ≠ no. Missing mandatory evidence ⇒ at most "potential", never "confirmed".
 - Authoritative requirements: `docs/REQUIREMENTS.md` (owner's complete document + the 2026-12-01 amendment).
   Mandatory (docs/MATCHING.md): Auckland; body from the Cars-tab filter (no size rule since
-  2026-12-07); seats (default 5/7); year (default ≥ 2016); odometer (default 0–100,000 km, hard filter);
+  2026-12-07); seats (default 5/7); year (default ≥ 2016); odometer (default 0–120,000 km since 2026-12-08, hard filter);
   fuel (default full hybrid HEV + PHEV); country of origin = brand home region (default EU+UK, Japan,
   Korea); engine size ≥ a single choice (default 1.5 L since 2026-12-07); options (default touchscreen, ACC, BSM, AEB) each **evidenced**;
   **advertised price** ≤ max (default NZD 30,000; ORC never added or subtracted, shown separately); exterior colour
