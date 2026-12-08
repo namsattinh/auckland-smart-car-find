@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.7.3 — 2026-12-08 (web)
+- Web names (owner request): home-screen name "Auckland Smart Car Finder" / "Smart Car Finder" (manifest), iOS title,
+  and link-preview titles (`og:title`, `og:site_name`, `application-name`). The page title already was
+  "Auckland Smart Car Finder". The address keeps the existing shared DuckDNS name (no new domain).
+
 ## v3.7.2 — 2026-12-08 (server + app + APK + web)
 - Default maximum kms is **120,000 km** (owner request; was 100,000).
 - The filter **Defaults** button puts back the system defaults (bodies RV/SUV + Station wagon, seats 5/6/7, year ≥ 2016,

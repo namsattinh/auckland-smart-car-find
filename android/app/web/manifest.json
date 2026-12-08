@@ -1,11 +1,11 @@
 {
-    "name": "auckland_smart_car_finder",
-    "short_name": "auckland_smart_car_finder",
+    "name": "Auckland Smart Car Finder",
+    "short_name": "Smart Car Finder",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Verified used hybrid cars in Auckland",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
