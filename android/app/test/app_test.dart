@@ -206,6 +206,7 @@ class FakeServer {
     if (path == '/shortlist') {
       final all = {
         for (final c in [...cars, ...mySearch, ...potential]) c['id'] as int: c,
+        for (final x in missing) x['id'] as int: {...x, 'name': x['title'], 'verified_at': '2026-12-01T18:00:00Z'},
       };
       return http.Response(
         jsonEncode({
@@ -256,7 +257,7 @@ class FakeServer {
       case 'POST /app/download-link':
         return http.Response(jsonEncode({'path': '/api/v1/app/apk/synthetic-token', 'version': latestApp}), 200);
       case 'GET /trademe/missing-prices':
-        return http.Response(jsonEncode({'listings': missing, 'note': 'synthetic'}), 200);
+        return http.Response(jsonEncode({'listings': marked(missing), 'note': 'synthetic'}), 200);
       case 'GET /cars':
         return http.Response(
           jsonEncode({
@@ -1393,6 +1394,44 @@ void main() {
       {'price_nzd': null},
     );
     expect(find.byKey(const Key('mp-current-41')), findsNothing);
+  });
+
+  testWidgets('Trade Me cars without a price: sorted like Cars, new in light blue, tick moves to the Shortlist', (
+    t,
+  ) async {
+    tall(t);
+    final s = FakeServer();
+    Map<String, dynamic> m(int id, String title, int year, {bool isNew = false}) => {
+      'id': id,
+      'title': title,
+      'year': year,
+      'odometer_km': 50000,
+      'fuel': 'Hybrid',
+      'location': 'Auckland',
+      'url': 'https://link.mail.trademe.co.nz/ls/click?upn=synthetic-$id',
+      'owner_price_nzd': null,
+      'is_new': isNew,
+    };
+    s.missing = [
+      m(51, 'Toyota Aqua', 2019),
+      m(52, 'Honda Fit Hybrid', 2018),
+      m(53, 'Toyota Prius', 2017, isNew: true),
+      m(54, 'Honda Fit Hybrid', 2020),
+    ];
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('missing-prices')));
+    await t.tap(find.byKey(const Key('missing-prices')));
+    await t.pumpAndSettle();
+    double y(int id) => t.getTopLeft(find.byKey(Key('mp-$id'))).dy;
+    final order = [51, 52, 53, 54]..sort((a, b) => y(a).compareTo(y(b)));
+    expect(order, [53, 54, 52, 51]); // new first, then name A-Z, newest year first
+    expect(t.widget<Text>(find.byKey(const Key('mp-new-53'))).style?.color, Colors.lightBlue);
+    expect(find.byKey(const Key('mp-new-51')), findsNothing);
+    await t.tap(find.byKey(const Key('pick-52')));
+    await t.pumpAndSettle();
+    expect(s.shortlisted, {52});
+    expect(find.byKey(const Key('mp-52')), findsNothing); // moved to the Shortlist tab
   });
 
   test('appVersion matches pubspec.yaml', () {

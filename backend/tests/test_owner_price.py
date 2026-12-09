@@ -24,6 +24,12 @@ def test_missing_prices_lists_only_alert_cars_without_a_price(settings):
     assert len(j["listings"]) == 4 and all(x["owner_price_nzd"] is None for x in j["listings"])
     assert all(x["url"].startswith("https://") for x in j["listings"])  # user-click only; the server never opens it
     assert client.get("/api/v1/trademe/missing-prices").status_code == 401
+    # same marks as the Cars tab (owner 2026-12-09): new in the latest daily search, shortlist tick
+    assert all(x["is_new"] is True and x["shortlisted"] is False for x in j["listings"])
+    lid = j["listings"][0]["id"]
+    assert client.put(f"/api/v1/shortlist/{lid}", headers=h).status_code == 200
+    again = client.get("/api/v1/trademe/missing-prices", headers=h).json()["listings"]
+    assert next(x for x in again if x["id"] == lid)["shortlisted"] is True
     c.close()
 
 

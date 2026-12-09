@@ -873,9 +873,13 @@ class MissingPrice {
     this.fuel,
     this.location,
     this.ownerPriceNzd,
+    this.isNew = false,
+    this.shortlisted = false,
   });
   final int id;
   final String title, url;
+  final bool isNew; // first seen in the latest daily search: light-blue title, listed first
+  final bool shortlisted;
   final int? year, odometerKm, ownerPriceNzd;
   final String? fuel, location;
   factory MissingPrice.fromJson(Map<String, dynamic> j) => MissingPrice(
@@ -887,6 +891,8 @@ class MissingPrice {
     fuel: j['fuel'] as String?,
     location: j['location'] as String?,
     ownerPriceNzd: j['owner_price_nzd'] as int?,
+    isNew: (j['is_new'] ?? false) as bool,
+    shortlisted: (j['shortlisted'] ?? false) as bool,
   );
 }
 

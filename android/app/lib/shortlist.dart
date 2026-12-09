@@ -20,10 +20,13 @@ class ShortlistModel extends ChangeNotifier {
   void _put(int id, bool on) => on ? _ids.add(id) : _ids.remove(id);
 
   /// Server truth from a results list: every car in it says whether it is shortlisted.
-  void syncFrom(Iterable<Car> cars) {
+  void syncFrom(Iterable<Car> cars) => syncMarks([for (final c in cars) (c.id, c.shortlisted)]);
+
+  /// Server truth for some listings: (id, shortlisted).
+  void syncMarks(Iterable<(int, bool)> marks) {
     final before = Set.of(_ids);
-    for (final c in cars) {
-      if (!_pending.contains(c.id)) _put(c.id, c.shortlisted);
+    for (final (id, on) in marks) {
+      if (!_pending.contains(id)) _put(id, on);
     }
     if (before.length != _ids.length || !before.containsAll(_ids)) notifyListeners();
   }
@@ -68,26 +71,26 @@ class ShortlistModel extends ChangeNotifier {
 
 /// The tick box shown on every car card.
 class ShortlistBox extends StatelessWidget {
-  const ShortlistBox({super.key, required this.model, required this.car});
+  const ShortlistBox({super.key, required this.model, required this.id});
   final ShortlistModel model;
-  final Car car;
+  final int id; // listing id
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: model,
     builder: (context, _) {
-      final on = model.contains(car.id);
+      final on = model.contains(id);
       return Tooltip(
         message: on
             ? L.t('Move back to the results', 'Chuyển về danh sách cũ')
             : L.t('Move to Shortlist', 'Chuyển vào Xe đã chọn'),
         child: Checkbox(
-          key: Key('pick-${car.id}'),
+          key: Key('pick-$id'),
           value: on,
           onChanged: (v) async {
             final messenger = ScaffoldMessenger.of(context);
             try {
-              await model.set(car.id, v ?? false);
+              await model.set(id, v ?? false);
               messenger
                 ..clearSnackBars()
                 ..showSnackBar(

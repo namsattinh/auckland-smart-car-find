@@ -5,7 +5,7 @@ import 'cars_tab.dart' show LinkLauncher;
 import 'l10n.dart';
 
 /// The version of this app build. Must equal `version:` in pubspec.yaml (checked by a test).
-const appVersion = '3.7.3';
+const appVersion = '3.7.4';
 
 /// True when [latest] is a higher x.y.z version than [current].
 bool isNewerVersion(String latest, String current) {

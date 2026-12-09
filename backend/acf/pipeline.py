@@ -122,6 +122,10 @@ def missing_prices(conn: sqlite3.Connection, include_synthetic: bool) -> list[di
         "ORDER BY l.verified_at DESC, l.id".format(",".join("?" * len(OWNER_PRICE_SOURCES))),
         (*sorted(OWNER_PRICE_SOURCES), int(include_synthetic)),
     ).fetchall()
+    from acf import shortlist  # local import: shortlist imports this module
+
+    since = last_full_search_started(conn)
+    picked = shortlist.ids(conn)
     return [
         {
             "id": r["id"],
@@ -135,6 +139,9 @@ def missing_prices(conn: sqlite3.Connection, include_synthetic: bool) -> list[di
             "alert_at": r["verified_at"],
             "owner_price_nzd": r["price_nzd"] if r["price_source"] == "owner" else None,
             "owner_price_at": r["owner_price_at"],
+            # same marks as the Cars tab (owner 2026-12-09): new in the latest daily search, ticked into the Shortlist
+            "is_new": bool(since and r["first_seen_at"] and r["first_seen_at"] >= since),
+            "shortlisted": r["id"] in picked,
         }
         for r in rows
     ]

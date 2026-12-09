@@ -4,13 +4,29 @@ import 'package:flutter/services.dart';
 import 'api.dart';
 import 'cars_tab.dart' show LinkLauncher;
 import 'l10n.dart';
+import 'shortlist.dart';
+
+/// Same order as the Cars tab (owner 2026-12-09): new first, then name A–Z, newest year, lowest (entered) price.
+List<MissingPrice> sortMissing(List<MissingPrice> l) {
+  final idx = {for (var i = 0; i < l.length; i++) l[i].id: i};
+  return [...l]..sort((a, b) {
+    if (a.isNew != b.isNew) return a.isNew ? -1 : 1;
+    final n = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    if (n != 0) return n;
+    final y = (b.year ?? 0).compareTo(a.year ?? 0);
+    if (y != 0) return y;
+    final p = (a.ownerPriceNzd ?? 1 << 30).compareTo(b.ownerPriceNzd ?? 1 << 30);
+    return p != 0 ? p : idx[a.id]!.compareTo(idx[b.id]!);
+  });
+}
 
 /// v3.3.2: Trade Me alert cars whose e-mail had no price. The owner opens the link (user click only; the server
 /// never opens Trade Me pages), reads the price on Trade Me and types it in. A price in a later alert replaces it.
 class MissingPricesScreen extends StatefulWidget {
-  const MissingPricesScreen({super.key, required this.api, required this.launcher});
+  const MissingPricesScreen({super.key, required this.api, required this.launcher, this.shortlist});
   final ApiClient api;
   final LinkLauncher launcher;
+  final ShortlistModel? shortlist; // tick box: moves the car to the Shortlist tab, as on the Cars tab
 
   @override
   State<MissingPricesScreen> createState() => _MissingPricesScreenState();
@@ -25,11 +41,17 @@ class _MissingPricesScreenState extends State<MissingPricesScreen> {
   @override
   void initState() {
     super.initState();
+    widget.shortlist?.addListener(_onShortlist);
     _load();
+  }
+
+  void _onShortlist() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    widget.shortlist?.removeListener(_onShortlist);
     for (final c in _ctl.values) {
       c.dispose();
     }
@@ -40,6 +62,7 @@ class _MissingPricesScreenState extends State<MissingPricesScreen> {
     try {
       final items = await widget.api.missingPrices();
       if (!mounted) return;
+      widget.shortlist?.syncMarks([for (final m in items) (m.id, m.shortlisted)]);
       setState(() {
         _items = items;
         _error = null;
@@ -86,6 +109,12 @@ class _MissingPricesScreenState extends State<MissingPricesScreen> {
     if (!ok && mounted) _snack(L.t('Could not open the listing link.', 'Không mở được đường link của tin.'));
   }
 
+  /// Cars ticked into the Shortlist leave this list (as on the Cars tab); sorted like the Cars tab.
+  List<MissingPrice> _visible(List<MissingPrice> items) => sortMissing([
+    for (final m in items)
+      if (!(widget.shortlist?.contains(m.id) ?? false)) m,
+  ]);
+
   String _km(int? v) => v == null ? '? km' : '$v km';
 
   Widget _card(MissingPrice m) => Card(
@@ -96,7 +125,20 @@ class _MissingPricesScreenState extends State<MissingPricesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(m.title, style: Theme.of(context).textTheme.titleSmall),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  m.title,
+                  key: m.isNew ? Key('mp-new-${m.id}') : null,
+                  // new in the latest daily search: light-blue title only, as on the Cars tab
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(color: m.isNew ? Colors.lightBlue : null),
+                ),
+              ),
+              if (widget.shortlist != null) ShortlistBox(model: widget.shortlist!, id: m.id),
+            ],
+          ),
           const SizedBox(height: 2),
           Text(
             [
@@ -195,7 +237,7 @@ class _MissingPricesScreenState extends State<MissingPricesScreen> {
               const Center(
                 child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()),
               )
-            else if (items.isEmpty)
+            else if (_visible(items).isEmpty)
               Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
@@ -205,7 +247,7 @@ class _MissingPricesScreenState extends State<MissingPricesScreen> {
                 ),
               )
             else
-              for (final m in items) _card(m),
+              for (final m in _visible(items)) _card(m),
             const SizedBox(height: 16),
           ],
         ),

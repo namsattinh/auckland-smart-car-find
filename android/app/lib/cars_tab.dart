@@ -726,7 +726,11 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
                     onPressed: () => Navigator.of(context)
                         .push(
                           MaterialPageRoute<void>(
-                            builder: (_) => MissingPricesScreen(api: widget.api, launcher: widget.launcher),
+                            builder: (_) => MissingPricesScreen(
+                              api: widget.api,
+                              launcher: widget.launcher,
+                              shortlist: widget.shortlist,
+                            ),
                           ),
                         )
                         .then((_) => _load()),
@@ -1012,7 +1016,7 @@ class CarCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (trailing != null) trailing! else if (shortlist != null) ShortlistBox(model: shortlist!, car: c),
+                if (trailing != null) trailing! else if (shortlist != null) ShortlistBox(model: shortlist!, id: c.id),
               ],
             ),
             const SizedBox(height: 4),

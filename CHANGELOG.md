@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.7.4 — 2026-12-09 (server + app + APK)
+- "Trade Me cars without a price" now works like the Cars tab (owner request): sorted new → name A–Z → newest year →
+  lowest entered price; cars new in the latest daily search have a light-blue title; each car has the Shortlist tick
+  box, which moves it to the Shortlist tab. API: `is_new` and `shortlisted` on `/trademe/missing-prices`.
+
 ## v3.7.3 — 2026-12-08 (web)
 - Web names (owner request): home-screen name "Auckland Smart Car Finder" / "Smart Car Finder" (manifest), iOS title,
   and link-preview titles (`og:title`, `og:site_name`, `application-name`). The page title already was
