@@ -1,6 +1,6 @@
 # Changelog
 
-## v3.9.0 — 2026-12-09 (server + app + APK)
+## v3.9.0 — 2026-12-09 (server + web; no APK yet — owner asked to hold the APK, app version stays 3.8.0)
 - Sold detection (owner report): MotorCentral dealer sites with the newer template (e.g. The Garage) mark a sold car
   with a "sold" badge, "SOLD" in place of the price and "This vehicle sold at" while the title is unchanged; these
   pages are now classified SOLD (was "verification failed: missing price", kept in "Still tracking"). The "similar
