@@ -23,6 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from acf import __version__, auth, db, exclusions, filters, imports, knowledge, mysearch, pipeline, shortlist, timeutil
+from acf import colour as colour_mod
 from acf.config import Settings, get_settings
 from acf.providers.registry import UNAVAILABLE, build_providers
 from acf.providers.trademe_email import TRACKING_HOST
@@ -411,11 +412,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "options": [{"id": k, "label": v} for k, v in filters.OPTIONS.items()],
                 "origins": [{"id": k, "label": v} for k, v in filters.ORIGINS.items()],
                 "engine_sizes": [{"id": k, "label": f"{k} L or larger"} for k in filters.ENGINE_SIZES],
+                "colours": [{"id": k, "label": v} for k, v in colour_mod.BASIC.items()],
+                "colour_modes": [{"id": "include", "label": "Include"}, {"id": "exclude", "label": "Exclude"}],
             },
             "fixed_rules": {
                 "region": "Auckland",
                 "max_price_nzd": pipeline.effective_max_price(us, s.min_year),
-                "colour": "no black or blue (all variants); unknown colour is never confirmed",
+                "colour": "the filter's colour list: Include = only the ticked colours (Any = all), Exclude = not the ticked colours (default black, blue)",
                 "verified_within_hours": s.verify_max_age_hours,
             },
         }
@@ -716,7 +719,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "max_price_nzd": pipeline.effective_max_price(us, s.min_year),
                 "default_max_price_nzd": 35000,
                 "price_rule": "advertised price, From/To in the Cars filter; whether it includes on-road costs is ignored",
-                "colour_rule": "black and blue (all variants) excluded everywhere incl. My Car Search; unverified colour never confirmed",
+                "colour_rule": "the Cars-tab filter's colour list (include/exclude 7 basic colours; default exclude black and blue) applies everywhere incl. My Car Search",
                 "reference_vehicle": {k: ref[k] for k in ("name", "length_mm", "wheelbase_mm", "luggage_l")},
                 "verified_within_hours": s.verify_max_age_hours,
                 "presend_verify_minutes": s.pre_send_verify_max_age_minutes,

@@ -284,15 +284,48 @@ def test_colour_black_and_blue_rejected_unknown_only_potential():
     for c in ("White", "PEARL WHITE", "Ecotronic Grey Pearl", "Silver", "Red Diamond", "Mirage Green", "Gold", "Titanium"):
         assert colour.classify(c)[0] == colour.ACCEPTED, c
         assert matching.evaluate(mi(colour=c)).classification == "confirmed", c
-    for c in (None, "", "Cardrona", "Midnight", "Volcanic Red with Black Roof", "White/Black"):
+    # owner 2026-12-09: only the colour list decides; an unknown colour is no longer an open item
+    for c in (None, "", "Cardrona", "Midnight"):
         r = matching.evaluate(mi(colour=c))
-        assert r.classification == "potential" and any("Exterior colour not verified" in u for u in r.uncertainties), c
+        assert r.classification == "confirmed" and not any("olour" in u for u in r.uncertainties), c
+    for c in ("Volcanic Red with Black Roof", "White/Black", "BLUEGREY"):  # any black/blue part counts
+        assert matching.evaluate(mi(colour=c)).classification == "rejected", c
+
+
+def test_colour_filter_include_and_exclude_modes():
+    """Owner 2026-12-09: Include = only cars of the ticked colours (Any = every colour); Exclude = not those colours.
+    A ticked colour matches every shade that names it ("Light Blue", "Black Blue" are blue)."""
+    from acf import filters as f
+
+    inc_blue = {**f.defaults(), "colour_mode": "include", "colours": ["blue"]}
+    for c in ("Light Blue", "Black Blue", "Navy", "Sapphire Blue Metallic"):
+        assert matching.evaluate(mi(colour=c, filters=inc_blue)).classification == "confirmed", c
+    for c in ("White", "Red", None, "Cardrona"):  # not blue, or colour unknown: not shown
+        r = matching.evaluate(mi(colour=c, filters=inc_blue))
+        assert r.classification == "rejected" and any("chosen colours" in x for x in r.reasons), c
+    inc_any = {**f.defaults(), "colour_mode": "include", "colours": ["any"]}
+    for c in ("Jet Black", "Navy", None, "White"):
+        assert matching.evaluate(mi(colour=c, filters=inc_any)).classification == "confirmed", c
+    exc_white_red = {**f.defaults(), "colour_mode": "exclude", "colours": ["white", "red"]}
+    assert matching.evaluate(mi(colour="Pearl White", filters=exc_white_red)).classification == "rejected"
+    assert matching.evaluate(mi(colour="Jet Black", filters=exc_white_red)).classification == "confirmed"
+    # validation: canonical order, Any only in Include, empty Include = Any
+    v = f.validate({"colour_mode": "exclude", "colours": ["blue", "any", "black"]}, this_year=2026)
+    assert (v["colour_mode"], v["colours"]) == ("exclude", ["black", "blue"])
+    assert f.validate({"colour_mode": "include", "colours": []}, this_year=2026)["colours"] == ["any"]
+    assert f.validate({"colour_mode": "include", "colours": ["red", "any"]}, this_year=2026)["colours"] == ["any"]
+    for bad in ({"colour_mode": "only"}, {"colours": ["pink"]}, {"colours": "blue"}):
+        try:
+            f.validate(bad, this_year=2026)
+        except f.FilterError:
+            continue
+        raise AssertionError(bad)
 
 
 def test_colour_never_inferred_from_trim_or_model_name():
     # "Black Edition" / "Blue Line" in the grade says nothing about this car's paint
-    r = matching.evaluate(mi(colour=None, model="RAV4", make="Toyota"))
-    assert r.classification == "potential"
+    r = matching.evaluate(mi(colour=None, model="RAV4 Black Edition", make="Toyota"))
+    assert r.classification == "confirmed"
 
 
 def test_origin_filter_default_eu_japan_korea():

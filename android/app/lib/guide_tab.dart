@@ -295,12 +295,15 @@ class _GuideTabState extends State<GuideTab> {
           b(L.t('Auckland only.', 'Chỉ xe ở Auckland.')),
           b(
             L.t(
-              'No black or blue cars (every shade: Jet Black, Navy, Midnight Blue…), also in My Car Search. The colour is '
-                  'taken only from the listing itself, never guessed from the trim name. A listing without a colour is at '
-                  'most "Potential".',
-              'Không lấy xe màu đen hoặc xanh dương (mọi sắc thái: Jet Black, Navy, Midnight Blue…), kể cả trong My Car '
-                  'Search. Màu chỉ lấy từ chính tin rao, không đoán theo tên phiên bản. Tin không ghi màu thì xe chỉ ở mức '
-                  '"Gần đạt".',
+              'Exterior colour (in the filter, also used by My Car Search): Include = only cars of the ticked colours '
+                  '(Any = every colour), Exclude = no cars of the ticked colours (default: Exclude black and blue). A colour '
+                  'covers every shade that names it (Light Blue, Black Blue and Navy are blue). The colour is taken only '
+                  'from the listing itself, never guessed from the trim name. With Include, a car whose colour is not '
+                  'stated is not shown.',
+              'Màu ngoại thất (trong Bộ lọc, áp dụng cả cho Tìm riêng): Chọn = chỉ hiện xe có màu được tích (Any = mọi '
+                  'màu), Loại = không hiện xe có màu được tích (mặc định: Loại đen và xanh dương). Mỗi màu gồm mọi sắc '
+                  'thái có tên màu đó (Light Blue, Black Blue, Navy đều là xanh dương). Màu chỉ lấy từ chính tin rao, '
+                  'không đoán theo tên phiên bản. Khi dùng Chọn, xe không ghi màu sẽ không hiện.',
             ),
           ),
           b(

@@ -326,7 +326,9 @@ class OwnerFilters {
     this.minSize = 'any',
     this.priceFrom = 0,
     this.priceTo,
-  });
+    this.colourMode = 'exclude',
+    List<String>? colours,
+  }) : colours = colours ?? ['black', 'blue'];
   List<String> bodies;
   List<String> seats;
   int? yearFrom;
@@ -340,6 +342,9 @@ class OwnerFilters {
   int? priceFrom; // NZD advertised price (owner 2026-12-08)
   int? priceTo; // null = the maximum price in Settings
   String minSize; // no longer used by the server (size rule dropped 2026-12-07); kept for compatibility
+  // exterior colour (owner 2026-12-09): 'include' = only these colours ('any' = all), 'exclude' = not these
+  String colourMode;
+  List<String> colours;
 
   factory OwnerFilters.fromJson(Map<String, dynamic> j) => OwnerFilters(
     bodies: ((j['bodies'] ?? []) as List).cast<String>().toList(),
@@ -355,6 +360,8 @@ class OwnerFilters {
     minSize: (j['min_size'] ?? 'any') as String,
     priceFrom: (j['price_from'] ?? 0) as int?,
     priceTo: j['price_to'] as int?,
+    colourMode: (j['colour_mode'] ?? 'exclude') as String,
+    colours: j.containsKey('colours') ? ((j['colours'] ?? []) as List).cast<String>().toList() : null,
   );
   Map<String, dynamic> toJson() => {
     'bodies': bodies,
@@ -370,6 +377,8 @@ class OwnerFilters {
     'min_size': minSize,
     'price_from': priceFrom,
     'price_to': priceTo,
+    'colour_mode': colourMode,
+    'colours': colours,
   };
   OwnerFilters copy() => OwnerFilters.fromJson(jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>);
   bool sameAs(OwnerFilters o) => jsonEncode(toJson()) == jsonEncode(o.toJson());
@@ -393,6 +402,7 @@ class FilterInfo {
   List<Choice> origins = const [];
   List<Choice> minSizes = const [];
   List<Choice> engineSizes = const [];
+  List<Choice> colours = const [];
   final Map<String, dynamic> fixedRules;
   OwnerFilters? saved; // owner 2026-12-07: the filter kept with Save (re-applied when the app opens)
   final RefreshJob? job; // the re-check queued by Update
@@ -413,6 +423,7 @@ class FilterInfo {
       ..origins = Choice.list(c['origins'])
       ..minSizes = Choice.list(c['min_sizes'])
       ..engineSizes = Choice.list(c['engine_sizes'])
+      ..colours = Choice.list(c['colours'])
       ..saved = j['saved'] == null ? null : OwnerFilters.fromJson(j['saved'] as Map<String, dynamic>);
   }
 }

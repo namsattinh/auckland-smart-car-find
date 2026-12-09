@@ -70,7 +70,9 @@ def test_matches_ignore_automatic_rules_but_keep_colour_and_auckland(conn, setti
     _collect(conn, settings, _site(), NOW)
     mysearch.save(conn, {"name": "Petrol CX-5", "make": "Mazda", "model": "CX-5", "fuel": ["PETROL"], "km_max": 100000})
     got = {r["source_listing_id"]: r for r in mysearch.matches(conn, settings, NOW, include_synthetic=True)}
-    assert set(got) == {"2"}  # petrol accepted (user's choice); Jet Black excluded; unknown colour never a match
+    # petrol accepted (user's choice); Jet Black excluded by the filter's colour list; an unknown colour ("Cardrona")
+    # is no longer a reason to drop a car (owner 2026-12-09: only the colour list decides)
+    assert set(got) == {"2", "4"}
     assert got["2"]["matched_searches"] == ["Petrol CX-5"]
 
 

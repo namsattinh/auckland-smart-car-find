@@ -381,7 +381,10 @@ def test_filters_defaults_update_persist_and_reapply(settings, client, token):
         "engine_min_l": "1.5",
         "price_from": 0,
         "price_to": 35000,
+        "colour_mode": "exclude",
+        "colours": ["black", "blue"],
     }
+    assert [c["id"] for c in j["choices"]["colours"]] == ["black", "white", "grey", "red", "blue", "green", "brown"]
     assert {c["id"] for c in j["choices"]["origins"]} == {"AMERICAS", "EU", "JP", "KR", "CN"}
     assert [c["id"] for c in j["choices"]["engine_sizes"]][:3] == ["1.0", "1.2", "1.3"]
     assert {c["id"] for c in j["choices"]["bodies"]} >= {"suv", "sedan", "hatchback", "station_wagon", "ute", "van"}

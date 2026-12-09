@@ -2,14 +2,17 @@
 
 The app shows these as drop-down checkbox lists on the Cars tab; the selection is stored on the server (user_settings.
 filters_json) so it survives app restarts and drives the daily search, Refresh Now, the lists and the email.
-Fixed rules that are NOT shown in the app stay mandatory: Auckland, exterior colour (no black/blue), the price
-maximum from Settings (advertised price, ORC never added), verified-active listing.
+Fixed rules that are NOT shown in the app stay mandatory: Auckland and a verified-active listing. Since v3.10.0 the
+exterior colour is a filter too (`colour_mode` include/exclude + `colours`, 7 basic colours; default exclude black and
+blue, the long-standing rule).
 """
 
 from __future__ import annotations
 
 import json
 import re
+
+from acf import colour as colour_mod
 
 # Standard body styles (NZ/Trade Me naming). v3.3.0: the size rule is a separate filter (`min_size`), applied to every
 # selected body style; the old combined choice "suv_evoque" is still accepted and converted (stored filters keep working).
@@ -90,6 +93,9 @@ def defaults(min_year: int = 2016) -> dict:
         # advertised price range (owner 2026-12-08): From 0, To 35,000; the price in Settings was removed
         "price_from": 0,
         "price_to": 35_000,
+        # exterior colour (owner 2026-12-09): "exclude" = not these colours, "include" = only these ("any" = all)
+        "colour_mode": colour_mod.DEFAULT_MODE,
+        "colours": list(colour_mod.DEFAULT_COLOURS),
     }
 
 
@@ -144,6 +150,19 @@ def validate(f: dict, *, this_year: int) -> dict:
     if e is not None and e not in ENGINE_SIZES:
         raise FilterError("engine_min_l: unknown value")
     out["engine_min_l"] = e
+    mode = f.get("colour_mode", out["colour_mode"])
+    if mode not in colour_mod.MODES:
+        raise FilterError("colour_mode: unknown value")
+    cols = f.get("colours", out["colours"])
+    allowed_cols = [*colour_mod.BASIC, colour_mod.ANY]
+    if not isinstance(cols, list) or any(c not in allowed_cols for c in cols):
+        raise FilterError("colours: unknown value")
+    if mode == "exclude":
+        cols = [c for c in cols if c != colour_mod.ANY]  # "Any" belongs to Include only
+    elif colour_mod.ANY in cols or not cols:
+        cols = [colour_mod.ANY]  # Include + Any (or nothing ticked) = every colour
+    out["colour_mode"] = mode
+    out["colours"] = [c for c in allowed_cols if c in cols]  # canonical order
     ms = f.get("min_size", out["min_size"])
     if ms not in MIN_SIZES:
         raise FilterError("min_size: unknown value")

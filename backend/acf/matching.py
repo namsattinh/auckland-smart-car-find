@@ -316,11 +316,10 @@ def evaluate(mi: MatchInput) -> MatchResult:
         unc.append("Seats not verified")
     elif not filters_mod.seats_allowed(mi.seats, flt["seats"]):
         hard.append(f"{mi.seats} seats not selected")
-    cstat, cnote = colour.classify(mi.colour)
-    if cstat == colour.EXCLUDED:
-        hard.append(f"exterior colour excluded: {cnote}")
-    elif cstat != colour.ACCEPTED:
-        unc.append(f"Exterior colour not verified ({cnote})")
+    # owner 2026-12-09: only the colour list in the filter decides (no "colour not verified" item any more)
+    bad_colour = colour.check(mi.colour, flt.get("colour_mode", "exclude"), flt.get("colours", ["black", "blue"]))
+    if bad_colour:
+        hard.append(bad_colour)
     if mi.year is None:
         basic_unknown.append("manufacturing year unknown")
     elif flt["year_from"] is not None and mi.year < flt["year_from"]:

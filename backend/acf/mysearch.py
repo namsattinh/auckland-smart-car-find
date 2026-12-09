@@ -3,8 +3,8 @@
 A saved search works like a Trade Me filter (New & Used, Make, Model, Year, Price, Odometer, Body style, Fuel type);
 Location is fixed to Auckland. Its matches form a separate list (no 5/10 limit) that is NOT the automatic criteria:
 the automatic four-feature, size and fuel rules are not applied. Rules that stay mandatory system-wide: Auckland,
-verified currently advertised (26 h), and the exterior colour rule (no black/blue; an unverified colour never makes
-a My Car Search Match).
+verified currently advertised (26 h), and the exterior colour choice of the Cars-tab filter (owner 2026-12-09:
+include/exclude a list of basic colours; default exclude black and blue).
 """
 
 from __future__ import annotations
@@ -149,11 +149,21 @@ def _fuel_cat(r) -> str | None:
     return filters.fuel_category(pt, r["fuel"])  # PETROL | DIESEL | EV | None
 
 
-def _stable_match(r, q: dict) -> bool:
+DEFAULT_COLOUR_RULE = (colour.DEFAULT_MODE, tuple(colour.DEFAULT_COLOURS))
+
+
+def colour_rule(conn: sqlite3.Connection) -> tuple[str, tuple[str, ...]]:
+    """(mode, colours) from the owner's Cars-tab filter, which also applies to My Car Search."""
+    r = conn.execute("SELECT filters_json FROM user_settings WHERE id=1").fetchone()
+    f = filters.load(r[0] if r else None)
+    return f["colour_mode"], tuple(f["colours"])
+
+
+def _stable_match(r, q: dict, col: tuple = DEFAULT_COLOUR_RULE) -> bool:
     """Facts that do not change on a re-check (used for tracking): make/model/year/body/fuel/colour/region."""
     if r["region"] and r["region"].strip().lower() != "auckland":
         return False
-    if colour.classify(r["colour"])[0] == colour.EXCLUDED:
+    if colour.check(r["colour"], col[0], list(col[1])):
         return False
     if q["make"] and (r["make"] or "").lower() != q["make"].lower():
         return False
@@ -173,14 +183,13 @@ def _stable_match(r, q: dict) -> bool:
     return True
 
 
-def matches_search(r, q: dict, now: datetime, s: Settings) -> bool:
-    """A verified My Car Search Match: stable facts + price/odometer ranges + verified active + accepted colour."""
-    if not q["enabled"] or not _stable_match(r, q):
+def matches_search(r, q: dict, now: datetime, s: Settings, col: tuple = DEFAULT_COLOUR_RULE) -> bool:
+    """A verified My Car Search Match: stable facts (incl. the filter's colour choice) + price/odometer ranges +
+    verified active."""
+    if not q["enabled"] or not _stable_match(r, q, col):
         return False
     if (r["region"] or "").strip().lower() != "auckland":
         return False  # unknown location is never a match
-    if colour.classify(r["colour"])[0] != colour.ACCEPTED:
-        return False  # unverified colour: never a My Car Search Match
     if r["status"] != "active" or r["source_id"] in ("trademe_email",):
         return False  # unverifiable sources never make a My Car Search Match
     v = db.parse_iso(r["verified_at"])
@@ -207,9 +216,10 @@ def matches(
         "LEFT JOIN vehicle_matching_results m ON m.listing_id=l.id WHERE l.status='active' AND (? OR l.is_synthetic=0)",
         (int(include_synthetic),),
     ).fetchall()
+    col = colour_rule(conn)
     by_vehicle: dict = {}
     for r in exclusions.keep(conn, rows, now=now):  # owner 2026-12-09: excluded names / too old never shown
-        names = [q["name"] for q in searches if matches_search(r, q, now, ss)]
+        names = [q["name"] for q in searches if matches_search(r, q, now, ss, col)]
         if not names:
             continue
         key = r["vehicle_id"] or f"l{r['id']}"
@@ -234,7 +244,8 @@ def make_tracker(conn: sqlite3.Connection):
     searches = [q for q in list_searches(conn) if q["enabled"]]
     if not searches:
         return lambda _r: False
-    return lambda r: any(_stable_match(r, q) for q in searches)
+    col = colour_rule(conn)
+    return lambda r: any(_stable_match(r, q, col) for q in searches)
 
 
 def tracked_by_any(conn: sqlite3.Connection, row) -> bool:

@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.10.0 — 2026-12-09 (server + web; no APK — app version stays 3.8.0 as the owner asked)
+- Exterior colour filter (owner request): the Cars-tab filter has "Exterior colour" with **Include** / **Exclude**
+  and a checkbox list of 7 basic colours (Black, White, Grey/Silver, Red, Blue, Green, Brown/Beige/Gold); Include
+  also has **Any** (every colour). A colour covers every shade naming it ("Light Blue", "Black Blue", "Navy" = blue).
+  Default = Exclude Black + Blue (the previous fixed rule). Applies to the lists, the e-mail and My Car Search.
+- The open item "Exterior colour not verified" is gone: only the colour list decides (an unstated colour passes
+  Exclude; under Include with specific colours it is not shown).
+
 ## v3.9.0 — 2026-12-09 (server + web; no APK yet — owner asked to hold the APK, app version stays 3.8.0)
 - Sold detection (owner report): MotorCentral dealer sites with the newer template (e.g. The Garage) mark a sold car
   with a "sold" badge, "SOLD" in place of the price and "This vehicle sold at" while the title is unchanged; these

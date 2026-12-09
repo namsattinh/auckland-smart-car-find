@@ -379,6 +379,67 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
     return int.parse(v) * unit;
   }
 
+  static const _colourVi = {
+    'black': 'Đen',
+    'white': 'Trắng',
+    'grey': 'Xám / Bạc',
+    'red': 'Đỏ',
+    'blue': 'Xanh dương',
+    'green': 'Xanh lá',
+    'brown': 'Nâu / Be / Vàng',
+  };
+
+  /// Owner 2026-12-09: exterior colour — "Include" shows only cars of the ticked colours (Any = every colour),
+  /// "Exclude" hides cars of the ticked colours. A colour covers every shade that names it (Light Blue is blue).
+  Widget _colourFilter(FilterInfo fi, OwnerFilters f) {
+    final include = f.colourMode == 'include';
+    final choices = [
+      if (include) Choice('any', L.t('Any (every colour)', 'Any (mọi màu)')),
+      for (final c in fi.colours) Choice(c.id, L.vi ? (_colourVi[c.id] ?? c.label) : c.label),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(L.t('Exterior colour', 'Màu ngoại thất'), style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          key: const Key('f-colour-mode'),
+          showSelectedIcon: false,
+          segments: [
+            ButtonSegment(value: 'include', label: Text(L.t('Include', 'Chọn')), icon: const Icon(Icons.check)),
+            ButtonSegment(value: 'exclude', label: Text(L.t('Exclude', 'Loại')), icon: const Icon(Icons.block)),
+          ],
+          selected: {f.colourMode},
+          onSelectionChanged: (s) => setState(() {
+            f.colourMode = s.first;
+            if (f.colourMode == 'exclude') {
+              f.colours = f.colours.where((c) => c != 'any').toList();
+            } else if (f.colours.isEmpty) {
+              f.colours = ['any'];
+            }
+          }),
+        ),
+        const SizedBox(height: 8),
+        MultiSelectField(
+          key: const Key('f-colour'),
+          label: include ? L.t('Show only these colours', 'Chỉ hiện xe màu') : L.t('Hide these colours', 'Ẩn xe màu'),
+          choices: choices,
+          selected: f.colours,
+          onChanged: (v) => setState(() {
+            if (!include) {
+              f.colours = v;
+            } else if (v.contains('any') && !f.colours.contains('any')) {
+              f.colours = ['any']; // Any ticked: every colour
+            } else {
+              final picked = v.where((c) => c != 'any').toList();
+              f.colours = picked.isEmpty ? ['any'] : picked;
+            }
+          }),
+        ),
+      ],
+    );
+  }
+
   List<Choice> _tc(List<Choice> l) => [for (final c in l) Choice(c.id, L.choice(c.id, c.label))];
 
   Widget _filterPanel() {
@@ -513,6 +574,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             anyWhenEmpty: true,
             onChanged: (v) => setState(() => f.engineMinL = v.isEmpty ? null : v.first),
           ),
+          if (fi.colours.isNotEmpty) ...[gap, _colourFilter(fi, f)],
           gap,
           Text(L.t('Kms', 'Số km'), style: Theme.of(context).textTheme.labelLarge),
           const SizedBox(height: 8),
@@ -550,9 +612,9 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
           const SizedBox(height: 8),
           Text(
             L.t(
-              'Always applied: Auckland · no black or blue cars · listing verified as currently advertised. '
+              'Always applied: Auckland · listing verified as currently advertised. '
                   'Price = the advertised price, whether or not it includes on-road costs.',
-              'Luôn áp dụng: Auckland · không xe màu đen/xanh dương · tin đã xác minh còn đang rao. '
+              'Luôn áp dụng: Auckland · tin đã xác minh còn đang rao. '
                   'Giá = giá rao, không phân biệt đã gồm phí lăn bánh hay chưa.',
             ),
             style: Theme.of(context).textTheme.bodySmall,

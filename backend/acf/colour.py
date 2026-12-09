@@ -53,4 +53,79 @@ def classify(colour: str | None) -> tuple[str, str]:
     return UNKNOWN, f"'{c}' does not name a recognisable colour"
 
 
-__all__ = ["classify", "EXCLUDED", "ACCEPTED", "UNKNOWN", "TWO_TONE"]
+# ---- Owner colour filter (2026-12-09): 7 basic colours, mode "include" (only these) or "exclude" (not these) ----
+BASIC = {
+    "black": "Black",
+    "white": "White",
+    "grey": "Grey / Silver",
+    "red": "Red",
+    "blue": "Blue",
+    "green": "Green",
+    "brown": "Brown / Beige / Gold",
+}
+ANY = "any"
+MODES = ("include", "exclude")
+DEFAULT_MODE = "exclude"
+DEFAULT_COLOURS = ["black", "blue"]  # the long-standing rule: no black or blue cars
+
+# A word anywhere in the colour text (also inside run-together names such as "BLUEGREY" or "Blackblue") names the
+# family: "Light Blue", "Black Blue" and "Navy" are all blue. Pearl/ivory/cream mean white only when no other colour
+# word is present ("Black Pearl" is black).
+_FAMILY_WORDS = {
+    "black": ("black", "ebony", "onyx", "obsidian", "noir", "nero", "negro", "kuro", "jet"),
+    "white": ("white", "bianco", "blanco", "blanc"),
+    "grey": (
+        "grey",
+        "gray",
+        "silver",
+        "graphite",
+        "charcoal",
+        "gunmetal",
+        "titanium",
+        "platinum",
+        "steel",
+        "grigio",
+        "gris",
+        "argento",
+        "plata",
+        "slate",
+    ),
+    "red": ("red", "maroon", "burgundy", "crimson", "rosso", "rojo", "scarlet", "ruby", "wine"),
+    "blue": ("blue", "navy", "azure", "cobalt", "sapphire", "indigo", "cerulean", "ultramarine", "azul", "azzurro", "blu"),
+    "green": ("green", "olive", "verde", "emerald", "jade", "lime"),
+    "brown": ("brown", "beige", "bronze", "copper", "gold", "champagne", "sand", "khaki", "tan", "mocha", "chocolate", "caramel"),
+}
+_WEAK_WHITE = ("pearl", "ivory", "cream")
+
+
+def families(colour: str | None) -> set[str]:
+    """The basic colours named in the listing's own colour text (empty = colour unknown or another colour)."""
+    t = re.sub(r"[^a-z]", "", (colour or "").casefold())
+    if not t:
+        return set()
+    out = {fam for fam, words in _FAMILY_WORDS.items() if any(w in t for w in words)}
+    if "brown" in out and not any(w in t for w in _FAMILY_WORDS["brown"] if w != "tan") and not re.search(r"(^|[^i])tan", t):
+        out.discard("brown")  # "titanium" contains "tan" but is grey
+    if not out and any(w in t for w in _WEAK_WHITE):
+        out.add("white")
+    return out
+
+
+def check(colour: str | None, mode: str, chosen: list[str]) -> str | None:
+    """None when the car passes the owner's colour filter, else the reason it does not (a confirmed failure)."""
+    fams = families(colour)
+    picked = set(chosen) - {ANY}
+    label = (colour or "").strip() or "not stated"
+    if mode == "include":
+        if ANY in chosen or not picked:
+            return None
+        if fams & picked:
+            return None
+        return f"exterior colour {label} not among the chosen colours"
+    hit = fams & picked
+    if hit:
+        return f"exterior colour excluded: {', '.join(sorted(hit))} ('{label}')"
+    return None
+
+
+__all__ = ["classify", "EXCLUDED", "ACCEPTED", "UNKNOWN", "TWO_TONE", "families", "check", "BASIC", "ANY", "MODES"]

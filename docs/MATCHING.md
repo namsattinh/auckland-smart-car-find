@@ -27,10 +27,14 @@ changed with the app's **Update** button). Defaults are shown in brackets.
    condition and never an open item (shown for information when the dealer states them).
 4. **Seats** [5, 6, 7]. Only a seat count stated by the listing (body field, title or variant: "7 seats", "7 Seater")
    counts. Unknown → "Seats not verified" (potential); another count → rejected.
-5. **Exterior colour** (fixed, `acf/colour.py`): black and blue in every variant (Jet Black, Ebony, Onyx, Navy,
-   Midnight Blue, Sapphire, Cobalt, Nero, Blu …) → rejected. Two-tone with black/blue (e.g. "Red with Black Roof")
-   → potential. Not stated / not a recognisable colour word / ambiguous alone (teal, aqua, midnight, dark) → potential.
-   The colour is read only from the listing, never from a trim or model name.
+5. **Exterior colour** (filter since v3.10.0, `acf/colour.py` `families`/`check`; owner 2026-12-09): 7 basic colours
+   (black, white, grey/silver, red, blue, green, brown/beige/gold). The colour text is reduced to letters and every
+   colour word inside it counts ("Light Blue", "Black Blue", "BLUEGREY", "Navy" are blue; "Red with Black Roof" is red
+   and black). **Exclude** (default: black, blue) rejects a car whose colour names a ticked colour; a car whose colour
+   is not stated passes. **Include** shows only cars whose colour names a ticked colour; "Any" = every colour; a car
+   without a recognisable colour is rejected under Include with specific colours. There is no "colour not verified"
+   open item any more: only the colour list decides. The colour is read only from the listing, never from a trim or
+   model name. The same choice applies to My Car Search.
 6. **Year** [from 2016, to Any].
 7. **Odometer** [0–120,000 km since 2026-12-08] — a hard filter (owner amendment; replaces the old preference). Unknown → potential.
 8. **Price:** the **advertised price** ≤ the maximum in Settings [NZD 35,000]. On-road costs (ORC) are never added
@@ -161,7 +165,7 @@ advert is live. Shortlisted cars are not affected. Nothing is deleted; a larger 
 
 ## My Car Search (`acf/mysearch.py`)
 Owner's saved searches (max 20; New & Used / Used / New, make, model by make, year, price, km, body, fuel; no
-location). Matches: Auckland, verified active within 26 h, accepted (known, non-black/blue) colour, and every range
+location). Matches: Auckland, verified active within 26 h, the filter's colour choice, and every range
 of the search (a value needed by a range must be known). Not applied: the automatic size, fuel and options rules.
 Trade Me e-mail listings and "New" condition (no current source lists new cars) never match. One entry per vehicle
 (dedup) with every saved search it matches. Unlimited list; in the email between Confirmed and Potential.

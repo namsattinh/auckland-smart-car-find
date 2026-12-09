@@ -92,6 +92,15 @@ class FakeServer {
       'engine_sizes': [
         for (final x in ['1.5', '1.6', '1.8', '2.0', '2.4', '2.5', '3.0']) {'id': x, 'label': '$x L or larger'},
       ],
+      'colours': [
+        {'id': 'black', 'label': 'Black'},
+        {'id': 'white', 'label': 'White'},
+        {'id': 'grey', 'label': 'Grey / Silver'},
+        {'id': 'red', 'label': 'Red'},
+        {'id': 'blue', 'label': 'Blue'},
+        {'id': 'green', 'label': 'Green'},
+        {'id': 'brown', 'label': 'Brown / Beige / Gold'},
+      ],
       'bodies': [
         {'id': 'hatchback', 'label': 'Hatchback'},
         {'id': 'station_wagon', 'label': 'Station wagon'},
@@ -1903,6 +1912,58 @@ void main() {
     final f = (jsonDecode(put.body) as Map)['filters'] as Map;
     expect(f['km_to'], 100000); // the fake server's defaults
     expect(f['bodies'], ['hatchback', 'station_wagon', 'suv']);
+    s.jobStatus = 'succeeded';
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('Filter colour: Include/Exclude with 7 basic colours; Include has Any; sent with Update', (t) async {
+    tall(t);
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('filters')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('f-colour')));
+    await t.pumpAndSettle();
+    // default: Exclude black and blue (the long-standing rule)
+    expect(find.text('Hide these colours'), findsOneWidget);
+    expect(find.text('Black, Blue'), findsOneWidget);
+    // Include: "Any" appears; ticking Blue alone means only blue cars (all shades)
+    await t.tap(find.text('Include'));
+    await t.pumpAndSettle();
+    expect(find.text('Show only these colours'), findsOneWidget);
+    await t.tap(find.byKey(const Key('f-colour')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('opt-any')), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsNWidgets(8)); // Any + 7 colours
+    await t.tap(find.byKey(const Key('opt-black'))); // untick black, blue stays
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('multi-ok')));
+    await t.pumpAndSettle();
+    expect(find.text('Blue'), findsOneWidget);
+    // ticking Any keeps only Any
+    await t.tap(find.byKey(const Key('f-colour')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('opt-any')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('multi-ok')));
+    await t.pumpAndSettle();
+    expect(find.text('Any (every colour)'), findsOneWidget);
+    // back to Blue only and Update: the server gets include + [blue]
+    await t.tap(find.byKey(const Key('f-colour')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('opt-blue')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('multi-ok')));
+    await t.pumpAndSettle();
+    expect(find.text('Blue'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('f-update')));
+    await t.tap(find.byKey(const Key('f-update')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    expect(s.filters['colour_mode'], 'include');
+    expect(s.filters['colours'], ['blue']);
     s.jobStatus = 'succeeded';
     await t.pump(const Duration(seconds: 3));
     await t.pumpAndSettle();

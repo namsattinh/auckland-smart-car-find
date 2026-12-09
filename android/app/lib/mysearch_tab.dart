@@ -322,9 +322,9 @@ class _MySearchTabState extends State<MySearchTab> {
               child: Text(
                 L.t(
                   'Your own searches, like Trade Me filters. They run with the daily search and Refresh Now; matches are '
-                      'listed separately (no limit). Always applied: Auckland, no black or blue cars, verified listing.',
+                      'listed separately (no limit). Always applied: Auckland, the colour choice of the Cars filter, verified listing.',
                   'Các tìm kiếm riêng của bạn, giống bộ lọc Trade Me. Chúng chạy cùng lần tìm hằng ngày và Refresh Now; '
-                      'xe khớp được liệt kê riêng (không giới hạn). Luôn áp dụng: Auckland, không xe đen/xanh dương, tin đã xác minh.',
+                      'xe khớp được liệt kê riêng (không giới hạn). Luôn áp dụng: Auckland, lựa chọn màu trong Bộ lọc tab Cars, tin đã xác minh.',
                 ),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -597,8 +597,8 @@ class _SearchEditorState extends State<SearchEditor> {
           ),
           Text(
             L.t(
-              'Location is always Auckland. Black and blue cars are never shown. Current sources list used cars only.',
-              'Khu vực luôn là Auckland. Không bao giờ hiện xe màu đen/xanh dương. Các nguồn hiện tại chỉ có xe cũ.',
+              'Location is always Auckland. The colour choice of the Cars filter applies. Current sources list used cars only.',
+              'Khu vực luôn là Auckland. Áp dụng lựa chọn màu trong Bộ lọc tab Cars. Các nguồn hiện tại chỉ có xe cũ.',
             ),
             style: Theme.of(context).textTheme.bodySmall,
           ),

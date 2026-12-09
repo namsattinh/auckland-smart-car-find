@@ -19,7 +19,8 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   fuel (default full hybrid HEV + PHEV); country of origin = brand home region (default EU+UK, Japan,
   Korea); engine size ≥ a single choice (default 1.5 L since 2026-12-07); options (default touchscreen, ACC, BSM, AEB) each **evidenced**;
   **advertised price** ≤ max (default NZD 30,000; ORC never added or subtracted, shown separately); exterior colour
-  not black/blue (any variant; unknown colour ⇒ never confirmed). Filter = `acf/filters.py`, stored server-side.
+  = filter choice since v3.10.0 (Include/Exclude 7 basic colours, Include has Any; default Exclude black + blue; every
+  shade naming a colour counts; no "colour not verified" item). Filter = `acf/filters.py`, stored server-side.
   Cruise control ≠ ACC; parking sensors ≠ BSM; collision warning ≠ AEB; navigation/CarPlay ≠ touchscreen.
 - Three levels (docs/MATCHING.md): **confirmed** (all mandatory evidenced), **potential** (basics met, verified active,
   advertised price within budget, no confirmed failure, but some mandatory item not evidenced — shown in a separate
