@@ -15,7 +15,7 @@ from dataclasses import asdict
 from datetime import datetime, timedelta
 from importlib import resources
 
-from acf import db, dedup, equipment, filters, knowledge, learning, matching
+from acf import db, dedup, equipment, exclusions, filters, knowledge, learning, matching
 from acf.config import Settings
 from acf.http import PoliteClient, RobotsDisallowed
 from acf.providers.base import ListingRef, PageOutcome, PageResult, Provider
@@ -122,6 +122,7 @@ def missing_prices(conn: sqlite3.Connection, include_synthetic: bool) -> list[di
         "ORDER BY l.verified_at DESC, l.id".format(",".join("?" * len(OWNER_PRICE_SOURCES))),
         (*sorted(OWNER_PRICE_SOURCES), int(include_synthetic)),
     ).fetchall()
+    rows = exclusions.keep(conn, rows)
     from acf import shortlist  # local import: shortlist imports this module
 
     since = last_full_search_started(conn)
@@ -1027,6 +1028,7 @@ def current_lists(
         if v is None or (now - v).total_seconds() > max_age_h * 3600:
             continue
         out.append(dict(r))
+    out = exclusions.keep(conn, out)  # owner 2026-12-09: names on the exclusion list are never shown or e-mailed
     if dedupe:
         by_vehicle: dict = {}
         for r in out:
@@ -1120,7 +1122,7 @@ def unverified_listings(
            ORDER BY l.last_checked_at DESC, l.id""",
         (cutoff, int(include_synthetic)),
     ).fetchall()
-    return [dict(r) for r in rows if auto_candidate(r, s)]
+    return [dict(r) for r in exclusions.keep(conn, rows) if auto_candidate(r, s)]
 
 
 def current_cars(

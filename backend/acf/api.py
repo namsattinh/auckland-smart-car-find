@@ -22,7 +22,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from acf import __version__, auth, db, filters, imports, knowledge, mysearch, pipeline, shortlist, timeutil
+from acf import __version__, auth, db, exclusions, filters, imports, knowledge, mysearch, pipeline, shortlist, timeutil
 from acf.config import Settings, get_settings
 from acf.providers.registry import UNAVAILABLE, build_providers
 from acf.providers.trademe_email import TRACKING_HOST
@@ -495,6 +495,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not mysearch.delete(conn, search_id):
             raise HTTPException(404, "not found")
         return {"deleted": search_id}
+
+    # Owner 2026-12-09: "Exclude" in the My Search tab. Names typed here hide every car with that name from all lists
+    # and from the e-mail; removing a name shows the cars again (nothing is deleted).
+    def _exclusions_out(conn) -> dict:
+        return {"exclusions": exclusions.summary(conn, include_synthetic=include_syn), "max": exclusions.MAX_NAMES}
+
+    @app.get("/api/v1/exclusions")
+    def exclusions_get(dev: Viewer, conn: Conn):
+        return _exclusions_out(conn)
+
+    @app.post("/api/v1/exclusions")
+    def exclusions_add(body: dict, dev: Viewer, conn: Conn, request: Request):
+        _public_write(dev, request)
+        try:
+            exclusions.add(conn, str(body.get("name") or ""))
+        except exclusions.ExclusionError as e:
+            raise HTTPException(422, f"invalid name: {e}") from None
+        return _exclusions_out(conn)
+
+    @app.post("/api/v1/exclusions/remove")
+    def exclusions_remove(body: dict, dev: Viewer, conn: Conn, request: Request):
+        _public_write(dev, request)
+        names = body.get("names")
+        if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+            raise HTTPException(422, "names must be a list of strings")
+        exclusions.remove(conn, names)
+        return _exclusions_out(conn)
 
     @app.get("/api/v1/mysearch")
     def mysearch_matches(dev: Viewer, conn: Conn):

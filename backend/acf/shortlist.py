@@ -10,7 +10,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime
 
-from acf import db, pipeline, timeutil
+from acf import db, exclusions, pipeline, timeutil
 from acf.config import Settings
 from acf.providers.base import Provider
 
@@ -64,7 +64,7 @@ def items(conn: sqlite3.Connection, *, include_synthetic: bool = False) -> list[
            ORDER BY sl.added_at DESC, sl.listing_id DESC"""
     ).fetchall()
     out = []
-    for r in rows:
+    for r in exclusions.keep(conn, rows):  # owner 2026-12-09: excluded names are hidden here too
         d = dict(r)
         if (d.get("is_synthetic") and not include_synthetic) or d["status"] in GONE:
             continue  # owner 2026-12-09: no longer advertised = not in the Shortlist

@@ -15,7 +15,7 @@ from datetime import datetime
 from functools import lru_cache
 from importlib import resources
 
-from acf import colour, db, filters, knowledge, matching
+from acf import colour, db, exclusions, filters, knowledge, matching
 from acf.config import Settings
 
 BODIES = [k for k in filters.BODIES if k != "suv_evoque"]  # standard body styles; Any = empty list
@@ -208,7 +208,7 @@ def matches(
         (int(include_synthetic),),
     ).fetchall()
     by_vehicle: dict = {}
-    for r in rows:
+    for r in exclusions.keep(conn, rows):  # owner 2026-12-09: excluded names never shown
         names = [q["name"] for q in searches if matches_search(r, q, now, ss)]
         if not names:
             continue

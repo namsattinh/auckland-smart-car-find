@@ -80,6 +80,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.shortlist?.addListener(_onShortlist);
+    widget.shortlist?.exclusions.addListener(_onExcluded); // names excluded or shown again in My Search
     _load();
     _loadFilters();
   }
@@ -88,6 +89,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.shortlist?.removeListener(_onShortlist);
+    widget.shortlist?.exclusions.removeListener(_onExcluded);
     _poll?.cancel();
     _job.dispose();
     _search.dispose();
@@ -133,6 +135,8 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
     d.potentialTotal,
     for (final l in [d.cars, d.mySearch, d.potential, d.unverified]) l.map((c) => c.signature).join(';'),
   ].join('#');
+
+  void _onExcluded() => _load();
 
   Future<void> _load() async {
     if (_data == null) setState(() => _loading = true);

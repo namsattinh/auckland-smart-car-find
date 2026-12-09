@@ -429,6 +429,16 @@ class _GuideTabState extends State<GuideTab> {
                   'được lưu trên máy chủ và chạy mỗi ngày. Hiện có ${i.mySearchCount} tìm kiếm.',
             ),
           ),
+          p(
+            L.t(
+              'Exclude (My Search tab): type a car name (e.g. Toyota C-HR) and press Add; every car whose name contains '
+                  'it is hidden from all lists and the e-mail (case, spaces and hyphens ignored). Tick names and press '
+                  'Remove to show those cars again. Nothing is deleted.',
+              'Loại trừ (tab Tìm riêng): nhập tên xe (vd. Toyota C-HR) rồi nhấn Add; mọi xe có tên chứa chuỗi đó bị ẩn '
+                  'khỏi tất cả danh sách và email (không phân biệt hoa/thường, dấu cách, gạch nối). Tích tên rồi nhấn '
+                  'Remove để hiện lại. Không xe nào bị xoá.',
+            ),
+          ),
 
           h(L.t('Daily email', 'Email hằng ngày')),
           p(

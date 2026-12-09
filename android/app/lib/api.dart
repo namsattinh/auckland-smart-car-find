@@ -103,6 +103,18 @@ class Car {
       '${uncertainties.join(',')}|$score|$completeness|${sourceName ?? source}|${matchedSearches.join(',')}|$status|$statusReason|$isNew';
 }
 
+/// Owner 2026-12-09: a car name on the My Search "Exclude" list; every car with that name is hidden everywhere.
+class Exclusion {
+  Exclusion(this.name, this.hidden);
+  final String name;
+  final int hidden; // currently advertised listings it hides
+
+  static List<Exclusion> listFrom(Map<String, dynamic> j) => [
+    for (final e in (j['exclusions'] ?? []) as List)
+      Exclusion((e as Map)['name'] as String, (e['hidden'] as num?)?.toInt() ?? 0),
+  ];
+}
+
 class ShortlistInfo {
   ShortlistInfo(this.items, this.nextCheckLocal, this.lastCheckLocal);
   final List<Car> items;
@@ -763,6 +775,13 @@ class ApiClient {
   }
 
   Future<void> deleteSearch(int id) async => _send('DELETE', '/searches/$id');
+
+  Future<List<Exclusion>> exclusions() async =>
+      Exclusion.listFrom((await _send('GET', '/exclusions')) as Map<String, dynamic>);
+  Future<List<Exclusion>> addExclusion(String name) async =>
+      Exclusion.listFrom((await _send('POST', '/exclusions', {'name': name})) as Map<String, dynamic>);
+  Future<List<Exclusion>> removeExclusions(List<String> names) async =>
+      Exclusion.listFrom((await _send('POST', '/exclusions/remove', {'names': names})) as Map<String, dynamic>);
 
   /// The newest app version the server can install, or null when it has none.
   Future<String?> latestAppVersion() async {

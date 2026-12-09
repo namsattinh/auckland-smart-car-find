@@ -522,3 +522,39 @@ def test_daily_search_rechecks_the_shortlist_and_marks_new_cars(settings, client
     flags = {x["id"]: x["is_new"] for x in after["cars"] + after["potential"]}
     assert flags[old[0]] is False and any(v for k, v in flags.items() if k not in old)
     assert client.get("/api/v1/shortlist").json()["checked_with_daily_search"] is True
+
+
+def test_exclusions_hide_cars_everywhere_until_removed(settings, client, token):
+    """Owner 2026-12-09: a name added to the My Search "Exclude" list hides every car with that name from the app
+    lists and the e-mail; removing it shows them again (nothing deleted)."""
+    from acf.synthetic import SyntheticSite
+    from tests.conftest import good_car
+
+    site = SyntheticSite([good_car("82001"), good_car("82002", model="C-HR", variant="Hybrid S")])
+    c = db.connect(settings.db_path)
+    pipeline.run_collection(c, settings, [FixtureProvider(site)], kind="manual")
+    c.close()
+
+    def shown():
+        cars = client.get("/api/v1/cars").json()
+        return sorted(x["name"] for x in cars["cars"] + cars["potential"])
+
+    before = shown()
+    assert any("C-HR" in n for n in before) and any("RAV4" in n for n in before)
+    assert client.get("/api/v1/exclusions").json()["exclusions"] == []
+    r = client.post("/api/v1/exclusions", json={"name": "  toyota  CHR "})  # case, spaces and hyphen ignored
+    assert r.status_code == 200
+    assert r.json()["exclusions"] == [{"name": "toyota CHR", "hidden": 1}]
+    assert not any("C-HR" in n for n in shown()) and any("RAV4" in n for n in shown())
+    c = db.connect(settings.db_path)
+    sel = pipeline.email_selection(c, settings, db.utcnow(), include_synthetic=True)
+    assert not any(r["model"] == "C-HR" for k in sel for r in sel[k])  # never e-mailed either
+    c.close()
+    # adding the same name twice keeps one entry; empty names are refused
+    client.post("/api/v1/exclusions", json={"name": "Toyota C-HR"}, headers=H(token))
+    assert [e["name"] for e in client.get("/api/v1/exclusions").json()["exclusions"]] == ["toyota CHR"]
+    assert client.post("/api/v1/exclusions", json={"name": " - "}).status_code == 422
+    assert client.post("/api/v1/exclusions/remove", json={"names": "x"}).status_code == 422
+    # removing it shows the car again
+    assert client.post("/api/v1/exclusions/remove", json={"names": ["toyota CHR"]}).json()["exclusions"] == []
+    assert shown() == before

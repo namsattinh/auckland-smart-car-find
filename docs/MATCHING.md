@@ -145,6 +145,14 @@ Each unresolved mandatory item of a potential match becomes a `research_tasks` r
   The score and evidence completeness remain secondary information; they are not the primary price ranking.
 - **Accumulating app lists:** the Cars API returns every currently verified active Confirmed and Potential match, not only the top 5/10. A daily search rechecks tracked listings and adds new matches; a previously found vehicle remains in the app while its listing is still verified active and it continues to meet the owner's filters. Sold, expired, withdrawn, or newly rejected listings leave the active lists. The 26-hour verification window remains a freshness/safety rule, not a daily reset.
 
+## Exclusion list (`acf/exclusions.py`, owner 2026-12-09)
+
+Names the owner adds in the My Search tab ("Exclude") hide every listing whose make + model + variant, or advert
+title, contains the name once both are reduced to lower-case letters and digits ("Toyota C-HR" = "toyotachr", so
+"TOYOTA CHR Hybrid" is hidden too). The filter runs when lists are read: `current_lists` (Cars, Potential, e-mail),
+`mysearch.matches`, `unverified_listings`, `missing_prices` and `shortlist.items`. Classification and stored data are
+unchanged; removing a name shows the cars again at once.
+
 ## My Car Search (`acf/mysearch.py`)
 Owner's saved searches (max 20; New & Used / Used / New, make, model by make, year, price, km, body, fuel; no
 location). Matches: Auckland, verified active within 26 h, accepted (known, non-black/blue) colour, and every range

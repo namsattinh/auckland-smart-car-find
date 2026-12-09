@@ -14,6 +14,9 @@ class ShortlistModel extends ChangeNotifier {
   /// Counts the changes the server confirmed; the Shortlist tab reloads on each.
   final ValueNotifier<int> confirmed = ValueNotifier(0);
 
+  /// Counts changes of the My Search exclusion list; the Cars and Shortlist tabs reload on each.
+  final ValueNotifier<int> exclusions = ValueNotifier(0);
+
   bool contains(int id) => _ids.contains(id);
   Set<int> get ids => Set.unmodifiable(_ids);
 
@@ -181,12 +184,14 @@ class _ShortlistTabState extends State<ShortlistTab> {
   void initState() {
     super.initState();
     widget.model.confirmed.addListener(_load); // a car ticked or unticked anywhere (Cars, My Search, here)
+    widget.model.exclusions.addListener(_load); // names excluded or shown again in My Search
     _load();
   }
 
   @override
   void dispose() {
     widget.model.confirmed.removeListener(_load);
+    widget.model.exclusions.removeListener(_load);
     _search.dispose();
     super.dispose();
   }

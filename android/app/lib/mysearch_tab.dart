@@ -42,6 +42,12 @@ class _MySearchTabState extends State<MySearchTab> {
   Catalog? _catalog;
   String? _error;
 
+  // Owner 2026-12-09: "Exclude" — names typed here hide every car with that name from all lists and the e-mail.
+  List<Exclusion> _excluded = const [];
+  final Set<String> _exPicked = {};
+  final _exInput = TextEditingController();
+  bool _exBusy = false;
+
   @override
   void initState() {
     super.initState();
@@ -53,6 +59,7 @@ class _MySearchTabState extends State<MySearchTab> {
   void dispose() {
     widget.shortlist?.removeListener(_onShortlist);
     _search.dispose();
+    _exInput.dispose();
     super.dispose();
   }
 
@@ -70,15 +77,131 @@ class _MySearchTabState extends State<MySearchTab> {
 
   Future<void> _load() async {
     await _guard(() async {
-      final r = await Future.wait([widget.api.searches(), widget.api.cars()]);
+      final r = await Future.wait([widget.api.searches(), widget.api.cars(), widget.api.exclusions()]);
       if (!mounted) return;
       widget.shortlist?.syncFrom((r[1] as CarsResponse).mySearch);
       setState(() {
+        _excluded = r[2] as List<Exclusion>;
+        _exPicked.retainAll(_excluded.map((e) => e.name));
         _searches = r[0] as List<SavedSearch>;
         _matches = (r[1] as CarsResponse).mySearch;
         _error = null;
       });
     });
+  }
+
+  Future<void> _exChange(Future<List<Exclusion>> Function() call, String done) async {
+    if (_exBusy) return;
+    setState(() => _exBusy = true);
+    try {
+      await _guard(() async {
+        final next = await call();
+        if (!mounted) return;
+        setState(() {
+          _excluded = next;
+          _exPicked.retainAll(next.map((e) => e.name));
+        });
+        widget.shortlist?.exclusions.value++; // the Cars and Shortlist tabs reload
+        await _load();
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+      });
+    } finally {
+      if (mounted) setState(() => _exBusy = false);
+    }
+  }
+
+  Future<void> _exAdd() async {
+    final name = _exInput.text.trim();
+    if (name.isEmpty) return;
+    await _exChange(() => widget.api.addExclusion(name), L.t('"$name" excluded', 'Đã loại trừ "$name"'));
+    if (mounted && _error == null) _exInput.clear();
+  }
+
+  Future<void> _exRemove() async {
+    final names = [
+      for (final e in _excluded)
+        if (_exPicked.contains(e.name)) e.name,
+    ];
+    if (names.isEmpty) return;
+    await _exChange(
+      () => widget.api.removeExclusions(names),
+      L.t(
+        '${names.length} name(s) removed from the exclusion list',
+        'Đã bỏ ${names.length} tên khỏi danh sách loại trừ',
+      ),
+    );
+  }
+
+  Widget _exclusionCard(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Card(
+      key: const Key('ex-card'),
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(L.t('Exclude', 'Loại trừ'), style: t.titleMedium),
+            const SizedBox(height: 2),
+            Text(
+              L.t(
+                'Type a car name and press Add: every car with that name is hidden from all lists and the e-mail '
+                    '(e.g. Toyota C-HR). Tick names and press Remove to show those cars again.',
+                'Nhập tên xe rồi nhấn Add: mọi xe có tên đó sẽ bị ẩn khỏi tất cả danh sách và email '
+                    '(vd. Toyota C-HR). Tích tên rồi nhấn Remove để hiện lại các xe đó.',
+              ),
+              style: t.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('ex-input'),
+                    controller: _exInput,
+                    maxLength: 60,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _exAdd(),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      counterText: '',
+                      border: const OutlineInputBorder(),
+                      hintText: L.t('Car name, e.g. Mazda MX-30', 'Tên xe, vd. Mazda MX-30'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(key: const Key('ex-add'), onPressed: _exBusy ? null : _exAdd, child: const Text('Add')),
+              ],
+            ),
+            if (_excluded.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              for (final e in _excluded)
+                CheckboxListTile(
+                  key: Key('ex-${e.name}'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _exPicked.contains(e.name),
+                  onChanged: (v) => setState(() => v == true ? _exPicked.add(e.name) : _exPicked.remove(e.name)),
+                  title: Text(e.name),
+                  subtitle: Text(L.t('${e.hidden} car(s) hidden', 'Đang ẩn ${e.hidden} xe')),
+                ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: OutlinedButton.icon(
+                  key: const Key('ex-remove'),
+                  onPressed: _exBusy || _exPicked.isEmpty ? null : _exRemove,
+                  icon: const Icon(Icons.undo),
+                  label: const Text('Remove'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   Future<Catalog?> _cat() async {
@@ -241,6 +364,7 @@ class _MySearchTabState extends State<MySearchTab> {
                   ),
                 ),
               ),
+            _exclusionCard(context),
             if (_matches.isNotEmpty)
               CarSearchField(controller: _search, fieldKey: 'ms-search', onChanged: (v) => setState(() => _query = v)),
             sectionTitle(

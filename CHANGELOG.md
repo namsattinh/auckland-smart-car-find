@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.8.0 — 2026-12-09 (server + app + APK)
+- My Search tab: new **Exclude** box (owner request). Type a car name (e.g. "Mazda MX-30", "Mitsubishi Eclipse Cross",
+  "Toyota C-HR") and press Add: every car whose make/model/variant or advert title contains it is hidden from all app
+  lists (Cars, Potential, My Search, Still tracking, Trade Me without a price, Shortlist) and from the daily e-mail.
+  Case, spaces and punctuation are ignored ("toyota chr" = "Toyota C-HR"). The names are listed below with tick boxes
+  and the number of cars each hides; tick and press Remove to show those cars again. Nothing is deleted.
+  Stored server-side (kv `excluded_names`, shared by web and app; `acf/exclusions.py`); API `GET/POST /api/v1/exclusions`,
+  `POST /api/v1/exclusions/remove`.
+
 ## v3.7.5 — 2026-12-09 (server + app + APK)
 - Shortlist (owner request): no availability line on each car; a car no longer advertised (sold/removed/expired) is
   removed from the Shortlist by the daily re-check and never listed there. The Shortlist is sorted like the Cars tab

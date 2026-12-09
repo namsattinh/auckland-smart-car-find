@@ -168,6 +168,22 @@ class FakeServer {
   String? latestApp = '3.3.2';
   final shortlisted = <int>{}; // v3.6.0 Shortlist (server-side)
   final shortlistGone = <int>{};
+  final excluded = <String>[]; // v3.8.0 My Search "Exclude" (server-side)
+  static String _norm(Object? s) => (s ?? '').toString().toLowerCase().replaceAll(RegExp('[^0-9a-z]'), '');
+  List<Map<String, dynamic>> shown(List<Map<String, dynamic>> xs) => [
+    for (final x in xs)
+      if (!excluded.any((n) => _norm(x['name']).contains(_norm(n)))) x,
+  ];
+  Map<String, dynamic> exclusionsJson() => {
+    'exclusions': [
+      for (final n in excluded)
+        {
+          'name': n,
+          'hidden': [...cars, ...potential].where((x) => _norm(x['name']).contains(_norm(n))).length,
+        },
+    ],
+    'max': 100,
+  };
   bool publicWeb = false; // v3.5.0 server: cars/filters/searches/refresh/history/guide need no login
   final requests = <http.Request>[];
 
@@ -263,10 +279,10 @@ class FakeServer {
         return http.Response(
           jsonEncode({
             'count': cars.length,
-            'cars': marked(cars),
+            'cars': marked(shown(cars)),
             'confirmed_total': cars.length,
-            'my_search': marked(mySearch),
-            'potential': marked(potential),
+            'my_search': marked(shown(mySearch)),
+            'potential': marked(shown(potential)),
             'potential_total': potentialTotal ?? potential.length,
             'last_successful_update_local': '2026-12-02 07:40 NZDT',
             'last_full_search_local': '2026-12-02 07:35 NZDT',
@@ -333,6 +349,17 @@ class FakeServer {
           }),
           200,
         );
+      case 'GET /exclusions':
+        return http.Response(jsonEncode(exclusionsJson()), 200);
+      case 'POST /exclusions':
+        final n = ((jsonDecode(req.body) as Map)['name'] as String).trim();
+        if (_norm(n).isEmpty) return http.Response(jsonEncode({'detail': 'invalid name: type a car name'}), 422);
+        if (!excluded.any((e) => _norm(e) == _norm(n))) excluded.add(n);
+        return http.Response(jsonEncode(exclusionsJson()), 200);
+      case 'POST /exclusions/remove':
+        final gone = ((jsonDecode(req.body) as Map)['names'] as List).map(_norm).toSet();
+        excluded.removeWhere((e) => gone.contains(_norm(e)));
+        return http.Response(jsonEncode(exclusionsJson()), 200);
       case 'GET /searches':
         return http.Response(jsonEncode({'searches': searches, 'max': 20}), 200);
       case 'POST /searches':
@@ -1682,6 +1709,44 @@ void main() {
       }
     }
     L.lang = 'en';
+  });
+
+  testWidgets('My Search Exclude: Add hides a car name everywhere; tick + Remove shows it again', (t) async {
+    tall(t);
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('car-1')), findsOneWidget); // Toyota RAV4 Hybrid X
+    await t.tap(find.byKey(const Key('tab-mysearch')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('ex-card')), findsOneWidget);
+    expect(find.byKey(const Key('ex-remove')), findsNothing); // no list yet
+    for (final n in ['Mazda MX-30', 'Mitsubishi Eclipse Cross', 'toyota rav-4']) {
+      await t.enterText(find.byKey(const Key('ex-input')), n);
+      await t.tap(find.byKey(const Key('ex-add')));
+      await t.pumpAndSettle();
+    }
+    expect(s.excluded, ['Mazda MX-30', 'Mitsubishi Eclipse Cross', 'toyota rav-4']);
+    expect(t.widget<TextField>(find.byKey(const Key('ex-input'))).controller!.text, isEmpty);
+    expect(find.text('toyota rav-4'), findsOneWidget);
+    expect(find.text('1 car(s) hidden'), findsOneWidget);
+    expect(find.text('0 car(s) hidden'), findsNWidgets(2));
+    await t.tap(find.text('Cars'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('car-1')), findsNothing); // hidden in the Cars tab at once
+    await t.tap(find.byKey(const Key('tab-mysearch')));
+    await t.pumpAndSettle();
+    // Remove needs a ticked name
+    expect(t.widget<OutlinedButton>(find.byKey(const Key('ex-remove'))).onPressed, isNull);
+    await t.tap(find.byKey(const Key('ex-toyota rav-4')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('ex-remove')));
+    await t.pumpAndSettle();
+    expect(s.excluded, ['Mazda MX-30', 'Mitsubishi Eclipse Cross']);
+    expect(find.text('toyota rav-4'), findsNothing);
+    await t.tap(find.text('Cars'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('car-1')), findsOneWidget); // shown again
   });
 
   testWidgets('Shortlist: empty state explains how to add cars', (t) async {
