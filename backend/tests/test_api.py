@@ -507,8 +507,9 @@ def test_daily_search_rechecks_the_shortlist_and_marks_new_cars(settings, client
     monkeypatch.setattr(shortlist, "check", lambda *a, **k: calls.append(1) or real(*a, **k))
     site.cars["81002"] = good_car("81002")
     with db.tx(c):  # daily searches are a day apart (timestamps have one-second resolution)
-        c.execute("UPDATE vehicle_listings SET first_seen_at='2026-01-01T00:00:00Z'")
-        c.execute("UPDATE collection_runs SET started_at='2026-01-01T00:00:00Z'")
+        day_ago = db.iso(db.utcnow() - __import__("datetime").timedelta(days=1))  # within the 30-day listing limit
+        c.execute("UPDATE vehicle_listings SET first_seen_at=?", (day_ago,))
+        c.execute("UPDATE collection_runs SET started_at=?", (day_ago,))
     w = Worker(c, settings, [provider])
     c.execute(
         "INSERT INTO scheduled_jobs(id, kind, status, requested_at, progress) VALUES ('j1','scheduled','queued',?, 'Queued')",
@@ -558,3 +559,39 @@ def test_exclusions_hide_cars_everywhere_until_removed(settings, client, token):
     # removing it shows the car again
     assert client.post("/api/v1/exclusions/remove", json={"names": ["toyota CHR"]}).json()["exclusions"] == []
     assert shown() == before
+
+
+def test_listing_limit_hides_cars_first_seen_too_long_ago(settings, client):
+    """Owner 2026-12-09: "Listing limit: [30] days" — a car first seen longer ago is hidden from the lists and the
+    e-mail even while its advert is live; Shortlisted cars stay; the number is stored on the server."""
+    from datetime import timedelta
+
+    from acf.synthetic import SyntheticSite
+    from tests.conftest import good_car
+
+    site = SyntheticSite([good_car("83001"), good_car("83002", model="Corolla Cross", variant="Hybrid GX")])
+    c = db.connect(settings.db_path)
+    pipeline.run_collection(c, settings, [FixtureProvider(site)], kind="manual")
+    ids = {r["source_listing_id"]: r["id"] for r in c.execute("SELECT id, source_listing_id FROM vehicle_listings")}
+    with db.tx(c):
+        c.execute(
+            "UPDATE vehicle_listings SET first_seen_at=? WHERE id=?",
+            (db.iso(db.utcnow() - timedelta(days=40)), ids["83001"]),
+        )
+    c.close()
+    shown = lambda: {x["id"] for x in client.get("/api/v1/cars").json()["cars"] + client.get("/api/v1/cars").json()["potential"]}  # noqa: E731
+    assert client.get("/api/v1/listing-limit").json() == {"days": 30, "default": 30, "max": 3650, "hidden": 1}
+    assert ids["83001"] not in shown() and ids["83002"] in shown()
+    c = db.connect(settings.db_path)
+    sel = pipeline.email_selection(c, settings, db.utcnow(), include_synthetic=True)
+    assert ids["83001"] not in {r["id"] for k in sel for r in sel[k]}
+    c.close()
+    # a longer limit shows it again; invalid values are refused
+    assert client.put("/api/v1/listing-limit", json={"days": 45}).json()["hidden"] == 0
+    assert ids["83001"] in shown()
+    for bad in (0, -1, 3651, "30", 1.5, True, None):
+        assert client.put("/api/v1/listing-limit", json={"days": bad}).status_code == 422
+    # back to 30: hidden again, but a Shortlisted car stays in the Shortlist
+    client.put("/api/v1/listing-limit", json={"days": 30})
+    client.put(f"/api/v1/shortlist/{ids['83001']}")
+    assert [x["id"] for x in client.get("/api/v1/shortlist").json()["items"]] == [ids["83001"]]

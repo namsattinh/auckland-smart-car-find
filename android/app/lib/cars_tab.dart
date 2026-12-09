@@ -755,6 +755,13 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
     final children = <Widget>[
       _header(d),
       _filterPanel(),
+      ListingLimitField(
+        api: widget.api,
+        onChanged: () {
+          widget.shortlist?.exclusions.value++; // My Search and Shortlist reload too
+          _load();
+        },
+      ),
       CarSearchField(controller: _search, onChanged: (v) => setState(() => _query = v)),
     ];
     if (_error != null && d != null) {
@@ -947,6 +954,131 @@ bool carMatchesQuery(Car c, String query) {
   return words.every(text.contains);
 }
 
+/// Owner 2026-12-09: "Listing limit: [30] days" between the filter and the search box. Cars first seen longer ago
+/// are no longer shown (nor e-mailed) even while their advert is live. Stored on the server; default 30.
+class ListingLimitField extends StatefulWidget {
+  const ListingLimitField({super.key, required this.api, required this.onChanged});
+  final ApiClient api;
+  final VoidCallback onChanged;
+
+  @override
+  State<ListingLimitField> createState() => _ListingLimitFieldState();
+}
+
+class _ListingLimitFieldState extends State<ListingLimitField> {
+  final _c = TextEditingController();
+  final _focus = FocusNode();
+  ListingLimit? _limit;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _save();
+    });
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final l = await widget.api.listingLimit();
+      if (!mounted) return;
+      setState(() => _limit = l);
+      _c.text = '${l.days}';
+    } on ApiException {
+      // an older server without the listing limit: the field stays hidden
+    }
+  }
+
+  Future<void> _save() async {
+    final cur = _limit;
+    if (cur == null || _busy) return;
+    final v = int.tryParse(_c.text.trim());
+    if (v == null || v < 1 || v > cur.max) {
+      setState(() => _error = L.t('1 to ${cur.max} days', 'Từ 1 đến ${cur.max} ngày'));
+      return;
+    }
+    if (v == cur.days) {
+      setState(() => _error = null);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final l = await widget.api.setListingLimit(v);
+      if (!mounted) return;
+      setState(() {
+        _limit = l;
+        _error = null;
+      });
+      widget.onChanged();
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = _limit;
+    if (l == null) return const SizedBox.shrink();
+    final small = Theme.of(context).textTheme.bodySmall;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(L.t('Listing limit: ', 'Thời hạn tin: '), style: const TextStyle(fontWeight: FontWeight.w600)),
+              SizedBox(
+                width: 72,
+                child: TextField(
+                  key: const Key('age-days'),
+                  controller: _c,
+                  focusNode: _focus,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  textInputAction: TextInputAction.done,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+                  onSubmitted: (_) => _save(),
+                  decoration: const InputDecoration(isDense: true, border: OutlineInputBorder()),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(L.t('days', 'ngày')),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              _error ??
+                  L.t(
+                    'Cars first found more than ${l.days} days ago are hidden (${l.hidden} now), even if still advertised. '
+                        'Shortlisted cars stay.',
+                    'Xe được tìm thấy lần đầu quá ${l.days} ngày sẽ bị ẩn (hiện ${l.hidden} xe), dù tin còn rao. '
+                        'Xe đã chọn vẫn giữ.',
+                  ),
+              key: const Key('age-note'),
+              style: _error == null ? small : small?.copyWith(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The search field shown above a list of cars.
 class CarSearchField extends StatelessWidget {
   const CarSearchField({super.key, required this.controller, required this.onChanged, this.fieldKey = 'car-search'});
@@ -986,7 +1118,9 @@ class CarSearchField extends StatelessWidget {
   );
 }
 
-class CarCard extends StatelessWidget {
+/// One car. Owner 2026-12-09: compact by default — name, year, km, fuel, price, search source; the "+" at the end
+/// shows the rest (status, score, matched searches, open items, View Listing).
+class CarCard extends StatefulWidget {
   const CarCard({super.key, required this.car, required this.onOpen, this.viewKey, this.shortlist, this.trailing});
   final Car car;
   final void Function(Car) onOpen;
@@ -995,9 +1129,17 @@ class CarCard extends StatelessWidget {
   final Widget? trailing; // instead of that box (the Shortlist tab's own selection box)
 
   @override
+  State<CarCard> createState() => _CarCardState();
+}
+
+class _CarCardState extends State<CarCard> {
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) {
-    final c = car;
-    final small = Theme.of(context).textTheme.bodySmall;
+    final c = widget.car;
+    final shortlist = widget.shortlist;
+    final trailing = widget.trailing;
     // New in the latest daily search (owner 2026-12-07): only the title is light blue (readable in light and dark mode)
     final blue = c.isNew ? Colors.lightBlue : null;
     return Card(
@@ -1020,95 +1162,112 @@ class CarCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (trailing != null) trailing! else if (shortlist != null) ShortlistBox(model: shortlist!, id: c.id),
+                if (trailing != null) trailing else if (shortlist != null) ShortlistBox(model: shortlist, id: c.id),
               ],
             ),
             const SizedBox(height: 4),
-            if (c.status == 'temporarily_unavailable' || c.status == 'verification_failed' || c.status == 'unknown')
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: [
-                    const Icon(Icons.cloud_off, size: 16),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: Text(
-                        L.t(
-                          'Temporarily unverified — still tracked; not marked sold',
-                          'Tạm thời chưa xác minh được — vẫn theo dõi, chưa đánh dấu đã bán',
-                        ),
-                        key: Key('tracking-status-${c.id}'),
-                        style: small?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             Text(L.t('Year: ', 'Năm: ') + (c.year?.toString() ?? L.t('unknown', 'chưa rõ'))),
             Text(L.t('Odometer: ', 'Số km: ') + formatKm(c.odometerKm)),
             Text(L.t('Fuel: ', 'Nhiên liệu: ') + (c.fuel ?? L.t('unknown', 'chưa rõ'))),
             Text(L.t('Price: ', 'Giá: ') + formatCarPrice(c)),
-            if ((c.sourceName ?? c.source)?.isNotEmpty == true)
-              Text(
-                L.t('Search source: ', 'Nguồn tìm kiếm: ') + (c.sourceName ?? c.source!),
-                key: Key('source-name-${c.id}'),
-                style: small,
-              ),
-            if (c.score != null || c.completeness != null)
-              Text(
-                [
-                  if (c.score != null) L.t('Score ${c.score!.round()}/100', 'Điểm ${c.score!.round()}/100'),
-                  if (c.completeness != null)
-                    L.t(
-                      'evidence ${c.completeness!.round()}% complete',
-                      'bằng chứng đầy đủ ${c.completeness!.round()}%',
-                    ),
-                ].join(' · '),
-                key: Key('score-${c.id}'),
-                style: small,
-              ),
-            if (c.matchedSearches.isNotEmpty)
-              Text('Matches: ${c.matchedSearches.join(', ')}', key: Key('matched-${c.id}'), style: small),
-            if (c.source == 'trademe_email')
-              Text(
-                L.t(
-                  'Source: Trade Me alert e-mail (partial coverage; availability not re-checked)',
-                  'Nguồn: email cảnh báo Trade Me (chỉ bao phủ một phần; chưa kiểm tra lại còn bán)',
+            Row(
+              children: [
+                Expanded(
+                  child: (c.sourceName ?? c.source)?.isNotEmpty == true
+                      ? Text(
+                          L.t('Search source: ', 'Nguồn tìm kiếm: ') + (c.sourceName ?? c.source!),
+                          key: Key('source-name-${c.id}'),
+                        )
+                      : const SizedBox.shrink(),
                 ),
-                key: Key('tm-source-${c.id}'),
-                style: small,
-              ),
-            if (c.uncertainties.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Row(
-                  key: Key('uncertain-${c.id}'),
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.help_outline, size: 16, color: Theme.of(context).colorScheme.tertiary),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        L.t('Not yet verified: ', 'Chưa xác minh: ') + c.uncertainties.map(L.server).join(', '),
-                        style: small,
-                      ),
-                    ),
-                  ],
+                IconButton(
+                  key: Key('more-${c.id}'),
+                  tooltip: _open ? L.t('Less', 'Thu gọn') : L.t('More details', 'Xem thêm'),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(_open ? Icons.remove_circle_outline : Icons.add_circle_outline),
+                  onPressed: () => setState(() => _open = !_open),
                 ),
-              ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                key: Key(viewKey ?? 'view-${c.id}'),
-                onPressed: () => onOpen(c),
-                icon: const Icon(Icons.open_in_new),
-                label: Text(L.t('View Listing', 'Xem tin rao')),
-              ),
+              ],
             ),
+            if (_open) ..._details(context, c),
           ],
         ),
       ),
     );
+  }
+
+  List<Widget> _details(BuildContext context, Car c) {
+    final small = Theme.of(context).textTheme.bodySmall;
+    return [
+      if (c.status == 'temporarily_unavailable' || c.status == 'verification_failed' || c.status == 'unknown')
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(
+            children: [
+              const Icon(Icons.cloud_off, size: 16),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  L.t(
+                    'Temporarily unverified — still tracked; not marked sold',
+                    'Tạm thời chưa xác minh được — vẫn theo dõi, chưa đánh dấu đã bán',
+                  ),
+                  key: Key('tracking-status-${c.id}'),
+                  style: small?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
+      if (c.score != null || c.completeness != null)
+        Text(
+          [
+            if (c.score != null) L.t('Score ${c.score!.round()}/100', 'Điểm ${c.score!.round()}/100'),
+            if (c.completeness != null)
+              L.t('evidence ${c.completeness!.round()}% complete', 'bằng chứng đầy đủ ${c.completeness!.round()}%'),
+          ].join(' · '),
+          key: Key('score-${c.id}'),
+          style: small,
+        ),
+      if (c.matchedSearches.isNotEmpty)
+        Text('Matches: ${c.matchedSearches.join(', ')}', key: Key('matched-${c.id}'), style: small),
+      if (c.source == 'trademe_email')
+        Text(
+          L.t(
+            'Source: Trade Me alert e-mail (partial coverage; availability not re-checked)',
+            'Nguồn: email cảnh báo Trade Me (chỉ bao phủ một phần; chưa kiểm tra lại còn bán)',
+          ),
+          key: Key('tm-source-${c.id}'),
+          style: small,
+        ),
+      if (c.uncertainties.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(
+            key: Key('uncertain-${c.id}'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.help_outline, size: 16, color: Theme.of(context).colorScheme.tertiary),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  L.t('Not yet verified: ', 'Chưa xác minh: ') + c.uncertainties.map(L.server).join(', '),
+                  style: small,
+                ),
+              ),
+            ],
+          ),
+        ),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton.icon(
+          key: Key(widget.viewKey ?? 'view-${c.id}'),
+          onPressed: () => widget.onOpen(c),
+          icon: const Icon(Icons.open_in_new),
+          label: Text(L.t('View Listing', 'Xem tin rao')),
+        ),
+      ),
+    ];
   }
 }
 

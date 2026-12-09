@@ -169,6 +169,7 @@ class FakeServer {
   final shortlisted = <int>{}; // v3.6.0 Shortlist (server-side)
   final shortlistGone = <int>{};
   final excluded = <String>[]; // v3.8.0 My Search "Exclude" (server-side)
+  int listingDays = 30; // v3.9.0 listing limit
   static String _norm(Object? s) => (s ?? '').toString().toLowerCase().replaceAll(RegExp('[^0-9a-z]'), '');
   List<Map<String, dynamic>> shown(List<Map<String, dynamic>> xs) => [
     for (final x in xs)
@@ -349,6 +350,11 @@ class FakeServer {
           }),
           200,
         );
+      case 'GET /listing-limit':
+        return http.Response(jsonEncode({'days': listingDays, 'default': 30, 'max': 3650, 'hidden': 0}), 200);
+      case 'PUT /listing-limit':
+        listingDays = (jsonDecode(req.body) as Map)['days'] as int;
+        return http.Response(jsonEncode({'days': listingDays, 'default': 30, 'max': 3650, 'hidden': 2}), 200);
       case 'GET /exclusions':
         return http.Response(jsonEncode(exclusionsJson()), 200);
       case 'POST /exclusions':
@@ -616,6 +622,9 @@ void main() {
     expect(find.text('Odometer: 61,000 km'), findsOneWidget);
     expect(find.text('Fuel: Hybrid'), findsOneWidget);
     expect(find.text('Price: NZD \$28,745 (advertised; incl. on-road costs)'), findsOneWidget);
+    expect(find.text('Score 72/100 · evidence 85% complete'), findsNothing); // compact card: details behind "+"
+    expect(find.byKey(const Key('view-1')), findsNothing);
+    await expandAll(t);
     expect(find.text('Score 72/100 · evidence 85% complete'), findsOneWidget);
     expect(find.textContaining('Last check: 2026-12-02 07:40'), findsOneWidget);
     expect(find.textContaining('Next scheduled search: 2026-12-02 08:00'), findsOneWidget);
@@ -683,6 +692,7 @@ void main() {
     expect(find.text('0 confirmed · 1 My Car Search · 1 potential'), findsOneWidget);
     expect(find.text('No confirmed matches right now.'), findsOneWidget);
     expect(find.text('My Car Search Matches'), findsOneWidget);
+    await expandAll(t);
     expect(find.text('Matches: Mazda family'), findsOneWidget);
     expect(find.text('Price: NZD \$22,000 (advertised; on-road costs NZD \$995 extra)'), findsOneWidget);
     expect(find.text('Closest Potential Matches'), findsOneWidget);
@@ -1382,6 +1392,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('coverage-note')), findsOneWidget);
     expect(find.textContaining('Partial coverage: dealer sites'), findsOneWidget);
+    await expandAll(t);
     expect(find.text('Source: Trade Me alert e-mail (partial coverage; availability not re-checked)'), findsOneWidget);
     await t.ensureVisible(find.byKey(const Key('view-31')));
     await t.pumpAndSettle();
@@ -1547,6 +1558,7 @@ void main() {
         ),
       ),
     );
+    await expandAll(t);
     expect(find.byKey(const Key('tracking-status-100')), findsOneWidget);
     expect(find.text('Temporarily unverified — still tracked; not marked sold'), findsOneWidget);
     expect(find.text('Search source: Example Motors'), findsOneWidget);
@@ -1591,6 +1603,9 @@ void main() {
     expect(find.byKey(const Key('missing-prices')), findsNothing);
     expect(s.requests.every((r) => r.headers['Authorization'] == null), isTrue);
     expect(store.data.containsKey(kTokenKey), isFalse);
+    await expandAll(t);
+    await t.ensureVisible(find.byKey(const Key('view-7')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('view-7')));
     await t.pumpAndSettle();
     expect(l.opened, isEmpty);
@@ -1749,6 +1764,36 @@ void main() {
     expect(find.byKey(const Key('car-1')), findsOneWidget); // shown again
   });
 
+  testWidgets('Listing limit: number box between the filter and the search box; default 30; saved on the server', (
+    t,
+  ) async {
+    tall(t);
+    final s = FakeServer();
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    final box = find.byKey(const Key('age-days'));
+    expect(box, findsOneWidget);
+    expect(t.widget<TextField>(box).controller!.text, '30');
+    expect(find.text('Listing limit: '), findsOneWidget);
+    expect(find.text('days'), findsOneWidget);
+    // placed below the filter and above "Search the list"
+    final y = t.getTopLeft(box).dy;
+    expect(y, greaterThan(t.getTopLeft(find.byKey(const Key('filters'))).dy));
+    expect(y, lessThan(t.getTopLeft(find.byKey(const Key('car-search'))).dy));
+    final carsBefore = s.requests.where((r) => r.url.path.endsWith('/cars')).length;
+    await t.enterText(box, '0');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(find.text('1 to 3650 days'), findsOneWidget); // refused locally
+    expect(s.listingDays, 30);
+    await t.enterText(box, '14');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(s.listingDays, 14);
+    expect(find.textContaining('more than 14 days ago are hidden (2 now)'), findsOneWidget);
+    expect(s.requests.where((r) => r.url.path.endsWith('/cars')).length, greaterThan(carsBefore)); // lists reload
+  });
+
   testWidgets('Shortlist: empty state explains how to add cars', (t) async {
     final s = FakeServer();
     await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
@@ -1889,3 +1934,22 @@ void main() {
 }
 
 Checkbox tester(WidgetTester t, Key k) => t.widget<Checkbox>(find.byKey(k).first);
+
+/// Owner 2026-12-09: car cards are compact; the "+" shows the details (status, score, open items, View Listing).
+Future<void> expandAll(WidgetTester t) async {
+  final keys = [
+    for (final e
+        in find
+            .byWidgetPredicate(
+              (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('more-'),
+            )
+            .evaluate())
+      e.widget.key!,
+  ];
+  for (final k in keys) {
+    await t.ensureVisible(find.byKey(k));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(k));
+    await t.pumpAndSettle();
+  }
+}

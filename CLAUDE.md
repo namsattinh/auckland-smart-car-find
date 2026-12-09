@@ -63,6 +63,10 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
 - **Exclude** (owner 2026-12-09, v3.8.0; VI "Loại trừ"): names typed in the My Search tab hide every car whose name
   contains them (case/space/punctuation-insensitive) from all app lists and the e-mail (`acf/exclusions.py`, applied
   when lists are read; nothing deleted; Remove shows them again).
+- **Listing limit** (owner 2026-12-09, v3.9.0; VI "Thời hạn tin: [30] ngày", Cars tab between the filter and the search
+  box): cars first seen more than N days ago (default 30) are hidden from every list and the e-mail even if still
+  advertised; Shortlisted cars stay (`exclusions.keep`, kv `listing_max_age_days`).
+- **Compact cards** (owner 2026-12-09, v3.9.0): car cards show name, year, km, fuel, price, source; "+" shows the rest.
 - **Copyable text** (owner 2026-12-07, v3.6.5): the tabs are wrapped in `SelectionArea` (long-press on Android, drag on the web).
 - **Trade Me:** only via the owner's own saved-search alert e-mails read over IMAP from a dedicated Gmail
   (`providers/trademe_email.py`, `acf-admin set-trademe-mail`); never request trademe.co.nz; such listings are at

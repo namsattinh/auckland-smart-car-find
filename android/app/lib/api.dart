@@ -115,6 +115,19 @@ class Exclusion {
   ];
 }
 
+/// Owner 2026-12-09: "Listing limit: [30] days" — cars first seen longer ago are hidden from the lists and the e-mail.
+class ListingLimit {
+  ListingLimit(this.days, this.hidden, this.max);
+  final int days;
+  final int hidden; // currently advertised listings it hides
+  final int max;
+  factory ListingLimit.fromJson(Map<String, dynamic> j) => ListingLimit(
+    (j['days'] as num?)?.toInt() ?? 30,
+    (j['hidden'] as num?)?.toInt() ?? 0,
+    (j['max'] as num?)?.toInt() ?? 3650,
+  );
+}
+
 class ShortlistInfo {
   ShortlistInfo(this.items, this.nextCheckLocal, this.lastCheckLocal);
   final List<Car> items;
@@ -776,6 +789,10 @@ class ApiClient {
 
   Future<void> deleteSearch(int id) async => _send('DELETE', '/searches/$id');
 
+  Future<ListingLimit> listingLimit() async =>
+      ListingLimit.fromJson((await _send('GET', '/listing-limit')) as Map<String, dynamic>);
+  Future<ListingLimit> setListingLimit(int days) async =>
+      ListingLimit.fromJson((await _send('PUT', '/listing-limit', {'days': days})) as Map<String, dynamic>);
   Future<List<Exclusion>> exclusions() async =>
       Exclusion.listFrom((await _send('GET', '/exclusions')) as Map<String, dynamic>);
   Future<List<Exclusion>> addExclusion(String name) async =>

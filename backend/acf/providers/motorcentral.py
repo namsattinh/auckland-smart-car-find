@@ -247,8 +247,22 @@ class MotorCentralDealer(Provider):
             stock_number=stock.group(1) if stock else rows.get("stock no") or ref.source_listing_id,
             features=features,
             description=_text(desc.group(1).replace("<br />", "\n"))[:6000] if desc else "",
-            sold_flag=bool(re.search(r"\bSOLD\b", _text(h1.group(1)) if h1 else "")),
+            sold_flag=bool(re.search(r"\bSOLD\b", _text(h1.group(1)) if h1 else "")) or _sold_marked(text),
         )
+
+
+# Owner report 2026-12-09: The Garage (newer template) shows a sold car with a "sold" badge, "SOLD" in place of the
+# price and "This vehicle sold at" — the title is unchanged. Only the main vehicle's markers count: the "similar
+# vehicles" strip at the bottom also says SOLD for other cars (plain <span class="price">, not price-container-content).
+_SOLD_MARKERS = (
+    re.compile(r'class="vehicle-badges">\s*<img[^>]*class="sold"', re.I),
+    re.compile(r'price-container-content">\s*<span class="retail no-price">\s*<span class="amount">\s*SOLD\s*<', re.I),
+    re.compile(r">\s*This vehicle sold at\s*<", re.I),
+)
+
+
+def _sold_marked(text: str) -> bool:
+    return any(p.search(text) for p in _SOLD_MARKERS)
 
 
 def build(wanted: set[str], min_year: int) -> list[MotorCentralDealer]:

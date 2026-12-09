@@ -439,6 +439,16 @@ class _GuideTabState extends State<GuideTab> {
                   'Remove để hiện lại. Không xe nào bị xoá.',
             ),
           ),
+          p(
+            L.t(
+              'Listing limit (Cars tab, below the filter): cars first found more than that many days ago (default 30) '
+                  'are hidden from the lists and the e-mail even if still advertised; Shortlisted cars stay. Each car '
+                  'card shows name, year, km, fuel, price and source; press + for the rest and View Listing.',
+              'Thời hạn tin (tab Cars, dưới Bộ lọc): xe được tìm thấy lần đầu quá số ngày này (mặc định 30) bị ẩn khỏi '
+                  'danh sách và email dù tin còn rao; xe đã chọn vẫn giữ. Mỗi thẻ xe chỉ hiện tên, năm, km, nhiên '
+                  'liệu, giá và nguồn; nhấn + để xem phần còn lại và nút Xem tin rao.',
+            ),
+          ),
 
           h(L.t('Daily email', 'Email hằng ngày')),
           p(

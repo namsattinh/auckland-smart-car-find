@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.9.0 — 2026-12-09 (server + app + APK)
+- Sold detection (owner report): MotorCentral dealer sites with the newer template (e.g. The Garage) mark a sold car
+  with a "sold" badge, "SOLD" in place of the price and "This vehicle sold at" while the title is unchanged; these
+  pages are now classified SOLD (was "verification failed: missing price", kept in "Still tracking"). The "similar
+  vehicles" strip's SOLD labels do not count.
+- Compact car cards (owner request): name, year, km, fuel, advertised price and search source; a "+" at the end
+  shows the rest (tracking status, score/evidence, matched searches, open items, View Listing).
+- Listing limit (owner request): Cars tab, between the filter and "Search the list": "Listing limit: [30] days".
+  Cars first found more than that many days ago are hidden from every list and the e-mail even while still
+  advertised; Shortlisted cars stay. Stored server-side (kv `listing_max_age_days`, default 30, 1–3650;
+  `GET/PUT /api/v1/listing-limit`), applied with the exclusion list in `acf/exclusions.keep`.
+
 ## v3.8.0 — 2026-12-09 (server + app + APK)
 - My Search tab: new **Exclude** box (owner request). Type a car name (e.g. "Mazda MX-30", "Mitsubishi Eclipse Cross",
   "Toyota C-HR") and press Add: every car whose make/model/variant or advert title contains it is hidden from all app

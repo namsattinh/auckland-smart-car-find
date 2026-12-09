@@ -208,7 +208,7 @@ def matches(
         (int(include_synthetic),),
     ).fetchall()
     by_vehicle: dict = {}
-    for r in exclusions.keep(conn, rows):  # owner 2026-12-09: excluded names never shown
+    for r in exclusions.keep(conn, rows, now=now):  # owner 2026-12-09: excluded names / too old never shown
         names = [q["name"] for q in searches if matches_search(r, q, now, ss)]
         if not names:
             continue

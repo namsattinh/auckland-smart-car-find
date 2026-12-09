@@ -505,6 +505,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def exclusions_get(dev: Viewer, conn: Conn):
         return _exclusions_out(conn)
 
+    # Owner 2026-12-09: "Listing limit: [30] days" in the Cars tab. Cars first seen longer ago are hidden.
+    def _age_out(conn) -> dict:
+        return {
+            "days": exclusions.max_age_days(conn),
+            "default": exclusions.DEFAULT_AGE_DAYS,
+            "max": exclusions.MAX_AGE_DAYS,
+            "hidden": exclusions.too_old(conn, include_synthetic=include_syn),
+        }
+
+    @app.get("/api/v1/listing-limit")
+    def listing_limit_get(dev: Viewer, conn: Conn):
+        return _age_out(conn)
+
+    @app.put("/api/v1/listing-limit")
+    def listing_limit_put(body: dict, dev: Viewer, conn: Conn, request: Request):
+        _public_write(dev, request)
+        try:
+            exclusions.set_max_age_days(conn, body.get("days"))
+        except exclusions.ExclusionError as e:
+            raise HTTPException(422, str(e)) from None
+        return _age_out(conn)
+
     @app.post("/api/v1/exclusions")
     def exclusions_add(body: dict, dev: Viewer, conn: Conn, request: Request):
         _public_write(dev, request)

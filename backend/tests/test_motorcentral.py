@@ -124,6 +124,15 @@ def test_non_auckland_yard_poa_and_sold():
     r = out.classify(ref, 200, url, classic(price="POA"), [], None)
     assert r.outcome == PageOutcome.VERIFICATION_FAILED and "price_nzd" in r.reason
     assert out.classify(ref, 200, url, classic(h1="SOLD 2019 Toyota C-HR"), [], None).outcome == PageOutcome.SOLD
+    # newer template (owner report 2026-12-09): sold badge / SOLD instead of the price / "This vehicle sold at"
+    badge = '<div class="vehicle-badges"><img class="sold" src="/motorcentral/image/sold-badge.png" ></div>'
+    price_sold = '<div class="price-container-content">\n  <span class="retail no-price"><span class="amount">SOLD</span></span>'
+    for marker in (badge, price_sold, "<h6>This vehicle sold at</h6>"):
+        r = out.classify(ref, 200, url, classic(price="SOLD") + marker, [], None)
+        assert r.outcome == PageOutcome.SOLD, marker
+    # a SOLD label on another car in the "similar vehicles" strip does not mark this car
+    similar = '<span class="price"><span class="retail no-price"><span class="amount">SOLD</span></span></span>'
+    assert out.classify(ref, 200, url, classic() + similar, [], None).outcome == PageOutcome.ACTIVE
     r = out.classify(ref, 200, url, classic(price="$19,990 Drive Away"), [], None)
     assert (r.listing.orc_included, r.listing.orc_nzd) == (True, 0)
 

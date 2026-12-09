@@ -153,6 +153,12 @@ title, contains the name once both are reduced to lower-case letters and digits 
 `mysearch.matches`, `unverified_listings`, `missing_prices` and `shortlist.items`. Classification and stored data are
 unchanged; removing a name shows the cars again at once.
 
+## Listing limit (`acf/exclusions.py`, owner 2026-12-09)
+
+"Listing limit: N days" (Cars tab, default 30, 1–3650, kv `listing_max_age_days`): a listing whose `first_seen_at` is
+more than N days before now is hidden from the same lists as the exclusion list, and from the e-mail, even while its
+advert is live. Shortlisted cars are not affected. Nothing is deleted; a larger N shows the cars again.
+
 ## My Car Search (`acf/mysearch.py`)
 Owner's saved searches (max 20; New & Used / Used / New, make, model by make, year, price, km, body, fuel; no
 location). Matches: Auckland, verified active within 26 h, accepted (known, non-black/blue) colour, and every range

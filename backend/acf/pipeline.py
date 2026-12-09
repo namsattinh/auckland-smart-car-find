@@ -1028,7 +1028,8 @@ def current_lists(
         if v is None or (now - v).total_seconds() > max_age_h * 3600:
             continue
         out.append(dict(r))
-    out = exclusions.keep(conn, out)  # owner 2026-12-09: names on the exclusion list are never shown or e-mailed
+    # owner 2026-12-09: excluded names and cars older than the listing limit are never shown or e-mailed
+    out = exclusions.keep(conn, out, now=now)
     if dedupe:
         by_vehicle: dict = {}
         for r in out:
@@ -1122,7 +1123,7 @@ def unverified_listings(
            ORDER BY l.last_checked_at DESC, l.id""",
         (cutoff, int(include_synthetic)),
     ).fetchall()
-    return [dict(r) for r in exclusions.keep(conn, rows) if auto_candidate(r, s)]
+    return [dict(r) for r in exclusions.keep(conn, rows, now=now) if auto_candidate(r, s)]
 
 
 def current_cars(

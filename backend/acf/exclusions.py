@@ -7,6 +7,10 @@ from the daily e-mail. Nothing is deleted: removing the name from the list shows
 Matching ignores case, spaces and punctuation, so "Toyota C-HR" also hides "TOYOTA CHR Hybrid" and "Toyota C HR".
 Stored server-side in the kv table (shared by the web and the Android app); no re-filter job is needed because the
 lists are filtered when they are read.
+
+Listing age limit (owner 2026-12-09, Cars tab "Listing limit: [30] days"): a car first seen more than that many days
+ago is hidden from the same lists and the e-mail even while its advert is still live. Cars the owner moved to the
+Shortlist are kept (a deliberate pick). Default 30 days.
 """
 
 from __future__ import annotations
@@ -14,12 +18,18 @@ from __future__ import annotations
 import re
 import sqlite3
 from collections.abc import Iterable, Mapping
+from datetime import datetime, timedelta
 
 from acf import db
 
 KEY = "excluded_names"
 MAX_NAMES = 100
 MAX_LEN = 60
+
+
+AGE_KEY = "listing_max_age_days"
+DEFAULT_AGE_DAYS = 30
+MAX_AGE_DAYS = 3650
 
 
 class ExclusionError(ValueError):
@@ -51,12 +61,54 @@ def is_excluded(r: Mapping, patterns: Iterable[str]) -> bool:
     return any(p in text for p in patterns)
 
 
-def keep(conn: sqlite3.Connection, rows: list) -> list:
-    """The rows not hidden by the exclusion list (rows unchanged and in order)."""
+def max_age_days(conn: sqlite3.Connection) -> int:
+    v = db.kv_get(conn, AGE_KEY, DEFAULT_AGE_DAYS)
+    return v if isinstance(v, int) and 1 <= v <= MAX_AGE_DAYS else DEFAULT_AGE_DAYS
+
+
+def set_max_age_days(conn: sqlite3.Connection, days: object) -> int:
+    if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= MAX_AGE_DAYS:
+        raise ExclusionError(f"listing limit must be a whole number of days from 1 to {MAX_AGE_DAYS}")
+    if days != max_age_days(conn):
+        with db.tx(conn):
+            db.kv_set(conn, AGE_KEY, days)
+            db.event(conn, "exclusions", f"listing limit set to {days} days")
+    return days
+
+
+def age_cutoff(conn: sqlite3.Connection, now: datetime | None = None) -> str:
+    """Cars first seen before this ISO time are older than the listing limit."""
+    return db.iso((now or db.utcnow()) - timedelta(days=max_age_days(conn)))
+
+
+def _first_seen(r) -> str | None:
+    try:
+        return r["first_seen_at"]
+    except (KeyError, IndexError):
+        return None
+
+
+def keep(conn: sqlite3.Connection, rows: list, *, age: bool = True, now: datetime | None = None) -> list:
+    """The rows not hidden by the exclusion list or (``age``) the listing limit; rows unchanged and in order."""
     pats = _patterns(conn)
-    if not pats:
-        return list(rows)
-    return [r for r in rows if not is_excluded(r, pats)]
+    cutoff = age_cutoff(conn, now) if age else None
+    out = []
+    for r in rows:
+        if pats and is_excluded(r, pats):
+            continue
+        seen = _first_seen(r) if cutoff else None
+        if seen and seen < cutoff:
+            continue
+        out.append(r)
+    return out
+
+
+def too_old(conn: sqlite3.Connection, *, include_synthetic: bool = False, now: datetime | None = None) -> int:
+    """How many currently advertised listings the listing limit hides."""
+    return conn.execute(
+        "SELECT COUNT(*) FROM vehicle_listings WHERE status='active' AND first_seen_at < ? AND (? OR is_synthetic=0)",
+        (age_cutoff(conn, now), int(include_synthetic)),
+    ).fetchone()[0]
 
 
 def add(conn: sqlite3.Connection, name: str) -> list[str]:
