@@ -1478,6 +1478,8 @@ void main() {
     expect(find.byKey(const Key('mp-new-51')), findsNothing);
     await t.tap(find.byKey(const Key('pick-52')));
     await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('pick-yes')));
+    await t.pumpAndSettle();
     expect(s.shortlisted, {52});
     expect(find.byKey(const Key('mp-52')), findsNothing); // moved to the Shortlist tab
   });
@@ -1654,13 +1656,26 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('1 confirmed · 0 My Car Search · 1 potential'), findsOneWidget);
     expect(tester(t, const Key('pick-1')).value, isFalse);
+    // owner 2026-12-09: ticking asks first; "No" keeps the car where it is
     await t.tap(find.byKey(const Key('pick-1')));
+    await t.pumpAndSettle();
+    expect(find.text('Do you want to move this car to the Shortlist?'), findsOneWidget);
+    await t.tap(find.byKey(const Key('pick-no')));
+    await t.pumpAndSettle();
+    expect(s.shortlisted, isEmpty);
+    expect(tester(t, const Key('pick-1')).value, isFalse);
+    expect(find.byKey(const Key('car-1')), findsOneWidget);
+    await t.tap(find.byKey(const Key('pick-1')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('pick-yes')));
     await t.pumpAndSettle();
     expect(s.shortlisted, {1});
     expect(find.text('Moved to Shortlist'), findsOneWidget);
     expect(find.byKey(const Key('car-1')), findsNothing); // moved out of the results
     expect(find.text('0 confirmed · 0 My Car Search · 1 potential'), findsOneWidget);
     await t.tap(find.byKey(const Key('pick-9')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('pick-yes')));
     await t.pumpAndSettle();
     expect(s.shortlisted, {1, 9});
     expect(find.byKey(const Key('car-9')), findsNothing);

@@ -92,6 +92,34 @@ class ShortlistBox extends StatelessWidget {
           value: on,
           onChanged: (v) async {
             final messenger = ScaffoldMessenger.of(context);
+            // owner 2026-12-09: ticking asks first; the car moves only on "Yes"
+            if (v ?? false) {
+              final yes = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: Text(L.t('Move to Shortlist?', 'Chuyển vào Xe đã chọn?')),
+                  content: Text(
+                    L.t(
+                      'Do you want to move this car to the Shortlist?',
+                      'Bạn có đồng ý chuyển xe này vào Xe đã chọn không?',
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      key: const Key('pick-no'),
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: Text(L.t('No', 'Không')),
+                    ),
+                    FilledButton(
+                      key: const Key('pick-yes'),
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: Text(L.t('Yes', 'Có')),
+                    ),
+                  ],
+                ),
+              );
+              if (yes != true) return;
+            }
             try {
               await model.set(id, v ?? false);
               messenger

@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.10.2 — 2026-12-09 (web + APK)
+- Ticking a car's Shortlist box asks "Move to Shortlist?" with Yes / No (owner request); the car moves only on Yes.
+  Applies wherever the box is shown (Cars, My Search, Trade Me cars without a price).
+
 ## v3.10.1 — 2026-12-09 (web + APK)
 - Tapping a car's name opens its listing (owner request); the "View Listing" button inside the "+" details is gone.
 

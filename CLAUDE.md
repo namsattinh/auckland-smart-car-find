@@ -55,7 +55,7 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
 - **Web version** (owner 2026-12-07, v3.5.0): the same Flutter app at `https://<nsv2 domain>/acf/`, **no login**; public
   visitors may view/filter/save/refresh; admin functions (recipients, time, app update, diagnostics, prices, imports)
   stay device-token only; Trade Me tracking links are hidden from the web (`ACF_PUBLIC_WEB`, docs/SECURITY.md).
-- **Shortlist** (owner 2026-12-07, v3.6.0; VI "Xe đã chọn"): tick box on each car card **moves** the car into its own tab
+- **Shortlist** (owner 2026-12-07, v3.6.0; VI "Xe đã chọn"): tick box on each car card **moves** the car into its own tab after a Yes/No confirmation (v3.10.2)
   (it leaves Cars/My Search); there, select + **Delete** moves cars back. Kept server-side (`acf/shortlist.py`),
   re-checked only with the daily search (v3.6.2); since v3.7.5 cars no longer advertised leave it (no status line), and it
   is sorted/searchable like Cars. Matching and e-mail are unaffected.
