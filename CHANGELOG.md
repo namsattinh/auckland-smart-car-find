@@ -1,6 +1,6 @@
 # Changelog
 
-## v3.10.0 — 2026-12-09 (server + web; no APK — app version stays 3.8.0 as the owner asked)
+## v3.10.0 — 2026-12-09 (server + web + APK; the APK also carries the v3.9.0 app changes)
 - Exterior colour filter (owner request): the Cars-tab filter has "Exterior colour" with **Include** / **Exclude**
   and a checkbox list of 7 basic colours (Black, White, Grey/Silver, Red, Blue, Green, Brown/Beige/Gold); Include
   also has **Any** (every colour). A colour covers every shade naming it ("Light Blue", "Black Blue", "Navy" = blue).
