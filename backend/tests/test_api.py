@@ -467,7 +467,7 @@ def test_shortlist_tick_keep_and_recheck(settings, client, token):
     assert {x["id"]: x["shortlisted"] for x in again["cars"] + again["potential"]}[cid] is True
     sl = client.get("/api/v1/shortlist").json()
     assert sl["total"] == 1 and sl["items"][0]["id"] == cid and sl["items"][0]["availability"] == "active"
-    # the regular re-check finds the car sold: it stays in the shortlist, marked gone
+    # the daily re-check finds the car sold: it leaves the shortlist (owner 2026-12-09)
     c = db.connect(settings.db_path)
     src_id = c.execute("SELECT source_listing_id FROM vehicle_listings WHERE id=?", (cid,)).fetchone()[0]
     site.cars[src_id].state = "sold"
@@ -477,16 +477,13 @@ def test_shortlist_tick_keep_and_recheck(settings, client, token):
     # a car the daily search already checked after it started is not fetched twice
     assert shortlist.check(c, settings, [provider], db.utcnow() - timedelta(hours=1)) == 0
     c.close()
-    item = client.get("/api/v1/shortlist").json()["items"][0]
-    assert item["availability"] == "gone" and item["status"] == "sold"
+    assert client.get("/api/v1/shortlist").json()["items"] == []
     gone = client.get("/api/v1/cars").json()
-    assert cid not in {x["id"] for x in gone["cars"] + gone["potential"]}  # left the results, kept in the shortlist
-    # a car known to be sold is not fetched again
+    assert cid not in {x["id"] for x in gone["cars"] + gone["potential"]}  # left the results and the shortlist
     c = db.connect(settings.db_path)
-    assert shortlist.due(c, db.iso(db.utcnow() + timedelta(days=1))) == []
+    assert shortlist.ids(c) == set() and shortlist.due(c, db.iso(db.utcnow() + timedelta(days=1))) == []
     c.close()
-    assert client.delete(f"/api/v1/shortlist/{cid}").json()["removed"] is True
-    assert client.get("/api/v1/shortlist").json()["total"] == 0
+    assert client.delete(f"/api/v1/shortlist/{cid}").json()["removed"] is False
 
 
 def test_daily_search_rechecks_the_shortlist_and_marks_new_cars(settings, client, monkeypatch):

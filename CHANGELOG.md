@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.7.5 — 2026-12-09 (server + app + APK)
+- Shortlist (owner request): no availability line on each car; a car no longer advertised (sold/removed/expired) is
+  removed from the Shortlist by the daily re-check and never listed there. The Shortlist is sorted like the Cars tab
+  (new → name A–Z → newest year → lowest price) and has the same "Search the list" box.
+- Bottom tab bar: labels stay on one line on phones (compact 10.5 px labels, no system text scaling in the bar,
+  non-breaking spaces), so "My Search", "Shortlist" and "Settings" are no longer cut or wrapped.
+
 ## v3.7.4 — 2026-12-09 (server + app + APK)
 - "Trade Me cars without a price" now works like the Cars tab (owner request): sorted new → name A–Z → newest year →
   lowest entered price; cars new in the latest daily search have a light-blue title; each car has the Shortlist tick

@@ -196,41 +196,55 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          NavigationDestination(
-            icon: Icon(Icons.directions_car_outlined),
-            selectedIcon: Icon(Icons.directions_car),
-            label: L.t('Cars', 'Xe'),
+      // owner 2026-12-09: six labels on a phone must stay on one line and unclipped — fixed size (no system text
+      // scaling), a compact font, tight spacing and non-breaking spaces inside each label.
+      bottomNavigationBar: MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+        child: NavigationBarTheme(
+          data: const NavigationBarThemeData(
+            height: 64,
+            labelPadding: EdgeInsets.only(top: 3),
+            labelTextStyle: WidgetStatePropertyAll(
+              TextStyle(fontSize: 10.5, letterSpacing: -0.3, fontWeight: FontWeight.w500, height: 1.1),
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.manage_search_outlined),
-            selectedIcon: Icon(Icons.manage_search),
-            label: L.t('My Search', 'Tìm riêng'),
-            key: Key('tab-mysearch'),
+          child: NavigationBar(
+            selectedIndex: _tab,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            onDestinationSelected: (i) => setState(() => _tab = i),
+            destinations: [
+              NavigationDestination(
+                icon: Icon(Icons.directions_car_outlined),
+                selectedIcon: Icon(Icons.directions_car),
+                label: L.t('Cars', 'Xe'),
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.manage_search_outlined),
+                selectedIcon: Icon(Icons.manage_search),
+                label: L.t('My\u00A0Search', 'Tìm\u00A0riêng'),
+                key: Key('tab-mysearch'),
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.bookmark_border),
+                selectedIcon: Icon(Icons.bookmark),
+                label: L.t('Shortlist', 'Xe\u00A0đã\u00A0chọn'),
+                key: Key('tab-shortlist'),
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.settings_outlined),
+                selectedIcon: Icon(Icons.settings),
+                label: L.t('Settings', 'Cài\u00A0đặt'),
+              ),
+              NavigationDestination(icon: const Icon(Icons.history), label: L.t('History', 'Lịch\u00A0sử')),
+              NavigationDestination(
+                icon: Icon(Icons.menu_book_outlined),
+                selectedIcon: Icon(Icons.menu_book),
+                label: L.t('Guide', 'Hướng\u00A0dẫn'),
+                key: Key('tab-guide'),
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.bookmark_border),
-            selectedIcon: Icon(Icons.bookmark),
-            label: L.t('Shortlist', 'Xe đã chọn'),
-            key: Key('tab-shortlist'),
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: L.t('Settings', 'Cài đặt'),
-          ),
-          NavigationDestination(icon: const Icon(Icons.history), label: L.t('History', 'Lịch sử')),
-          NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book),
-            label: L.t('Guide', 'Hướng dẫn'),
-            key: Key('tab-guide'),
-          ),
-        ],
+        ),
       ),
     );
   }

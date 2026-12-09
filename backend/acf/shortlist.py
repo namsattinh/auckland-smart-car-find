@@ -66,8 +66,8 @@ def items(conn: sqlite3.Connection, *, include_synthetic: bool = False) -> list[
     out = []
     for r in rows:
         d = dict(r)
-        if d.get("is_synthetic") and not include_synthetic:
-            continue
+        if (d.get("is_synthetic") and not include_synthetic) or d["status"] in GONE:
+            continue  # owner 2026-12-09: no longer advertised = not in the Shortlist
         d["classification"] = d.get("classification") or "unverified"
         out.append(
             pipeline.car_public(d)
@@ -106,6 +106,15 @@ def check(conn: sqlite3.Connection, s: Settings, providers: list[Provider], sinc
     n = pipeline.revalidate_listings(conn, s, providers, todo, now_fn, fast=True) if todo else 0
     with db.tx(conn):
         db.kv_set(conn, "shortlist_last_check", db.iso(now_fn()))
+        # owner 2026-12-09: a car whose listing is no longer advertised leaves the Shortlist
+        gone = conn.execute(
+            "DELETE FROM shortlist WHERE listing_id IN (SELECT id FROM vehicle_listings WHERE status IN ({}))".format(
+                ",".join("?" * len(GONE))
+            ),
+            tuple(sorted(GONE)),
+        ).rowcount
+    if gone:
+        db.event(conn, "shortlist", f"{gone} shortlisted car(s) no longer advertised: removed from the Shortlist")
     if todo:
         db.event(conn, "shortlist", f"shortlist re-check after the daily search: {n} of {len(todo)} cars fetched")
     return n

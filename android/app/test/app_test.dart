@@ -11,6 +11,7 @@ import 'package:auckland_smart_car_finder/screens.dart';
 import 'package:auckland_smart_car_finder/storage.dart';
 import 'package:auckland_smart_car_finder/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -1173,7 +1174,7 @@ void main() {
     expect(find.text('Năm: 2019'), findsOneWidget);
     expect(find.text('Giá: NZD \$28,745 (giá rao; đã gồm chi phí lăn bánh)'), findsOneWidget);
     expect(find.textContaining('Phát triển bởi Johnny_Vu'), findsOneWidget);
-    await t.tap(find.text('Cài đặt'));
+    await t.tap(find.text('Cài\u00A0đặt'));
     await t.pumpAndSettle();
     await t.tap(find.text('English'));
     await t.pumpAndSettle();
@@ -1598,7 +1599,6 @@ void main() {
         'classification': 'potential',
       },
     ];
-    s.shortlistGone.add(9);
     await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
     await t.pumpAndSettle();
     expect(find.text('1 confirmed · 0 My Car Search · 1 potential'), findsOneWidget);
@@ -1616,9 +1616,24 @@ void main() {
     await t.tap(find.byKey(const Key('tab-shortlist')));
     await t.pumpAndSettle();
     expect(find.text('Smart Car Finder - Shortlist'), findsOneWidget);
-    expect(find.text('2 saved · 1 still advertised'), findsOneWidget);
-    expect(find.text('Still advertised · checked 2026-12-07 15:00 NZDT'), findsOneWidget);
-    expect(find.text('No longer available (sold or removed) · checked 2026-12-07 15:00 NZDT'), findsOneWidget);
+    expect(find.text('2 saved'), findsOneWidget);
+    // owner 2026-12-09: no availability line (a car no longer advertised leaves the list)
+    expect(find.textContaining('Still advertised'), findsNothing);
+    expect(find.textContaining('checked 2026-12-07'), findsNothing);
+    // sorted like the Cars tab (name A–Z) and narrowed by the search box
+    final names = [
+      for (final id in [1, 9]) t.getTopLeft(find.byKey(Key('sl-$id'))).dy,
+    ];
+    expect(names[0] > names[1], isTrue, reason: 'Kia Niro sorts before Toyota');
+    await t.enterText(find.byKey(const Key('sl-search')), 'niro');
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('sl-1')), findsNothing);
+    expect(find.byKey(const Key('sl-9')), findsOneWidget);
+    await t.enterText(find.byKey(const Key('sl-search')), 'zzz');
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('sl-no-match')), findsOneWidget);
+    await t.enterText(find.byKey(const Key('sl-search')), '');
+    await t.pumpAndSettle();
     // Delete needs a selection; select car 1 and delete it: it goes back to the results
     expect(t.widget<FilledButton>(find.byKey(const Key('sl-delete'))).onPressed, isNull);
     await t.tap(find.byKey(const Key('sl-pick-1')));
@@ -1629,7 +1644,7 @@ void main() {
     expect(s.shortlisted, {9});
     expect(find.text('1 car(s) moved back to the results'), findsOneWidget);
     expect(find.byKey(const Key('sl-1')), findsNothing);
-    expect(find.text('1 saved · 0 still advertised'), findsOneWidget);
+    expect(find.text('1 saved'), findsOneWidget);
     // select all + Delete empties the shortlist
     await t.tap(find.byKey(const Key('sl-select-all')));
     await t.pumpAndSettle();
@@ -1642,6 +1657,31 @@ void main() {
     expect(find.byKey(const Key('car-1')), findsOneWidget); // back in its place
     expect(find.byKey(const Key('car-9')), findsOneWidget);
     expect(find.text('1 confirmed · 0 My Car Search · 1 potential'), findsOneWidget);
+  });
+
+  testWidgets('Bottom tab labels fit on one line on a phone (EN and VI, large system text)', (t) async {
+    t.view.physicalSize = const Size(360, 780);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    t.platformDispatcher.textScaleFactorTestValue = 1.4; // a phone with large system text
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final lang in ['en', 'vi']) {
+      L.lang = lang;
+      final s = FakeServer();
+      await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+      await t.pumpAndSettle();
+      final bar = find.byType(NavigationBar);
+      final labels = find.descendant(of: bar, matching: find.byType(Text));
+      expect(labels, findsWidgets);
+      for (final e in labels.evaluate()) {
+        final r = e.renderObject! as RenderParagraph;
+        // the test font is wider than Roboto, so check the guarantee: one line, no wrapping, fixed small size
+        expect(r.text.toPlainText().contains(' '), isFalse, reason: '"${r.text.toPlainText()}" may wrap at a space');
+        expect(r.textScaler, TextScaler.noScaling);
+        expect(r.text.style?.fontSize, 10.5);
+      }
+    }
+    L.lang = 'en';
   });
 
   testWidgets('Shortlist: empty state explains how to add cars', (t) async {
@@ -1775,7 +1815,8 @@ void main() {
     await t.pumpAndSettle();
     expect(
       find.textContaining(
-        're-checked with each daily search (last: 2026-12-07 08:00 NZDT) · next: 2026-12-08 08:00 NZDT',
+        'Each daily search re-checks these cars; one no longer advertised leaves the list '
+        '(last: 2026-12-07 08:00 NZDT) · next: 2026-12-08 08:00 NZDT',
       ),
       findsOneWidget,
     );

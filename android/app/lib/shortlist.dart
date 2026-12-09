@@ -136,6 +136,14 @@ class _ShortlistTabState extends State<ShortlistTab> {
   ShortlistInfo? _info;
   String? _error;
   final Set<int> _selected = {}; // ticked here for Delete (moves them back to the results)
+  String _query = '';
+  final _search = TextEditingController();
+
+  /// Owner 2026-12-09: sorted like the Cars tab, narrowed by the search box; cars no longer advertised are not kept.
+  List<Car> _shown(ShortlistInfo info) => sortCars([
+    for (final c in info.items)
+      if (c.availability != 'gone' && carMatchesQuery(c, _query)) c,
+  ]);
   bool _deleting = false;
 
   Future<void> _deleteSelected() async {
@@ -179,6 +187,7 @@ class _ShortlistTabState extends State<ShortlistTab> {
   @override
   void dispose() {
     widget.model.confirmed.removeListener(_load);
+    _search.dispose();
     super.dispose();
   }
 
@@ -224,42 +233,6 @@ class _ShortlistTabState extends State<ShortlistTab> {
     }
   }
 
-  Widget _availability(BuildContext context, Car c) {
-    final (IconData icon, Color color, String text) = switch (c.availability) {
-      'active' => (Icons.check_circle_outline, Colors.green.shade700, L.t('Still advertised', 'Vẫn đang rao bán')),
-      'gone' => (
-        Icons.remove_circle_outline,
-        Theme.of(context).colorScheme.error,
-        L.t('No longer available (sold or removed)', 'Không còn bán (đã bán hoặc gỡ tin)'),
-      ),
-      _ => (
-        Icons.help_outline,
-        Colors.orange.shade800,
-        L.t(
-          'Could not be checked last time — still tracked',
-          'Lần kiểm tra gần nhất chưa xác minh được — vẫn theo dõi',
-        ),
-      ),
-    };
-    final checked = c.lastCheckedLocal;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              checked == null ? text : '$text · ${L.t('checked', 'kiểm tra')} $checked',
-              key: Key('sl-status-${c.id}'),
-              style: TextStyle(color: color, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final info = _info;
@@ -268,7 +241,7 @@ class _ShortlistTabState extends State<ShortlistTab> {
           ? const Center(child: CircularProgressIndicator())
           : Center(child: errorBox(context, _error!, _load));
     }
-    final active = info.items.where((c) => c.availability == 'active').length;
+    final shown = _shown(info);
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -277,10 +250,7 @@ class _ShortlistTabState extends State<ShortlistTab> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text(
-              L.t(
-                '${info.items.length} saved · $active still advertised',
-                '${info.items.length} xe đã chọn · $active xe vẫn đang bán',
-              ),
+              L.t('${info.items.length} saved', '${info.items.length} xe đã chọn'),
               key: const Key('sl-summary'),
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
@@ -290,11 +260,11 @@ class _ShortlistTabState extends State<ShortlistTab> {
             child: Text(
               L.t(
                 'Tick a car in the results to move it here; tick cars here and press Delete to move them back. '
-                    'Availability is re-checked with each daily search'
+                    'Each daily search re-checks these cars; one no longer advertised leaves the list'
                     '${info.lastCheckLocal == null ? '' : ' (last: ${info.lastCheckLocal})'}'
                     '${info.nextCheckLocal == null ? '' : ' · next: ${info.nextCheckLocal}'}.',
                 'Tích xe trong kết quả để chuyển vào đây; tích xe ở đây rồi nhấn Delete để chuyển về chỗ cũ. '
-                    'Tình trạng còn bán được kiểm tra cùng lần quét hằng ngày'
+                    'Mỗi lần quét hằng ngày kiểm tra lại các xe này; xe không còn rao sẽ tự rời danh sách'
                     '${info.lastCheckLocal == null ? '' : ' (gần nhất: ${info.lastCheckLocal})'}'
                     '${info.nextCheckLocal == null ? '' : ' · lần tới: ${info.nextCheckLocal}'}.',
               ),
@@ -303,18 +273,22 @@ class _ShortlistTabState extends State<ShortlistTab> {
             ),
           ),
           if (info.items.isNotEmpty)
+            CarSearchField(controller: _search, fieldKey: 'sl-search', onChanged: (v) => setState(() => _query = v)),
+          if (info.items.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 4, 16, 0),
               child: Row(
                 children: [
                   Checkbox(
                     key: const Key('sl-select-all'),
-                    value: _selected.isEmpty ? false : (_selected.length == info.items.length ? true : null),
+                    value: _selected.isEmpty
+                        ? false
+                        : (shown.isNotEmpty && shown.every((c) => _selected.contains(c.id)) ? true : null),
                     tristate: true,
                     onChanged: (_) => setState(() {
-                      final all = _selected.length == info.items.length;
+                      final all = shown.isNotEmpty && shown.every((c) => _selected.contains(c.id));
                       _selected.clear();
-                      if (!all) _selected.addAll(info.items.map((c) => c.id));
+                      if (!all) _selected.addAll(shown.map((c) => c.id));
                     }),
                   ),
                   Expanded(
@@ -349,8 +323,15 @@ class _ShortlistTabState extends State<ShortlistTab> {
                 key: const Key('sl-empty'),
               ),
             ),
-          for (final c in info.items) ...[
-            _availability(context, c),
+          if (info.items.isNotEmpty && shown.isEmpty && _query.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                L.t('No car in the list matches "${_query.trim()}".', 'Không có xe nào khớp "${_query.trim()}".'),
+                key: const Key('sl-no-match'),
+              ),
+            ),
+          for (final c in shown) ...[
             CarCard(
               key: Key('sl-${c.id}'),
               car: c,
