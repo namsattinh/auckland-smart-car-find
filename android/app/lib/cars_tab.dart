@@ -1181,7 +1181,7 @@ class CarSearchField extends StatelessWidget {
 }
 
 /// One car. Owner 2026-12-09: compact by default — name, year, km, fuel, price, search source; the "+" at the end
-/// shows the rest (status, score, matched searches, open items, View Listing).
+/// shows the rest (status, score, matched searches, open items). Tapping the name opens the listing.
 class CarCard extends StatefulWidget {
   const CarCard({super.key, required this.car, required this.onOpen, this.viewKey, this.shortlist, this.trailing});
   final Car car;
@@ -1218,9 +1218,14 @@ class _CarCardState extends State<CarCard> {
                 Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(top: shortlist == null && trailing == null ? 0 : 10),
-                    child: Text(
-                      c.name,
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: blue),
+                    // owner 2026-12-09: tapping the car's name opens the listing (no separate View Listing button)
+                    child: InkWell(
+                      key: Key(widget.viewKey ?? 'view-${c.id}'),
+                      onTap: () => widget.onOpen(c),
+                      child: Text(
+                        c.name,
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: blue),
+                      ),
                     ),
                   ),
                 ),
@@ -1320,15 +1325,6 @@ class _CarCardState extends State<CarCard> {
             ],
           ),
         ),
-      Align(
-        alignment: Alignment.centerRight,
-        child: TextButton.icon(
-          key: Key(widget.viewKey ?? 'view-${c.id}'),
-          onPressed: () => widget.onOpen(c),
-          icon: const Icon(Icons.open_in_new),
-          label: Text(L.t('View Listing', 'Xem tin rao')),
-        ),
-      ),
     ];
   }
 }

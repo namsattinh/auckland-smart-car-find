@@ -632,7 +632,7 @@ void main() {
     expect(find.text('Fuel: Hybrid'), findsOneWidget);
     expect(find.text('Price: NZD \$28,745 (advertised; incl. on-road costs)'), findsOneWidget);
     expect(find.text('Score 72/100 · evidence 85% complete'), findsNothing); // compact card: details behind "+"
-    expect(find.byKey(const Key('view-1')), findsNothing);
+    expect(find.text('View Listing'), findsNothing); // the name opens the listing (owner 2026-12-09)
     await expandAll(t);
     expect(find.text('Score 72/100 · evidence 85% complete'), findsOneWidget);
     expect(find.textContaining('Last check: 2026-12-02 07:40'), findsOneWidget);
@@ -1996,7 +1996,7 @@ void main() {
 
 Checkbox tester(WidgetTester t, Key k) => t.widget<Checkbox>(find.byKey(k).first);
 
-/// Owner 2026-12-09: car cards are compact; the "+" shows the details (status, score, open items, View Listing).
+/// Owner 2026-12-09: car cards are compact; the "+" shows the details (status, score, open items).
 Future<void> expandAll(WidgetTester t) async {
   final keys = [
     for (final e

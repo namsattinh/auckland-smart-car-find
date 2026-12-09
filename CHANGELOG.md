@@ -1,5 +1,8 @@
 # Changelog
 
+## v3.10.1 — 2026-12-09 (web + APK)
+- Tapping a car's name opens its listing (owner request); the "View Listing" button inside the "+" details is gone.
+
 ## v3.10.0 — 2026-12-09 (server + web + APK; the APK also carries the v3.9.0 app changes)
 - Exterior colour filter (owner request): the Cars-tab filter has "Exterior colour" with **Include** / **Exclude**
   and a checkbox list of 7 basic colours (Black, White, Grey/Silver, Red, Blue, Green, Brown/Beige/Gold); Include
