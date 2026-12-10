@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'added_cars.dart';
 import 'l10n.dart';
 
 /// Thrown for any API problem; [message] is safe to show to the user.
@@ -771,6 +772,13 @@ class ApiClient {
       ShortlistInfo.fromJson((await _send('GET', '/shortlist')) as Map<String, dynamic>);
   Future<void> addToShortlist(int id) async => _send('PUT', '/shortlist/$id');
   Future<void> removeFromShortlist(int id) async => _send('DELETE', '/shortlist/$id');
+  Future<List<AddedCar>> addedCars() async {
+    final d = (await _send('GET', '/imports')) as Map<String, dynamic>;
+    return ((d['imports'] ?? []) as List).map((e) => AddedCar.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<void> addCar(Map<String, dynamic> body) async => _send('POST', '/imports', body);
+  Future<void> deleteAddedCar(int id) async => _send('DELETE', '/imports/$id');
   Future<CarsResponse> cars() async => CarsResponse.fromJson((await _send('GET', '/cars')) as Map<String, dynamic>);
   Future<AppSettings> settings() async =>
       AppSettings.fromJson((await _send('GET', '/settings')) as Map<String, dynamic>);

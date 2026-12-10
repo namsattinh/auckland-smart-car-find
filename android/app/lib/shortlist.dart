@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'added_cars.dart';
 import 'api.dart';
 import 'cars_tab.dart';
 import 'l10n.dart';
+import 'storage.dart';
 
 /// Shortlist (owner request 2026-12-07): the viewer ticks a car in the results and it is kept in the Shortlist tab.
 /// The list lives on the server, so the web and the Android app share it; the server re-checks these cars regularly.
@@ -380,6 +382,8 @@ class _ShortlistTabState extends State<ShortlistTab> {
               ),
             ),
           ],
+          // owner 2026-12-10 "Thêm xe": cars found elsewhere, typed in by the owner (enrolled phone only)
+          if (!webMode) AddedCarsSection(api: widget.api, launcher: widget.launcher),
         ],
       ),
     );

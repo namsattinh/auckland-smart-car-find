@@ -68,6 +68,8 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   box): cars first seen more than N days ago (default 30) are hidden from every list and the e-mail even if still
   advertised; Shortlisted cars stay (`exclusions.keep`, kv `listing_max_age_days`).
 - **Compact cards** (owner 2026-12-09, v3.9.0): car cards show name, year, km, fuel, price, source; "+" shows the rest; tapping the name opens the listing (v3.10.1).
+- **Add car** (owner 2026-12-10, v3.12.0; VI "Thêm xe"): Shortlist tab, Android only — owner-typed cars (e.g. Facebook
+  Marketplace) via `/api/v1/imports`, listed under "Added by you"; Facebook/Trade Me links are never fetched.
 - **Copyable text** (owner 2026-12-07, v3.6.5): the tabs are wrapped in `SelectionArea` (long-press on Android, drag on the web).
 - **Trade Me:** only via the owner's own saved-search alert e-mails read over IMAP from a dedicated Gmail
   (`providers/trademe_email.py`, `acf-admin set-trademe-mail`); never request trademe.co.nz; such listings are at

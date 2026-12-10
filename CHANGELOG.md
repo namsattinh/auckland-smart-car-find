@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.12.0 — 2026-12-10 (web + APK)
+- "Add car" (owner request; VI "Thêm xe") in the Shortlist tab of the Android app: paste the link of a car seen
+  elsewhere (e.g. Facebook Marketplace) with the details you saw; it is listed under "Added by you" with Delete
+  (asks Yes/No). Uses the existing `/api/v1/imports`: other sites are never fetched; a link on a permitted dealer
+  site is checked through that source. Added cars never enter the other lists or the e-mail. Hidden on the web
+  (admin function of the enrolled phone).
+
 ## v3.11.0 — 2026-12-10 (server only)
 - New source: GVI Genuine Vehicle Imports (www.gvi.kiwi, Penrose), a MotorCentral dealer site read with the existing
   parser (robots.txt allows everything; no terms of use). Owner request.

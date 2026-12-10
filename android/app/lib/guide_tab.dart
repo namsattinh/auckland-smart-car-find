@@ -452,6 +452,18 @@ class _GuideTabState extends State<GuideTab> {
                   'liệu, giá và nguồn; nhấn + để xem phần còn lại; nhấn vào tên xe để mở tin rao.',
             ),
           ),
+          p(
+            L.t(
+              'Add car (Shortlist tab, Android app only): for a car seen elsewhere, e.g. Facebook Marketplace, paste '
+                  'the link and the details you saw. The app never opens Facebook or Trade Me itself; a link to a '
+                  'dealer website the app already searches is checked there. Added cars stay in "Added by you" only, '
+                  'not in the other lists or the e-mail.',
+              'Thêm xe (tab Xe đã chọn, chỉ trên app Android): với xe bạn thấy ở nơi khác, ví dụ Facebook Marketplace, '
+                  'dán link và thông tin bạn thấy. App không bao giờ tự mở Facebook hay Trade Me; link của đại lý mà '
+                  'app đã tìm thì được kiểm tra trên website đó. Xe tự thêm chỉ nằm ở mục "Xe tự thêm", không vào các '
+                  'danh sách khác hay email.',
+            ),
+          ),
 
           h(L.t('Daily email', 'Email hằng ngày')),
           p(

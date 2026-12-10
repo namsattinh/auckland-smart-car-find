@@ -176,6 +176,7 @@ class FakeServer {
   ];
   String? latestApp = '3.3.2';
   final shortlisted = <int>{}; // v3.6.0 Shortlist (server-side)
+  final imports = <Map<String, dynamic>>[]; // v3.12.0 "Add car" (owner-entered cars)
   final shortlistGone = <int>{};
   final excluded = <String>[]; // v3.8.0 My Search "Exclude" (server-side)
   int listingDays = 30; // v3.9.0 listing limit
@@ -222,6 +223,11 @@ class FakeServer {
       final b = Map<String, dynamic>.from(jsonDecode(req.body) as Map)..['id'] = id;
       searches = [for (final x in searches) x['id'] == id ? b : x];
       return http.Response(jsonEncode({'search': b, 'job': job()}), 200);
+    }
+    final imm = RegExp(r'^/imports/(\d+)$').firstMatch(path);
+    if (imm != null && req.method == 'DELETE') {
+      imports.removeWhere((x) => x['id'] == int.parse(imm.group(1)!));
+      return http.Response(jsonEncode({'deleted': int.parse(imm.group(1)!)}), 200);
     }
     final slm = RegExp(r'^/shortlist/(\d+)$').firstMatch(path);
     if (slm != null) {
@@ -364,6 +370,13 @@ class FakeServer {
       case 'PUT /listing-limit':
         listingDays = (jsonDecode(req.body) as Map)['days'] as int;
         return http.Response(jsonEncode({'days': listingDays, 'default': 30, 'max': 3650, 'hidden': 2}), 200);
+      case 'GET /imports':
+        return http.Response(jsonEncode({'imports': imports.reversed.toList()}), 200);
+      case 'POST /imports':
+        final b = Map<String, dynamic>.from(jsonDecode(req.body) as Map);
+        final url = b.remove('url');
+        imports.add({'id': imports.length + 1, 'url': url, 'status': 'unverifiable_source', 'details': b});
+        return http.Response(jsonEncode(imports.last), 201);
       case 'GET /exclusions':
         return http.Response(jsonEncode(exclusionsJson()), 200);
       case 'POST /exclusions':
@@ -1816,6 +1829,69 @@ void main() {
     expect(s.listingDays, 14);
     expect(find.textContaining('more than 14 days ago are hidden (2 now)'), findsOneWidget);
     expect(s.requests.where((r) => r.url.path.endsWith('/cars')).length, greaterThan(carsBefore)); // lists reload
+  });
+
+  testWidgets('Shortlist: Add car stores a car typed in by the owner; its name opens the link; Delete asks first', (
+    t,
+  ) async {
+    tall(t);
+    final s = FakeServer();
+    final launcher = FakeLauncher();
+    await t.pumpWidget(appWith(s, await signedIn(), launcher));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('tab-shortlist')));
+    await t.pumpAndSettle();
+    expect(find.text('Added by you (0)'), findsOneWidget);
+    await t.tap(find.byKey(const Key('add-car')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('add-url')), 'not a link');
+    await t.tap(find.byKey(const Key('add-save')));
+    await t.pumpAndSettle();
+    expect(find.text('Paste a link starting with https://'), findsOneWidget);
+    expect(s.imports, isEmpty);
+    await t.enterText(find.byKey(const Key('add-url')), 'https://www.facebook.com/marketplace/item/123456');
+    await t.enterText(find.byKey(const Key('add-title')), 'Toyota Prius Hybrid');
+    await t.enterText(find.byKey(const Key('add-year')), '2018');
+    await t.enterText(find.byKey(const Key('add-km')), '85,000');
+    await t.enterText(find.byKey(const Key('add-price')), '\$19,500');
+    await t.tap(find.byKey(const Key('add-save')));
+    await t.pumpAndSettle();
+    expect(s.imports.single['details'], {
+      'title': 'Toyota Prius Hybrid',
+      'year': 2018,
+      'odometer_km': 85000,
+      'price_nzd': 19500,
+    });
+    expect(find.text('Added by you (1)'), findsOneWidget);
+    expect(find.text('Toyota Prius Hybrid'), findsOneWidget);
+    expect(find.text('Source: facebook.com'), findsOneWidget);
+    expect(find.text('Entered by you, not checked'), findsOneWidget);
+    await t.tap(find.byKey(const Key('added-open-1')));
+    await t.pumpAndSettle();
+    expect(launcher.opened, ['https://www.facebook.com/marketplace/item/123456']);
+    await t.tap(find.byKey(const Key('added-del-1')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('added-del-no')));
+    await t.pumpAndSettle();
+    expect(s.imports, hasLength(1));
+    await t.tap(find.byKey(const Key('added-del-1')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('added-del-yes')));
+    await t.pumpAndSettle();
+    expect(s.imports, isEmpty);
+    expect(find.text('Added by you (0)'), findsOneWidget);
+  });
+
+  testWidgets('web version: the Shortlist has no Add car (an admin function of the phone)', (t) async {
+    webMode = true;
+    addTearDown(() => webMode = false);
+    final s = FakeServer()..publicWeb = true;
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('tab-shortlist')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('sl-empty')), findsOneWidget);
+    expect(find.byKey(const Key('add-car')), findsNothing);
   });
 
   testWidgets('Shortlist: empty state explains how to add cars', (t) async {
