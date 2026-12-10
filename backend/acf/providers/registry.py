@@ -163,6 +163,16 @@ UNAVAILABLE: list[UnavailableSource] = [
         "No reachable NZ used-vehicle listing found (genesis.com/nz/en returned 404; genesis.co.nz did not resolve).",
         f"connection attempts {CHECKED}",
     ),
+    UnavailableSource(
+        "winger",
+        "Winger Motors (Auckland dealer group)",
+        "https://winger.co.nz",
+        "unavailable",
+        "Every page, including robots.txt-allowed vehicle pages and the sitemap, answers automated clients with a "
+        "Cloudflare bot challenge (HTTP 403, cf-mitigated: challenge); bot protection is never bypassed. Winger cars "
+        "advertised on Trade Me can arrive through the owner's Trade Me saved-search alerts.",
+        "winger.co.nz home page and sitemap_index.xml (checked 2026-12-10, owner request)",
+    ),
 ]
 
 
