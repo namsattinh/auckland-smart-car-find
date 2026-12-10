@@ -87,7 +87,7 @@ class Settings:
     providers_enabled: str = field(
         default_factory=lambda: _env(
             "ACF_PROVIDERS",
-            "twocheapcars,hyundainz,andrewsimms,southernautos,easyauto123,ajmotors,infinitycars,pearcebrothers,nzcheapcars,bestdeal0800,autozone,thegarage,carsconnect,alexandermotors,luxxio",
+            "twocheapcars,hyundainz,andrewsimms,southernautos,easyauto123,ajmotors,infinitycars,pearcebrothers,nzcheapcars,bestdeal0800,autozone,thegarage,carsconnect,alexandermotors,luxxio,gvi",
         )
     )  # type: ignore[arg-type]
     # Trade Me saved-search alert e-mails (dedicated Gmail mailbox, IMAP, read-only). Password is a secret: acf.env only.

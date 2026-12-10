@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.11.0 — 2026-12-10 (server only)
+- New source: GVI Genuine Vehicle Imports (www.gvi.kiwi, Penrose), a MotorCentral dealer site read with the existing
+  parser (robots.txt allows everything; no terms of use). Owner request.
+
 ## v3.10.2 — 2026-12-09 (web + APK)
 - Ticking a car's Shortlist box asks "Move to Shortlist?" with Yes / No (owner request); the car moves only on Yes.
   Applies wherever the box is shown (Cars, My Search, Trade Me cars without a price).

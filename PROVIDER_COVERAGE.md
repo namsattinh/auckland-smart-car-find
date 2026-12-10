@@ -59,7 +59,7 @@ _Re-verified 2026-12-03: AutoTrader NZ (browser-only personal-use terms), Toyota
 | Ford NZ | — | **Unavailable** | — | HTTP 403 (bot protection) — never bypassed. |
 | Enterprise Cars (enterprisecars.co.nz) | — | **Not used** (checked 2026-12-03) | — | robots.txt disallows the ClaudeBot / anthropic-ai user agents; respected. |
 | 13Autos (New Lynn) | — | Candidate (checked 2026-12-03) | — | Autostock platform, robots.txt allows all; stock is mostly older than the 2016 default; not implemented yet. |
-| GVI (EV specialist) | — | Candidate (checked 2026-12-03) | — | Mostly battery-electric stock (outside the default HEV/PHEV filter); not implemented. |
+| GVI Genuine Vehicle Imports (www.gvi.kiwi, Penrose) | MotorCentral template (same parser) | **Working (added 2026-12-10, owner request)** | None / $0 | robots.txt (checked 2026-12-10): `User-agent: * / Disallow:` (everything allowed); no website terms of use published (sitemap has about-us, contact, finance, service pages only). Live check 2026-12-10: 226 cars from 2016, hybrids parsed with price, ORC, km, colour, engine and the Penrose yard address. |
 
 Machine-readable copy: `GET /api/v1/providers` (from `backend/acf/providers/registry.py`).
 

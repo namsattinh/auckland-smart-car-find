@@ -176,6 +176,7 @@ def test_registry_defaults_and_disable():
     assert motorcentral.DEALER_IDS <= set(ids)
     legacy = [x.id for x in build_providers(Settings(providers_enabled="twocheapcars,hyundainz,andrewsimms"))]
     assert motorcentral.DEALER_IDS <= set(legacy)
+    assert "gvi" in legacy and "gvi" in ids  # added 2026-12-10, enabled on the VM without an env change
     off = [x.id for x in build_providers(Settings(providers_enabled="twocheapcars,hyundainz,andrewsimms,-ajmotors"))]
     assert "ajmotors" not in off and "nzcheapcars" in off
     assert [x.id for x in build_providers(Settings(providers_enabled="nzcheapcars"))] == [NZ.id]

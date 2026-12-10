@@ -81,6 +81,12 @@ DEALERS: tuple[Dealer, ...] = (
         "Used cars (no stock listed on 2026-12-06).",
     ),
     Dealer("luxxio", "Luxxio Vehicles (Wairau Valley)", "www.luxxiovehicles.co.nz", "Mid-range and premium cars, about 170."),
+    Dealer(
+        "gvi",
+        "GVI Genuine Vehicle Imports (Penrose)",
+        "www.gvi.kiwi",
+        "Japanese imports incl. many hybrids and EVs, about 230 cars from 2016 (owner request 2026-12-10).",
+    ),
 )
 DEALER_IDS = frozenset(d.id for d in DEALERS)
 
