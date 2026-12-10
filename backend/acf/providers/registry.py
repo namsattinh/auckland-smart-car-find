@@ -96,7 +96,7 @@ UNAVAILABLE: list[UnavailableSource] = [
     ),
     UnavailableSource(
         "toyotanz",
-        "Toyota NZ used vehicles (incl. Auckland Toyota dealers)",
+        "Toyota NZ used vehicles (incl. Auckland Toyota dealers, East & South Toyota)",
         "https://www.toyota.co.nz/used-vehicles/",
         "unavailable",
         "Legal terms: you agree not to 'use a harvesting bot, robot, spider, scraper, or other unauthorised automated means "
@@ -121,7 +121,7 @@ UNAVAILABLE: list[UnavailableSource] = [
     ),
     UnavailableSource(
         "giltrap",
-        "Giltrap group (incl. Kia North Shore)",
+        "Giltrap group (incl. Kia North Shore, giltrapkia.co.nz -> kia.co.nz)",
         "https://www.giltrap.com",
         "unavailable",
         "Terms of use: you must not 'use any data gathering and extraction tools or software to extract information from the "
@@ -130,7 +130,7 @@ UNAVAILABLE: list[UnavailableSource] = [
     ),
     UnavailableSource(
         "ingham",
-        "Ingham Driven (incl. Auckland Kia/Hyundai branches)",
+        "Ingham Driven (incl. Ingham North Shore and Auckland Kia/Hyundai branches)",
         "https://www.inghamdriven.nz",
         "unavailable",
         "Terms: 'No other use, including reproducing, adapting, distributing, storing ... any material appearing on this Site "
@@ -162,6 +162,16 @@ UNAVAILABLE: list[UnavailableSource] = [
         "unavailable",
         "No reachable NZ used-vehicle listing found (genesis.com/nz/en returned 404; genesis.co.nz did not resolve).",
         f"connection attempts {CHECKED}",
+    ),
+    UnavailableSource(
+        "onlycars",
+        "OnlyCars NZ (onlycars.co.nz marketplace)",
+        "https://www.onlycars.co.nz",
+        "unavailable",
+        "Terms and conditions: you must not 'use any robot, spider or other automatic device, process or means to access "
+        "the Site for any purpose, including monitoring or copying any of the material on the Site' without prior written "
+        "consent; robots.txt also disallows ClaudeBot.",
+        "onlycars.co.nz/terms-and-conditions and robots.txt (read 2026-12-10, owner request)",
     ),
     UnavailableSource(
         "winger",
