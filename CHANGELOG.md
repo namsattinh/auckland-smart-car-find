@@ -1,5 +1,8 @@
 # Changelog
 
+## v3.12.1 — 2026-12-10 (server only)
+- Source list: the Winger Motors note added in 3.12.0 removed again (owner request).
+
 ## v3.12.0 — 2026-12-10 (web + APK)
 - "Add car" (owner request; VI "Thêm xe") in the Shortlist tab of the Android app: paste the link of a car seen
   elsewhere (e.g. Facebook Marketplace) with the details you saw; it is listed under "Added by you" with Delete
