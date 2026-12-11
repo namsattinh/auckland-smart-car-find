@@ -75,3 +75,6 @@ successful full search (`pipeline.last_full_search_started`); the app shows thos
   `ACF_SOURCE_FINDER_MAX_CHECKS`, default 10 sites; one site at a time at the polite rate). Added sources join the
   worker's provider list at once and are loaded from `auto_sources` at start-up. Disabled with `ACF_SOURCE_FINDER=false`
   or when automatic delivery is off.
+- Per-source time budget (v3.16.1): detail pages per source and run = min(`ACF_MAX_DETAIL_PAGES`,
+  `ACF_SOURCE_TIME_BUDGET_S` / the site's request interval). A 20 s robots.txt Crawl-delay gives 60 pages per run;
+  the rest stay "new" and are fetched by the next runs (logged as deferred).

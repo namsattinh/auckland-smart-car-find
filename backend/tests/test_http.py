@@ -102,3 +102,16 @@ def test_network_error_is_reported_not_raised():
     c = PoliteClient(HOSTS, user_agent="t", transport=httpx.MockTransport(h), min_interval_s=0)
     r = c.get("https://www.example.co.nz/a")
     assert r.network_error and r.status is None
+
+
+def test_interval_follows_crawl_delay_capped_at_30s():
+    pages = {"/robots.txt": "User-agent: *\nCrawl-delay: 20\n"}
+    t = httpx.MockTransport(lambda r: httpx.Response(200, text=pages.get(r.url.path, "ok")))
+    c = PoliteClient({"slow.example"}, user_agent="t", transport=t, sleep=lambda s: None, min_interval_s=3)
+    assert c.interval("slow.example") == 3  # robots.txt not read yet
+    c.get("https://slow.example/a")
+    assert c.interval("slow.example") == 20
+    pages["/robots.txt"] = "User-agent: *\nCrawl-delay: 120\n"
+    c2 = PoliteClient({"slower.example"}, user_agent="t", transport=t, sleep=lambda s: None)
+    c2.get("https://slower.example/a")
+    assert c2.interval("slower.example") == 30

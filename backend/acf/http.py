@@ -150,11 +150,16 @@ class PoliteClient:
     def close(self) -> None:
         self.client.close()
 
-    def _throttle(self, host: str) -> None:
+    def interval(self, host: str) -> float:
+        """Seconds between two requests to this host (our minimum, or the site's Crawl-delay, at most 30 s)."""
         delay = self.min_interval
-        rb = self._robots.get(host)
+        rb = self._robots.get(host.lower())
         if rb and rb.crawl_delay:
             delay = max(delay, min(rb.crawl_delay, 30.0))
+        return delay
+
+    def _throttle(self, host: str) -> None:
+        delay = self.interval(host)
         last = self._last.get(host)
         if last is not None:
             wait = delay - (self._clock() - last)

@@ -6,6 +6,9 @@
   approximate distance (`acf/areas.py`, `/about` `source_areas`). On the web and in the 3.16.1 APK.
 - 1 more Auckland dealer: Motor Brothers (Manukau, about 90 cars from 2016; JSON-LD `/stock` platform, UUID car ids).
 - Test: every enabled source has a known Auckland yard suburb.
+- Daily search time per source: a site whose robots.txt asks for a long Crawl-delay (e.g. 20 s) gets at most
+  `ACF_SOURCE_TIME_BUDGET_S` (default 1,200 s) of detail pages per run (60 pages at 20 s); the rest are fetched by the
+  next runs. The first daily search after three such dealers were added took hours and held up the e-mail.
 - Source health (owner request): a source that fails 3 daily searches in a row is retired - left out of the daily
   search and the Guide - and re-tried once a week inside the daily search; one good run brings it back. Nothing is
   deleted (`acf/sourcehealth.py`, migration 0014).

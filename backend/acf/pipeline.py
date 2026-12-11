@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime, timedelta
 from importlib import resources
+from urllib.parse import urlsplit
 
 from acf import db, dedup, equipment, exclusions, filters, knowledge, learning, matching
 from acf.config import Settings
@@ -782,8 +783,15 @@ def run_collection(
         try:
             refs = p.discover(client)
             prog.source(p.id, discovered=len(refs))
+            iv = getattr(client, "interval", None)
+            interval = iv(urlsplit(p.base_url).hostname or "") if iv and getattr(p, "base_url", None) else 0.0
         finally:
             client.close()
+        # a site asking for a long Crawl-delay gets fewer detail pages per run, so one slow site never holds up the
+        # daily search (and the e-mail) for hours; the rest are fetched by the next runs
+        bound = s.max_detail_pages_per_run
+        if interval > 0:
+            bound = max(1, min(bound, int(s.source_time_budget_s // interval)))
         known_rows = {
             r["source_listing_id"]: r
             for r in c.execute(
@@ -819,16 +827,12 @@ def run_collection(
                 todo.append(ListingRef(sid, r["url"]))
         # Batch bound (memory/time on the 1 GB VM), not a filter: listings over the bound stay "new" and are fetched by
         # the next run; the number deferred is recorded so nothing is silently dropped.
-        deferred = max(0, len(todo) - s.max_detail_pages_per_run)
+        deferred = max(0, len(todo) - bound)
         prog.source(p.id, skipped_unchanged=len(skipped), deferred=deferred)
         if deferred:
             with db.tx(c):
-                db.event(
-                    c,
-                    "collection",
-                    f"{p.id}: {deferred} listing(s) deferred to the next run (batch bound {s.max_detail_pages_per_run})",
-                )
-        return todo[: s.max_detail_pages_per_run]
+                db.event(c, "collection", f"{p.id}: {deferred} listing(s) deferred to the next run (batch bound {bound})")
+        return todo[:bound]
 
     results, errors = _run_sources(conn, s, providers, run_id, now_fn, prog, plan)
     with db.tx(conn):
