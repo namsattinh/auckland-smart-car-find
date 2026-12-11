@@ -1,5 +1,8 @@
 # Changelog
 
+## v3.16.4 — 2026-12-12 (server + web + APK, owner approved)
+- APK with the new list order of v3.16.3 (new → cheapest vs market → name A–Z → newest year → lowest price).
+
 ## v3.16.3 — 2026-12-12 (server + web; Android from the next APK)
 - New list order (owner request), in Cars, My Search and Shortlist: new cars first, then the cheapest compared with
   the market (lowest price-vs-market %, cars without a comparison after those with one), then name A–Z, newest year,
