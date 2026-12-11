@@ -232,3 +232,13 @@ When an advert does not state the engine size or the seat count, the server fill
    turns it into `conflict` and it is no longer used. Equipment (ACC, BSM, AEB, touchscreen) is never learned this way
    because it varies per grade and per car; it needs the car's own advert or exact-variant knowledge.
 The diagnostic `acf gaps` (deploy workflow action `gaps`) reports the learned/conflict counts.
+
+## Price vs the market (owner request 2026-12-11, v3.16.0)
+Informational only: it never changes a car's level, the lists or the e-mail. For each car the app shows
+`market_pct = round((advertised price − median) / median × 100)`, where the median is taken over the advertised prices
+of **similar cars currently held on the server** (every source, still advertised, whether or not they pass the owner's
+filter): same make and model (case/punctuation-insensitive), same fuel type (petrol, diesel, hybrid, plug-in hybrid,
+electric), model year within ±1 and odometer within ±30,000 km. Each physical vehicle counts once (cross-listed
+duplicates share a vehicle id) and a car is never compared with itself. Fewer than 3 similar cars, or no price,
+year or odometer ⇒ `None`, and nothing is shown. ORC is never added or subtracted. Defaults in `acf/market.py`
+(`YEAR_WINDOW`, `KM_WINDOW`, `MIN_COMPARABLES`); tests in `tests/test_market.py`.

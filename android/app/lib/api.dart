@@ -43,6 +43,9 @@ class Car {
     this.availability,
     this.lastCheckedLocal,
     this.isNew = false,
+    this.marketPct,
+    this.marketMedianNzd,
+    this.marketCount = 0,
   });
   final int id;
   final String name;
@@ -69,6 +72,11 @@ class Car {
   final String? availability; // Shortlist only: active | gone | unverified
   final String? lastCheckedLocal;
   final bool isNew; // first seen in the latest daily search: shown in blue
+  // owner 2026-12-11: % above (+) or below (-) the median advertised price of similar cars held on the server;
+  // null when fewer than 3 similar cars (never guessed)
+  final int? marketPct;
+  final int? marketMedianNzd;
+  final int marketCount;
 
   factory Car.fromJson(Map<String, dynamic> j) => Car(
     id: j['id'] as int,
@@ -96,12 +104,15 @@ class Car {
     availability: j['availability'] as String?,
     lastCheckedLocal: j['last_checked_local'] as String?,
     isNew: (j['is_new'] ?? false) as bool,
+    marketPct: j['market_pct'] as int?,
+    marketMedianNzd: j['market_median_nzd'] as int?,
+    marketCount: (j['market_count'] ?? 0) as int,
   );
 
   /// Everything the card shows; used to skip rebuilding cards that did not change.
   String get signature =>
       '$id|$name|$year|$odometerKm|$fuel|$priceNzd|$priceIncludesOrc|$orcNzd|$classification|'
-      '${uncertainties.join(',')}|$score|$completeness|${sourceName ?? source}|${matchedSearches.join(',')}|$status|$statusReason|$isNew';
+      '${uncertainties.join(',')}|$score|$completeness|${sourceName ?? source}|${matchedSearches.join(',')}|$status|$statusReason|$isNew|$marketPct|$marketCount';
 }
 
 /// Owner 2026-12-09: a car name on the My Search "Exclude" list; every car with that name is hidden everywhere.
@@ -954,4 +965,28 @@ class MissingPrice {
 bool isSafeListingUrl(String url) {
   final u = Uri.tryParse(url);
   return u != null && u.scheme == 'https' && u.host.isNotEmpty;
+}
+
+/// Price vs the market (owner 2026-12-11), e.g. "12% cheaper than 8 similar cars (median $21,990)".
+String? formatMarket(Car c) {
+  final p = c.marketPct;
+  if (p == null || c.marketMedianNzd == null) return null;
+  final n = c.marketCount;
+  final med = formatNzd(c.marketMedianNzd!);
+  if (p.abs() <= 2) {
+    return L.t(
+      'About market price ($n similar cars, median $med)',
+      'Ngang giá thị trường ($n xe tương tự, giá giữa $med)',
+    );
+  }
+  if (p < 0) {
+    return L.t(
+      '${-p}% cheaper than market ($n similar cars, median $med)',
+      'Rẻ hơn thị trường ${-p}% ($n xe tương tự, giá giữa $med)',
+    );
+  }
+  return L.t(
+    '$p% dearer than market ($n similar cars, median $med)',
+    'Mắc hơn thị trường $p% ($n xe tương tự, giá giữa $med)',
+  );
 }

@@ -462,6 +462,7 @@ def test_shortlist_tick_keep_and_recheck(settings, client, token):
     cars = client.get("/api/v1/cars").json()
     shown = cars["cars"] + cars["potential"]
     assert shown and not any(x["shortlisted"] for x in shown)
+    assert all(x["market_pct"] is None and x["market_count"] == 0 for x in shown)  # 1 similar car: too few to compare
     cid = shown[0]["id"]
     assert client.put(f"/api/v1/shortlist/{cid}").json() == {"listing_id": cid, "shortlisted": True, "added": True}
     assert client.put(f"/api/v1/shortlist/{cid}").json()["added"] is False  # ticking twice keeps one entry
@@ -470,6 +471,7 @@ def test_shortlist_tick_keep_and_recheck(settings, client, token):
     assert {x["id"]: x["shortlisted"] for x in again["cars"] + again["potential"]}[cid] is True
     sl = client.get("/api/v1/shortlist").json()
     assert sl["total"] == 1 and sl["items"][0]["id"] == cid and sl["items"][0]["availability"] == "active"
+    assert "market_pct" in sl["items"][0]
     # the daily re-check finds the car sold: it leaves the shortlist (owner 2026-12-09)
     c = db.connect(settings.db_path)
     src_id = c.execute("SELECT source_listing_id FROM vehicle_listings WHERE id=?", (cid,)).fetchone()[0]

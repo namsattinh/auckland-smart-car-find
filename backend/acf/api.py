@@ -22,7 +22,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from acf import __version__, auth, db, exclusions, filters, imports, knowledge, mysearch, pipeline, shortlist, timeutil
+from acf import __version__, auth, db, exclusions, filters, imports, knowledge, market, mysearch, pipeline, shortlist, timeutil
 from acf import colour as colour_mod
 from acf.config import Settings, get_settings
 from acf.providers.registry import UNAVAILABLE, build_providers
@@ -170,8 +170,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         xff = request.headers.get("x-forwarded-for", "")
         return xff.split(",")[-1].strip() if xff else (request.client.host if request.client else "?")
 
-    def _shown(car: dict, dev: int | None) -> dict:
-        """Trade Me click-tracking links stay private (authenticated, user-click only): hidden from public visitors."""
+    def _shown(car: dict, dev: int | None, mk: dict | None = None) -> dict:
+        """Trade Me click-tracking links stay private (authenticated, user-click only): hidden from public visitors.
+        With ``mk`` (acf.market.reference) the price-vs-market note is added (owner 2026-12-11)."""
+        if mk is not None and car.get("id") is not None:
+            car = car | market.note(mk, car["id"])
         if dev is None and car.get("url"):
             try:
                 host = (urlsplit(car["url"]).hostname or "").lower()
@@ -278,6 +281,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         picked = shortlist.ids(conn)
         since = pipeline.last_full_search_started(conn)  # first seen in the latest daily search -> "new" (blue)
+        mk = market.reference(conn, include_syn)
 
         def public_car(row: dict) -> dict:
             extra = {
@@ -285,7 +289,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "shortlisted": row["id"] in picked,
                 "is_new": bool(since and row.get("first_seen_at") and row["first_seen_at"] >= since),
             }
-            return _shown(pipeline.car_public(row) | extra, dev)
+            return _shown(pipeline.car_public(row) | extra, dev, mk)
 
         last_ok = conn.execute(
             "SELECT finished_at FROM collection_runs WHERE status IN ('succeeded','partial') ORDER BY id DESC LIMIT 1"
@@ -553,8 +557,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rows = mysearch.matches(conn, s, db.utcnow(), include_synthetic=include_syn)
         picked = shortlist.ids(conn)
         since = pipeline.last_full_search_started(conn)
+        mk = market.reference(conn, include_syn)
         items = [
-            _shown(pipeline.car_public(r), dev)
+            _shown(pipeline.car_public(r), dev, mk)
             | {
                 "matched_searches": r["matched_searches"],
                 "shortlisted": r["id"] in picked,
@@ -567,7 +572,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # ---- Shortlist (owner 2026-12-07): ticked cars, shared by web and app, re-checked regularly ----------------
     @app.get("/api/v1/shortlist")
     def shortlist_get(dev: Viewer, conn: Conn):
-        items = [_shown(c, dev) for c in shortlist.items(conn, include_synthetic=include_syn)]
+        mk = market.reference(conn, include_syn)
+        items = [_shown(c, dev, mk) for c in shortlist.items(conn, include_synthetic=include_syn)]
         last = db.kv_get(conn, "shortlist_last_check")
         return {
             "items": items,

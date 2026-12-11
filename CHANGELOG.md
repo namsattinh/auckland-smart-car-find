@@ -1,6 +1,11 @@
 # Changelog
 
-## v3.16.0 — 2026-12-11 (server only)
+## v3.16.0 — 2026-12-11 (server + web; APK not yet released)
+- Price vs the market (owner request): each car card shows how many percent its advertised price is below or above
+  the median advertised price of similar cars held on the server (same make, model and fuel type, model year ±1,
+  odometer ±30,000 km, each physical car once, at least 3 similar cars; otherwise nothing is shown). Green =
+  cheaper, red = dearer, "about market price" within ±2 %. `acf/market.py`; fields `market_pct`,
+  `market_median_nzd`, `market_count` on every car list. Visible on the web now; on Android from the next APK.
 - More Auckland dealers on two further dealer-website platforms (`providers/dealerplatforms.py`): Autostock sites
   GM Car Wholesalers, Best Cars 4 U, Motor Mates, Esteem Cars, 13 Autos, Ute Direct; PHP "vehicle-detail" sites
   Osaka Carz, G Class Motors, Automax Cars, NZ Auto Hub, Silver Fern Autos. A POA car is never shown without a price; a removed car (empty page) is read as gone.

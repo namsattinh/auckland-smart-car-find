@@ -1237,6 +1237,16 @@ class _CarCardState extends State<CarCard> {
             Text(L.t('Odometer: ', 'Số km: ') + formatKm(c.odometerKm)),
             Text(L.t('Fuel: ', 'Nhiên liệu: ') + (c.fuel ?? L.t('unknown', 'chưa rõ'))),
             Text(L.t('Price: ', 'Giá: ') + formatCarPrice(c)),
+            if (formatMarket(c) case final m?)
+              Text(
+                m,
+                key: Key('market-${c.id}'),
+                style: TextStyle(
+                  fontSize: 13,
+                  // cheaper = green, dearer = red, about the same = default colour
+                  color: c.marketPct! < -2 ? Colors.green.shade600 : (c.marketPct! > 2 ? Colors.red.shade400 : null),
+                ),
+              ),
             Row(
               children: [
                 Expanded(

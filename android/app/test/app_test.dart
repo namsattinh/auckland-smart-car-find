@@ -1547,6 +1547,33 @@ void main() {
     expect(find.text('Search source: Example Motors'), findsOneWidget);
   });
 
+  testWidgets('Vehicle card shows the price compared with similar cars, only when known', (t) async {
+    Car car(int id, int? pct) => Car.fromJson({
+      'id': id,
+      'name': 'Toyota Aqua',
+      'price_nzd': 18000,
+      'url': 'https://example.com/car/$id',
+      'market_pct': pct,
+      'market_median_nzd': pct == null ? null : 20000,
+      'market_count': pct == null ? 0 : 8,
+    });
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              for (final c in [car(1, -10), car(2, 7), car(3, 1), car(4, null)]) CarCard(car: c, onOpen: (_) {}),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('10% cheaper than market (8 similar cars, median NZD \$20,000)'), findsOneWidget);
+    expect(find.text('7% dearer than market (8 similar cars, median NZD \$20,000)'), findsOneWidget);
+    expect(find.text('About market price (8 similar cars, median NZD \$20,000)'), findsOneWidget);
+    expect(find.byKey(const Key('market-4')), findsNothing);
+  });
+
   testWidgets('temporarily unverifiable vehicle is labelled as still tracked, not sold', (t) async {
     final car = Car(
       id: 100,
