@@ -125,7 +125,7 @@ def test_default_settings(client, token):
     s = client.get("/api/v1/settings", headers=H(token)).json()
     assert (s["max_price_nzd"], s["delivery_time"], s["auto_enabled"], s["recipients"], s["timezone"]) == (
         35000,
-        "08:00",
+        "05:00",
         True,
         [],
         "Pacific/Auckland",

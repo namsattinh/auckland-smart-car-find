@@ -4,8 +4,16 @@ import json
 from dataclasses import replace
 from datetime import UTC, datetime
 
+import pytest
+
 from acf import db, worker
 from tests.test_email import FakeSender
+
+
+@pytest.fixture(autouse=True)
+def eight_oclock(conn):
+    """These scenarios were written for an 08:00 delivery (default 05:00 since 2026-12-11)."""
+    conn.execute("UPDATE user_settings SET delivery_time='08:00' WHERE id=1")
 
 
 def mk(conn, settings, provider, clock, sender=None):

@@ -7,7 +7,7 @@ Read first: `REQUIREMENTS.md` (owner's authoritative requirements: master prompt
 An independent application (own repo, DB, services, scheduler, credentials, APK) that finds **real, currently active,
 verified** used cars in Auckland matching the owner's requirements (default: hybrid SUV/station wagon/hatchback), shows them in
 a Flutter Android app (tabs: Cars, My Search, Settings, History, Guide) and emails the list daily at a configurable
-Pacific/Auckland time (default 08:00).
+Pacific/Auckland time (default 05:00 since 2026-12-11; was 08:00).
 It shares only the Oracle VM (and, if the owner approves, the existing HTTPS endpoint) with NASDAQ Scanner.
 
 ## Non-negotiable rules

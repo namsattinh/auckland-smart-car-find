@@ -627,7 +627,7 @@ class AboutInfo {
   int get potentialShown => (criteria['potential_shown'] ?? 10) as int;
   String get resultListPolicy =>
       (criteria['result_list_policy'] ?? 'All currently verified qualifying vehicles are shown.') as String;
-  String get deliveryTime => (criteria['delivery_time_local'] ?? '08:00') as String;
+  String get deliveryTime => (criteria['delivery_time_local'] ?? '05:00') as String;
   Map<String, dynamic> get reference => (criteria['reference_vehicle'] ?? <String, dynamic>{}) as Map<String, dynamic>;
   Map<String, dynamic> get weights => (criteria['score_weights'] ?? <String, dynamic>{}) as Map<String, dynamic>;
 
