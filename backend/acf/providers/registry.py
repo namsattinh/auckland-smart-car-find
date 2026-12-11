@@ -172,7 +172,7 @@ NEW_DEFAULT_PROVIDERS = frozenset(
 )  # added 2026-12-03/06/11
 
 
-def build_providers(settings: Settings) -> list[Provider]:
+def build_providers(settings: Settings, conn=None) -> list[Provider]:
     wanted = {p.strip() for p in settings.providers_enabled.split(",") if p.strip()}
     if LEGACY_DEFAULT_PROVIDERS <= wanted:
         # the VM env file still lists the v2 default set: providers added to the default later are enabled too
@@ -193,6 +193,11 @@ def build_providers(settings: Settings) -> list[Provider]:
     out.extend(motorcentral.build(wanted, settings.min_year))
     out.extend(jsonld.build(wanted, settings.min_year))
     out.extend(dealerplatforms.build(wanted, settings.min_year))
+    if conn is not None:  # sources the automatic source finder added (owner 2026-12-11); "-id" still disables one
+        from acf.sourcefinder import auto_providers
+
+        have = {p.id for p in out}
+        out.extend(p for p in auto_providers(conn, settings.min_year) if p.id not in have and f"-{p.id}" not in wanted)
     if settings.trademe_imap_user and settings.trademe_imap_password:
         from acf.providers.trademe_email import TradeMeEmail
 

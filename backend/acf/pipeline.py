@@ -840,6 +840,10 @@ def run_collection(
                 )
             else:
                 conn.execute("UPDATE listing_sources SET last_error=?, last_error_at=? WHERE id=?", (err, db.iso(now_fn()), p.id))
+    if kind == "scheduled":  # owner 2026-12-11: sources failing several daily searches in a row are retired
+        from acf import sourcehealth
+
+        sourcehealth.record(conn, results, now_fn())
     _finish_run(conn, s, providers, run_id, now_fn, prog, results, errors, t0, "collection")
     if progress:
         progress("Finished")

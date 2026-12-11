@@ -73,6 +73,10 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
 - **Compact cards** (owner 2026-12-09, v3.9.0): car cards show name, year, km, fuel, price, source; "+" shows the rest; tapping the name opens the listing (v3.10.1).
 - **Add car** (owner 2026-12-10, v3.12.0; VI "Thêm xe"): Shortlist tab, Android only — owner-typed cars (e.g. Facebook
   Marketplace) via `/api/v1/imports`, listed under "Added by you"; Facebook/Trade Me links are never fetched.
+- **Source health + finder** (owner 2026-12-11, v3.16.1): a source failing 3 daily searches in a row is retired (left
+  out, re-tried weekly, nothing deleted; `acf/sourcehealth.py`); after the daily e-mail the server adds permitted
+  Auckland dealers by itself from `acf/data/dealer_candidates.json` (`acf/sourcefinder.py`; same permission checks as
+  hand-added sources; no need to ask the owner). **Add candidate hosts to that file every session.**
 - **Price vs market** (owner 2026-12-11, v3.16.0): car cards show % below/above the median advertised price of
   similar cars held on the server (same make/model/fuel, year ±1, km ±30,000, ≥ 3 distinct cars, else nothing;
   `acf/market.py`, docs/MATCHING.md). Informational only: matching and e-mail are unaffected.

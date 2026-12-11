@@ -63,6 +63,10 @@ class Settings:
     max_detail_pages_per_run: int = field(default_factory=lambda: _int("ACF_MAX_DETAIL_PAGES", 400))
     # Sources (different websites) checked in parallel; each source keeps its own polite rate limit.
     max_parallel_sources: int = field(default_factory=lambda: max(1, min(4, _int("ACF_MAX_PARALLEL_SOURCES", 3))))
+    # Automatic source finder (owner 2026-12-11): after the daily e-mail, check candidate Auckland dealer sites.
+    source_finder_enabled: bool = field(default_factory=lambda: _bool("ACF_SOURCE_FINDER", True))
+    source_finder_budget_s: int = field(default_factory=lambda: _int("ACF_SOURCE_FINDER_BUDGET_S", 900))
+    source_finder_max_checks: int = field(default_factory=lambda: _int("ACF_SOURCE_FINDER_MAX_CHECKS", 10))
 
     # Scheduler
     min_lead_minutes: int = field(default_factory=lambda: _int("ACF_MIN_LEAD_MIN", 20))

@@ -411,3 +411,30 @@ def test_daily_collection_rechecks_existing_custom_search_listing(conn, settings
     run = conn.execute("SELECT status, error FROM collection_runs ORDER BY id DESC LIMIT 1").fetchone()
     assert run[0] == "succeeded", run[1]
     assert conn.execute("SELECT price_nzd FROM vehicle_listings").fetchone()[0] == 24000
+
+
+def test_source_finder_runs_once_after_the_daily_email(conn, settings, provider, clock, monkeypatch):
+    from acf import sourcefinder
+
+    calls = []
+
+    class F:
+        def __init__(self, *a, **k):
+            pass
+
+        def run(self, **k):
+            calls.append(k)
+            return []
+
+    monkeypatch.setattr(sourcefinder, "Finder", F)
+    rcpt(conn, "a@example.com")
+    w = mk(conn, settings, provider, clock)
+    w.include_synthetic = False  # the fixture provider is synthetic; production sources are not
+    clock.t = datetime(2026, 12, 1, 18, 20, tzinfo=UTC)  # 07:20: collected, e-mail not yet due
+    w.tick()
+    assert calls == []
+    clock.t = datetime(2026, 12, 1, 19, 0, tzinfo=UTC)  # 08:00: sent -> finder runs
+    w.tick()
+    clock.advance(minutes=10)
+    w.tick()
+    assert len(calls) == 1 and calls[0]["max_checks"] == settings.source_finder_max_checks

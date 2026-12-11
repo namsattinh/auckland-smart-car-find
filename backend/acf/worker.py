@@ -103,6 +103,25 @@ class Worker:
         self.sender = sender
         self.include_synthetic = any(p.synthetic for p in providers)
 
+    def find_sources(self) -> list:
+        """Owner 2026-12-11: once a day, after the daily search and e-mail, add new Auckland dealer sources by itself."""
+        from acf import sourcefinder
+
+        if self.include_synthetic or not self.s.source_finder_enabled:
+            return []
+        day = timeutil.local_date(self.now()).isoformat()
+        if sourcefinder.ran_today(self.conn, day):
+            return []
+        sourcefinder.mark_ran(self.conn, day, self.now())
+        added = sourcefinder.Finder(self.conn, self.s, self.providers, self.now).run(
+            budget_s=self.s.source_finder_budget_s, max_checks=self.s.source_finder_max_checks
+        )
+        if added:
+            self.providers.extend(added)
+            with db.tx(self.conn):
+                pipeline.sync_sources(self.conn, added)
+        return added
+
     # ---- jobs ---------------------------------------------------------------------------------
     def run_job(self, jid: str, kind: str, report_date: str | None = None) -> int | None:
         if not _claim(self.conn, jid):
@@ -127,10 +146,13 @@ class Worker:
                 )
             else:
                 started = self.now()
+                from acf import sourcehealth
+
                 run_id = pipeline.run_collection(
                     self.conn,
                     self.s,
-                    self.providers,
+                    # retired sources are left out (re-tried weekly); a manual CLI run still uses every source
+                    sourcehealth.active(self.conn, self.providers, started) if kind == "scheduled" else self.providers,
                     kind=kind,
                     report_date=report_date,
                     now_fn=self.now,
@@ -394,10 +416,16 @@ class Worker:
 
     def tick(self) -> None:
         self.process_manual()
+        status = None
         try:
-            self.tick_daily()
+            status = self.tick_daily()
         except Exception:
             log.exception("daily tick failed")
+        try:
+            if status in TERMINAL:
+                self.find_sources()
+        except Exception:
+            log.exception("source finder failed")
         try:
             self.poll_mail()
         except Exception:
@@ -410,7 +438,7 @@ def main() -> None:  # pragma: no cover - exercised on the VM
     conn = db.connect(s.db_path)
     db.migrate(conn)
     recover_after_restart(conn)
-    w = Worker(conn, s, build_providers(s))
+    w = Worker(conn, s, build_providers(s, conn))
     if pipeline.apply_new_knowledge(conn, s, w.providers, db.utcnow()):
         log.info("knowledge or rules changed: all listings re-scored with the full evaluation")
     stop = {"flag": False}

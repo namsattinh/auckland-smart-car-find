@@ -104,5 +104,12 @@ With the official Toyota and Mazda entries, the Auckland Toyota C-HR **G** (4 li
   (b) the owner obtains permission from a source with richer data (see PROJECT_HANDOVER.md → Owner actions).
 - Private-seller listings are not covered (they are mostly on Trade Me).
 
+## Automatic sources (v3.16.1)
+The server adds dealers by itself from `backend/acf/data/dealer_candidates.json` (`acf/sourcefinder.py`): each candidate
+must pass the same permission checks as a hand-added source (robots.txt permits the pages, no AI-crawler block, no bot
+challenge, terms of use say nothing about automated access, scraping or copying), run on a platform the app reads and
+show complete Auckland adverts at a known suburb. The permission basis is stored per source (`auto_sources.permission`,
+`/api/v1/sources`). Sources failing 3 daily searches in a row are retired and re-tried weekly (`acf/sourcehealth.py`).
+
 ## Adding a provider
 See CLAUDE.md → Conventions. Each provider needs a documented permission basis before it is enabled.

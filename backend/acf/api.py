@@ -718,7 +718,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "last_error",
             "last_error_at",
         )
-        sources = [{k: r.get(k) for k in keep} | {"reason": reasons.get(r["id"])} for r in rows]
+        for r in rows:  # retired after failing several daily searches in a row (owner 2026-12-11)
+            if r.get("retired_at") and r["availability"] == "working":
+                r["availability"] = "retired"
+        sources = [{k: r.get(k) for k in keep} | {"reason": reasons.get(r["id"]) or r.get("retired_reason")} for r in rows]
         tm_configured = any(p.id == "trademe_email" for p in providers)
         tm_row = next((r for r in rows if r["id"] == "trademe_email"), None)
 

@@ -65,3 +65,13 @@ cannot be re-checked (Trade Me alert e-mails) are skipped. No other periodic sho
 ## New cars (v3.6.2)
 `/cars` and `/mysearch` flag `is_new` when the listing's `first_seen_at` is at or after the start of the latest
 successful full search (`pipeline.last_full_search_started`); the app shows those cards in blue with a "NEW" badge.
+
+## Source health and source finder (v3.16.1)
+- After each daily search, `sourcehealth.record` counts consecutive failed searches per source; at 3 the source is
+  retired (`listing_sources.retired_at`) and left out of the daily search (`sourcehealth.active`), except a re-try
+  every 7 days. A successful run clears it. Manual CLI runs use every source.
+- Once per Auckland date, when the day's report is in a terminal state (sent/skipped/failed/missed), the worker runs
+  `sourcefinder.Finder.run` (budget `ACF_SOURCE_FINDER_BUDGET_S`, default 900 s; at most
+  `ACF_SOURCE_FINDER_MAX_CHECKS`, default 10 sites; one site at a time at the polite rate). Added sources join the
+  worker's provider list at once and are loaded from `auto_sources` at start-up. Disabled with `ACF_SOURCE_FINDER=false`
+  or when automatic delivery is off.

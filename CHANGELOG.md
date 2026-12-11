@@ -6,6 +6,17 @@
   approximate distance (`acf/areas.py`, `/about` `source_areas`). On the web now; on Android from the next APK.
 - 1 more Auckland dealer: Motor Brothers (Manukau, about 90 cars from 2016; JSON-LD `/stock` platform, UUID car ids).
 - Test: every enabled source has a known Auckland yard suburb.
+- Source health (owner request): a source that fails 3 daily searches in a row is retired - left out of the daily
+  search and the Guide - and re-tried once a week inside the daily search; one good run brings it back. Nothing is
+  deleted (`acf/sourcehealth.py`, migration 0014).
+- Automatic source finder (owner request: add new Auckland dealers by itself, without asking): once a day, after the
+  daily e-mail, the server checks up to 10 candidate dealer websites (`acf/data/dealer_candidates.json`, extended each
+  development session) within 15 minutes and adds each one that passes every permission check (robots.txt, no
+  AI-crawler block, no bot challenge, terms of use say nothing about automated access or copying), runs on a platform
+  the app reads (MotorCentral, Autostock, JSON-LD `/stock`), lists at least 3 cars from the minimum year and has
+  complete Auckland adverts at a known suburb. Added sources are used from the next daily search and appear in the
+  Guide under their suburb. Rejected candidates are re-checked after 30 days (`acf/sourcefinder.py`;
+  `ACF_SOURCE_FINDER`, `ACF_SOURCE_FINDER_BUDGET_S`, `ACF_SOURCE_FINDER_MAX_CHECKS`).
 
 ## v3.16.0 — 2026-12-11 (server + web + APK, owner approved)
 - Daily search and e-mail time default 05:00 Pacific/Auckland (was 08:00); the current setting moved to 05:00 once
