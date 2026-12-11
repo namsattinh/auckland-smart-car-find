@@ -177,6 +177,18 @@ SITES: tuple[Site, ...] = (
         text_from=("Dealer Comments", "Features"),
         text_to=("Contact ", "View More", "Finance Information"),
     ),
+    Site(
+        "motorbrothers",
+        "Motor Brothers (Manukau)",
+        "www.motorbrothers.co.nz",
+        "/stock?condition=Used",
+        r"^/stock/details/(?P<id>[0-9a-f-]{36})/(?P<year>(?:19|20)\d\d)-[a-z0-9-]+-used$",  # this site uses UUID ids
+        "robots.txt disallows only /wp-admin/; no website terms of use published; checked 2026-12-11",
+        "Used cars of all makes, about 90 from 2016.",
+        location_rx=r"A: ([A-Z0-9][^:]{5,80}?) Get Directions",
+        text_from=("Dealer Comments", "Features"),
+        text_to=("Contact ", "View More", "Finance Information"),
+    ),
 )
 SITE_IDS = frozenset(s.id for s in SITES)
 

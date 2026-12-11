@@ -120,7 +120,36 @@ class _GuideTabState extends State<GuideTab> {
             ),
             key: const Key('guide-sources'),
           ),
-          p(working.map((s) => s.name).join(', '), key: const Key('guide-source-names')),
+          if (i.sourceAreas.isEmpty)
+            p(working.map((s) => s.name).join(', '), key: const Key('guide-source-names'))
+          else ...[
+            // owner 2026-12-11: grouped by yard suburb, nearest to home (Forrest Hill) first
+            if (i.homeSuburb != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  L.t('Nearest to ${i.homeSuburb} first:', 'Khu gần ${i.homeSuburb} nhất trước:'),
+                  style: t.bodySmall,
+                ),
+              ),
+            for (final (n, a) in i.sourceAreas.indexed)
+              Padding(
+                key: Key('guide-area-$n'),
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: a.area == null ? L.t('Other: ', 'Khác: ') : '${a.area} (~${a.distanceKm!.round()} km): ',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      TextSpan(text: a.sources.join(', ')),
+                    ],
+                  ),
+                  style: t.bodyMedium,
+                ),
+              ),
+          ],
           b(
             i.trademeStatus == 'active'
                 ? L.t(

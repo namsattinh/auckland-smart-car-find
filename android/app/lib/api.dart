@@ -599,6 +599,18 @@ class AboutSource {
   );
 }
 
+class SourceArea {
+  const SourceArea(this.area, this.distanceKm, this.sources);
+  final String? area;
+  final double? distanceKm;
+  final List<String> sources;
+  factory SourceArea.fromJson(Map<String, dynamic> j) => SourceArea(
+    j['area'] as String?,
+    (j['distance_km'] as num?)?.toDouble(),
+    ((j['sources'] ?? []) as List).cast<String>(),
+  );
+}
+
 class AboutInfo {
   AboutInfo(
     this.criteria,
@@ -608,7 +620,12 @@ class AboutInfo {
     this.lastSearch,
     this.mySearchCount, {
     this.trademe = const {},
+    this.sourceAreas = const [],
+    this.homeSuburb,
   });
+  // owner 2026-12-11: sources grouped by yard suburb, nearest to home first (area null = yard not known)
+  final List<SourceArea> sourceAreas;
+  final String? homeSuburb;
   final Map<String, dynamic> trademe; // server /about "trademe" block (policy numbers; never addresses or links)
   final Map<String, dynamic> criteria;
   final List<AboutSource> sources;
@@ -642,6 +659,10 @@ class AboutInfo {
       tim['last_search'] as Map<String, dynamic>?,
       (j['my_search_count'] ?? 0) as int,
       trademe: tm,
+      sourceAreas: ((j['source_areas'] ?? []) as List)
+          .map((e) => SourceArea.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      homeSuburb: j['home_suburb'] as String?,
     );
   }
 }

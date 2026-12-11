@@ -22,7 +22,21 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from acf import __version__, auth, db, exclusions, filters, imports, knowledge, market, mysearch, pipeline, shortlist, timeutil
+from acf import (
+    __version__,
+    areas,
+    auth,
+    db,
+    exclusions,
+    filters,
+    imports,
+    knowledge,
+    market,
+    mysearch,
+    pipeline,
+    shortlist,
+    timeutil,
+)
 from acf import colour as colour_mod
 from acf.config import Settings, get_settings
 from acf.providers.registry import UNAVAILABLE, build_providers
@@ -740,6 +754,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "parallel_sources": s.max_parallel_sources,
             },
             "sources": sources,
+            # owner 2026-12-11: the Guide lists the sources grouped by yard suburb, nearest to home first
+            "home_suburb": areas.HOME,
+            "source_areas": areas.grouped(
+                [(r["id"], r["name"]) for r in rows if r["availability"] == "working" and r["id"] != "trademe_email"]
+            ),
             "trademe": {
                 "status": "active" if tm_configured else "awaiting_owner_setup",
                 "last_success_at": tm_row["last_success_at"] if tm_row else None,

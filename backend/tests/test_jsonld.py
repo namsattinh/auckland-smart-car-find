@@ -202,3 +202,19 @@ def test_dealer_platform_drive_away_price_and_yard_address():
     assert (lst.price_nzd, lst.orc_included, lst.orc_nzd) == (23850, True, 0)
     assert (lst.location, lst.region, lst.body) == ("2 Synthetic Place, Manukau, Auckland, 2104", "Auckland", "SUV, 5 seats")
     assert JsonLdDealer(sam)._path.match("/stock/details/1/2021-toyota-rav4-demo") is None  # demo/new stock skipped
+
+
+def test_stock_site_with_uuid_ids():
+    from dataclasses import replace
+
+    mb = replace(next(s for s in SITES if s.id == "motorbrothers"), list_path="/stock")  # the fake server ignores ?query
+    uid = "224f92d2-fbf8-4cde-82e6-aec082d83e88"
+    lists = [
+        [
+            f"/stock/details/{uid}/2017-mazda-cx-5-used",
+            "/stock/details/0b0b0b0b-0000-4000-8000-000000000000/2012-mazda-demio-used",
+        ]
+    ]
+    p = P(mb, {}, lists)
+    refs = p.discover(make_client(p, S))
+    assert [r.source_listing_id for r in refs] == [uid]

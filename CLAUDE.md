@@ -50,7 +50,7 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   `refilter`, seconds), opens no website, never discovers, never emails; the admin `refresh` still runs `recheck_tracked`.
   The daily search (`run_collection`) discovers incrementally with bounded parallelism. Cars-tab **Update** saves the
   filter and re-filters stored data at once (no discovery, no re-check job). App tabs: Cars, My Search, Shortlist, Settings,
-  History, **Guide** (built from live `/about` data — keep it in sync; since v3.15.0 short: sources as one list, a one-line Trade Me note, no unusable sources, no current filter, no fixed rules), author marquee "Johnny_Vu". App language
+  History, **Guide** (built from live `/about` data — keep it in sync; since v3.15.0 short; since v3.16.1 sources grouped by yard suburb, nearest to Forrest Hill first (`acf/areas.py`; every new source needs a known suburb), a one-line Trade Me note, no unusable sources, no current filter, no fixed rules), author marquee "Johnny_Vu". App language
   English (default) or Vietnamese (`lib/l10n.dart`, every UI text as `L.t('English', 'Tiếng Việt')`).
 - **Web version** (owner 2026-12-07, v3.5.0): the same Flutter app at `https://<nsv2 domain>/acf/`, **no login**; public
   visitors may view/filter/save/refresh; admin functions (recipients, time, app update, diagnostics, prices, imports)

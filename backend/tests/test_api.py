@@ -352,6 +352,7 @@ def test_all_confirmed_matches_are_returned_without_a_top_five_cap(settings, cli
 
 def test_about_lists_criteria_and_sources(settings, client, token):
     j = client.get("/api/v1/about", headers=H(token)).json()
+    assert j["home_suburb"] == "Forrest Hill" and isinstance(j["source_areas"], list)
     cr = j["criteria"]
     assert cr["region"] == "Auckland" and cr["max_price_nzd"] == 35000 and cr["default_max_price_nzd"] == 35000
     assert (

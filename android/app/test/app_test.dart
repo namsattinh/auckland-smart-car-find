@@ -28,6 +28,7 @@ class FakeLauncher implements LinkLauncher {
 
 /// In-memory fake backend.
 class FakeServer {
+  List<Map<String, dynamic>>? sourceAreas; // /about source_areas (null: old server)
   Map<String, dynamic> settings = {
     'max_price_nzd': 30000,
     'delivery_time': '08:00',
@@ -444,6 +445,8 @@ class FakeServer {
             },
             'my_search_count': searches.length,
             'complete_market_coverage': false,
+            if (sourceAreas != null) 'home_suburb': 'Forrest Hill',
+            if (sourceAreas != null) 'source_areas': sourceAreas,
           }),
           200,
         );
@@ -1193,6 +1196,38 @@ void main() {
     expect(find.textContaining('Refresh Now gần nhất: 2 phút 5 giây'), findsOneWidget);
     await t.scrollUntilVisible(find.byKey(const Key('guide-email')), 120, scrollable: sc);
     expect(find.textContaining('lúc 08:00 (giờ Auckland'), findsOneWidget);
+  });
+
+  testWidgets('Guide groups the sources by suburb, nearest to home first', (t) async {
+    final s = FakeServer()
+      ..sourceAreas = [
+        {
+          'area': 'Wairau Valley',
+          'distance_km': 1.5,
+          'sources': ['Infinity Cars', 'Jan Japan'],
+        },
+        {
+          'area': 'Otahuhu',
+          'distance_km': 22.4,
+          'sources': ['G Class Motors'],
+        },
+        {
+          'area': null,
+          'distance_km': null,
+          'sources': ['Mystery Cars'],
+        },
+      ];
+    await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('tab-guide')));
+    await t.pumpAndSettle();
+    final sc = find.descendant(of: find.byType(GuideTab), matching: find.byType(Scrollable)).first;
+    await t.scrollUntilVisible(find.byKey(const Key('guide-area-2')), 120, scrollable: sc);
+    expect(find.text('Nearest to Forrest Hill first:'), findsOneWidget);
+    expect(find.text('Wairau Valley (~2 km): Infinity Cars, Jan Japan', findRichText: true), findsOneWidget);
+    expect(find.text('Otahuhu (~22 km): G Class Motors', findRichText: true), findsOneWidget);
+    expect(find.text('Other: Mystery Cars', findRichText: true), findsOneWidget);
+    expect(find.byKey(const Key('guide-source-names')), findsNothing);
   });
 
   testWidgets('cars tab explains Refresh Now and shows last check and last full search', (t) async {
