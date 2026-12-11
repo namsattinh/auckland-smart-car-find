@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.16.5 — 2026-12-12 (server only)
+- Refresh Now / filter Update / My Car Search no longer fail on the phone (owner report): re-filtering every stored
+  car takes ~16 s on the 1/8-OCPU VM, longer than the app waits (20 s incl. network). The re-filter now runs in a
+  background thread; the request waits up to 8 s and otherwise returns the running job, which the app already polls
+  until it is finished (no APK needed). Vehicle-knowledge matches are memoised (about 15 % less work).
+
 ## v3.16.4 — 2026-12-12 (server + web + APK, owner approved)
 - APK with the new list order of v3.16.3 (new → cheapest vs market → name A–Z → newest year → lowest price).
 

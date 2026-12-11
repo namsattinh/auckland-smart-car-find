@@ -111,10 +111,33 @@ class VariantMatch:
     method: str
 
 
+_MATCH_MEMO: dict[int, tuple[dict, dict]] = {}  # id(data) -> (data, {args: VariantMatch})
+
+
 def match(
     make: str | None, model: str | None, year: int | None, grade_text: str | None, market: str, data: dict | None = None
 ) -> VariantMatch:
+    """Memoised per knowledge-data object (the data only changes with a release): a re-filter asks the same
+    make/model/year/grade many times, and scanning every variant took a third of Refresh Now on the VM."""
     data = data or load()
+    slot = _MATCH_MEMO.get(id(data))
+    if slot is None or slot[0] is not data:
+        if len(_MATCH_MEMO) > 4:
+            _MATCH_MEMO.clear()
+        slot = _MATCH_MEMO[id(data)] = (data, {})
+    memo = slot[1]
+    key = (make, model, year, grade_text, market)
+    hit = memo.get(key)
+    if hit is None:
+        if len(memo) > 20_000:
+            memo.clear()
+        hit = memo[key] = _match(make, model, year, grade_text, market, data)
+    return hit
+
+
+def _match(
+    make: str | None, model: str | None, year: int | None, grade_text: str | None, market: str, data: dict
+) -> VariantMatch:
     if not (make and model and year):
         return VariantMatch([], "none", "insufficient identification (make/model/year)")
     out = []

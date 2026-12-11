@@ -634,3 +634,37 @@ def test_listing_limit_deletes_old_cars_but_keeps_shortlist_and_never_reimports(
     assert exclusions.purge_expired(c) == 0
     c.close()
     assert [x["id"] for x in client.get("/api/v1/shortlist").json()["items"]] == [ids["84003"]]
+
+
+def test_slow_refilter_returns_a_running_job_that_finishes_in_the_background(settings, token, monkeypatch):
+    """Owner report 2026-12-12: Refresh Now took ~16 s on the VM and the phone gave up. The request now returns a
+    running job after a bounded wait and the app polls /refresh/{id} until it is finished."""
+    import threading
+
+    from acf import api as api_mod
+    from acf import pipeline
+
+    gate = threading.Event()
+    real = pipeline.reevaluate_all
+
+    def slow(*a, **k):
+        gate.wait(5)
+        return real(*a, **k)
+
+    monkeypatch.setattr(api_mod, "REFILTER_WAIT_S", 0.05)
+    monkeypatch.setattr(pipeline, "reevaluate_all", slow)
+    client = TestClient(create_app(settings))
+    j = client.post("/api/v1/refresh", headers=H(token)).json()
+    assert j["status"] in ("queued", "running")
+    gate.set()
+    for _ in range(100):
+        r = client.get(f"/api/v1/refresh/{j['job_id']}", headers=H(token)).json()
+        if r["status"] not in ("queued", "running"):
+            break
+        threading.Event().wait(0.05)
+    assert r["status"] == "succeeded" and "filters re-applied" in r["progress"]
+    # a quick re-filter still answers finished at once, with the counts
+    monkeypatch.setattr(pipeline, "reevaluate_all", real)
+    monkeypatch.setattr(api_mod, "REFILTER_WAIT_S", 8.0)
+    j = client.post("/api/v1/refresh", headers=H(token)).json()
+    assert j["status"] == "succeeded" and j["finished_at"]

@@ -43,6 +43,8 @@ from acf.providers.registry import UNAVAILABLE, build_providers
 from acf.providers.trademe_email import TRACKING_HOST
 from acf.worker import Worker
 
+REFILTER_WAIT_S = 8.0  # a phone gives up after 20 s; the rest of a slow re-filter is polled
+
 EMAIL_RX = re.compile(
     r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
 )
@@ -263,23 +265,57 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "error": r["error"],
         }
 
+    refilter_lock = threading.Lock()  # one re-filter at a time; requests queue behind it
+    refilter_counts: dict[str, tuple[dict, float]] = {}  # job id -> (counts, seconds), for the waiting request
+
+    def _refilter_run(jid: str, what: str) -> None:
+        c = db.connect(s.db_path, cross_thread=True)
+        try:
+            with refilter_lock:
+                t0 = time.monotonic()
+                with db.tx(c):
+                    c.execute("UPDATE scheduled_jobs SET status='running', started_at=? WHERE id=?", (db.now_iso(), jid))
+                try:
+                    counts = pipeline.reevaluate_all(c, s, providers, db.utcnow(), None, fast=True)
+                except Exception as e:  # noqa: BLE001 - reported on the job, never lost
+                    with db.tx(c):
+                        c.execute(
+                            "UPDATE scheduled_jobs SET status='failed', finished_at=?, error=? WHERE id=?",
+                            (db.now_iso(), f"{type(e).__name__}: {e}"[:300], jid),
+                        )
+                    return
+                took = round(time.monotonic() - t0, 2)
+                with db.tx(c):
+                    c.execute(
+                        "UPDATE scheduled_jobs SET status='succeeded', finished_at=?, progress=? WHERE id=?",
+                        (db.now_iso(), f"{what}: filters re-applied to the stored listings in {took} s", jid),
+                    )
+                if len(refilter_counts) > 50:
+                    refilter_counts.clear()
+                refilter_counts[jid] = (counts, took)
+        finally:
+            c.close()
+
     def _refilter_now(conn, what: str) -> dict:
         """Owner decision 2026-12-07: Refresh Now, filter Update and My Car Search changes only re-apply the filters
-        to the data already on the server (latest daily search) - no website is opened, so it takes seconds. The
-        daily search discovers new cars and re-verifies every tracked listing; e-mailed cars are re-checked before
-        sending. Returns a job that is already finished, so every app version shows the result at once."""
-        t0 = time.monotonic()
-        counts = pipeline.reevaluate_all(conn, s, providers, db.utcnow(), None, fast=True)
-        took = round(time.monotonic() - t0, 2)
+        to the data already on the server (latest daily search) - no website is opened. The daily search discovers
+        new cars and re-verifies every tracked listing; e-mailed cars are re-checked before sending.
+
+        Owner report 2026-12-12: on the 1/8-OCPU VM a re-filter of every stored car takes ~15 s, longer than a phone
+        waits. It now runs in a background thread; the request waits up to REFILTER_WAIT_S and returns the job,
+        finished or still running (the app then polls /refresh/{id}, as for any running job)."""
         now = db.now_iso()
         jid = str(uuid.uuid4())
         with db.tx(conn):
             conn.execute(
-                "INSERT INTO scheduled_jobs(id, kind, status, requested_at, started_at, finished_at, progress) "
-                "VALUES (?,?,?,?,?,?,?)",
-                (jid, "refilter", "succeeded", now, now, now, f"{what}: filters re-applied to the stored listings in {took} s"),
+                "INSERT INTO scheduled_jobs(id, kind, status, requested_at, progress) VALUES (?,?,?,?,?)",
+                (jid, "refilter", "queued", now, f"{what}: re-applying the filters to the stored listings"),
             )
+        t = threading.Thread(target=_refilter_run, args=(jid, what), name=f"refilter-{jid[:8]}", daemon=True)
+        t.start()
+        t.join(timeout=REFILTER_WAIT_S)
         r = conn.execute("SELECT * FROM scheduled_jobs WHERE id=?", (jid,)).fetchone()
+        counts, took = refilter_counts.pop(jid, (None, None))
         return {**_job(r), "created": True, "reevaluated": counts, "reevaluated_in_s": took}
 
     @app.get("/api/v1/me")
