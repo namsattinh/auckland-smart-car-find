@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.13.1 — 2026-12-11 (server only)
+- 4 more Auckland dealers: Mr Motors and Lincoln Road Cars (MotorCentral); South Auckland Motors and Auckland
+  Central Nissan (Andrew Simms) through the JSON-LD parser (used stock only). "$X Drive Away" prices are read as
+  ORC included. A stock list whose first page has no car links now fails the source for that run.
+
 ## v3.13.0 — 2026-12-11 (server only)
 - More Auckland dealers (owner request "find every dealer that can be a source"), all with robots.txt and terms
   checked: MotorCentral sites Industry Motor Group, Shore Prestige, Planet Cars, Sharp Cars, Acme Cars, DJ Auto and

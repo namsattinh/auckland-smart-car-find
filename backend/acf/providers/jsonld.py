@@ -79,6 +79,31 @@ SITES: tuple[Site, ...] = (
         text_from=("Dealer Comments", "Features"),
         text_to=("Contact Kaitiaki", "View More", "Finance Information"),
     ),
+    Site(
+        "southaucklandmotors",
+        "South Auckland Motors (Manukau, Botany, Takanini, Pukekohe, Airport)",
+        "southaucklandmotors.co.nz",
+        "/stock?condition=Used",
+        r"^/stock/details/(?P<id>\d+)/(?P<year>(?:19|20)\d\d)-[a-z0-9-]+-used$",
+        "robots.txt disallows only /wp-admin/; no website terms of use published (only a privacy policy, read 2026-12-11)",
+        "Ford/Mazda franchise used stock (all makes), several South Auckland yards.",
+        location_rx=r"A: (\d[^:]{5,80}?) Get Directions",
+        text_from=("Dealer Comments", "Features"),
+        text_to=("Contact South Auckland", "View More", "Finance Information"),
+    ),
+    Site(
+        "andrewsimmsnissan",
+        "Auckland Central Nissan (Andrew Simms, Manukau)",
+        "andrewsimmsnissan.co.nz",
+        "/stock?condition=Used",
+        r"^/stock/details/(?P<id>\d+)/(?P<year>(?:19|20)\d\d)-[a-z0-9-]+-used$",
+        "robots.txt disallows only /wp-admin/; no website terms of use published (same group and platform as the "
+        "integrated andrewsimms.co.nz; checked 2026-12-11)",
+        "Nissan franchise used stock (all makes).",
+        location_rx=r"A: (\d[^:]{5,80}?) Get Directions",
+        text_from=("Dealer Comments", "Features"),
+        text_to=("Contact Auckland Central", "Contact Andrew Simms", "View More", "Finance Information"),
+    ),
 )
 SITE_IDS = frozenset(s.id for s in SITES)
 
@@ -156,7 +181,8 @@ class JsonLdDealer(Provider):
     def discover(self, client: PoliteClient) -> list[ListingRef]:
         refs: dict[str, ListingRef | None] = {}
         for page in range(1, _MAX_PAGES + 1):
-            url = f"{self.base_url}{self.site.list_path}" + (f"?page={page}" if page > 1 else "")
+            sep = "&" if "?" in self.site.list_path else "?"
+            url = f"{self.base_url}{self.site.list_path}" + (f"{sep}page={page}" if page > 1 else "")
             r = client.get(url)
             if r.network_error or r.status != 200:
                 if page == 1:
@@ -177,6 +203,8 @@ class JsonLdDealer(Provider):
                     continue
                 refs[m.group("id")] = ListingRef(m.group("id"), f"{self.base_url}{path}", hint_title=path, hint_year=year)
             if new == 0:
+                if page == 1:  # a cut-off or changed page must not look like "the dealer sold everything"
+                    raise RuntimeError("vehicle list page 1 has no car links")
                 break  # past the last page (or a site without pagination)
         return [r for r in refs.values() if r is not None]
 
@@ -231,13 +259,14 @@ class JsonLdDealer(Provider):
         fuel = fuel or _fuel(fuel_raw)
         disp = engine.get("engineDisplacement")
         engine_cc = _qv(disp) if isinstance(disp, dict) and str(disp.get("unitCode", "CMQ")).upper() == "CMQ" else None
-        seats = _int(car.get("seatingCapacity"))
+        seats = _int(car.get("seatingCapacity") or car.get("vehicleSeatingCapacity"))
         body = ", ".join(x for x in (_name(car.get("bodyType")), f"{seats} seats" if seats else None) if x) or None
         offers = car.get("offers") if isinstance(car.get("offers"), dict) else {}
         price = _int(offers.get("price")) if offers.get("price") not in (None, "", 0, "0") else None
         availability = str(offers.get("availability") or "").lower().replace(" ", "")
         orc = re.search(r"\+\s?\$\s?([\d,]+)\s?ORC", page)
         orc_plus = orc is not None or re.search(r"\+\s?ORC\b", page) is not None
+        drive_away = price is not None and re.search(rf"\${price:,}\s?Drive ?Away", page, re.I) is not None
         location = self.site.location
         if location is None and self.site.location_rx:
             lm = re.search(self.site.location_rx, page)
@@ -260,8 +289,8 @@ class JsonLdDealer(Provider):
             colour=_name(car.get("color")),
             engine_cc=engine_cc,
             price_nzd=price,
-            orc_nzd=_int(orc.group(1)) if orc else None,
-            orc_included=False if orc_plus else None,
+            orc_nzd=_int(orc.group(1)) if orc else (0 if drive_away and not orc_plus else None),
+            orc_included=False if orc_plus else (True if drive_away else None),
             location=location,
             region=_region(location),
             dealer=self.site.name,

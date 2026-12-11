@@ -106,6 +106,13 @@ DEALERS: tuple[Dealer, ...] = (
         "Japanese imports incl. hybrids, about 110 from 2016; also a Christchurch yard (non-Auckland cars rejected).",
     ),
     Dealer("trustmotors", "Trust Motors (Manukau)", "www.trustmotors.co.nz", "Used cars, about 170 from 2016."),
+    Dealer(
+        "mrmotors",
+        "Mr Motors (Mt Wellington, Milford)",
+        "www.mrmotors.co.nz",
+        "Japanese imports incl. many hybrids, about 95 from 2016.",
+    ),
+    Dealer("lincolnroadcars", "Lincoln Road Cars (Henderson)", "www.lincolnroadcars.co.nz", "Small family yard."),
 )
 DEALER_IDS = frozenset(d.id for d in DEALERS)
 

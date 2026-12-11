@@ -175,3 +175,30 @@ def test_region_from_auckland_suburb_without_the_word_auckland():
     assert _region("190 Wordsworth Street, Sydenham, Christchurch") == "Christchurch"
     assert _region("400 Te Rapa Road, Te Rapa, Hamilton") == "Hamilton"
     assert _region("5 Synthetic Street, Lower Hutt, Wellington 5010") == "Wellington"
+
+
+def test_empty_first_list_page_fails_the_source_instead_of_emptying_it():
+    import pytest
+
+    p = P(MC, {}, [["/about"]])
+    with pytest.raises(RuntimeError):
+        p.discover(make_client(p, S))
+
+
+def test_dealer_platform_drive_away_price_and_yard_address():
+    sam = next(s for s in SITES if s.id == "southaucklandmotors")
+    path = "/stock/details/4096257/2021-toyota-rav4-used"
+    car = car_ld(**{"@type": "Car"}, name="2021 Toyota RAV4 GXL 2.5PH", model="RAV4", seatingCapacity=None)
+    car["vehicleSeatingCapacity"] = 5
+    page = (
+        f'<script type="application/ld+json">{json.dumps(car)}</script><p>$23,850 Drive Away (Was $24,995)</p>'
+        "<p>Contact South Auckland Motors Manukau P: 0800 000 000 A: 2 Synthetic Place, Manukau, Auckland, 2104 "
+        "Get Directions</p>"
+    )
+    url = f"https://{sam.host}{path}"
+    r = JsonLdDealer(sam).classify(ListingRef("4096257", url), 200, url, page, [], None)
+    assert r.outcome == PageOutcome.ACTIVE, r.reason
+    lst = r.listing
+    assert (lst.price_nzd, lst.orc_included, lst.orc_nzd) == (23850, True, 0)
+    assert (lst.location, lst.region, lst.body) == ("2 Synthetic Place, Manukau, Auckland, 2104", "Auckland", "SUV, 5 seats")
+    assert JsonLdDealer(sam)._path.match("/stock/details/1/2021-toyota-rav4-demo") is None  # demo/new stock skipped
