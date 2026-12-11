@@ -50,7 +50,7 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   `refilter`, seconds), opens no website, never discovers, never emails; the admin `refresh` still runs `recheck_tracked`.
   The daily search (`run_collection`) discovers incrementally with bounded parallelism. Cars-tab **Update** saves the
   filter and re-filters stored data at once (no discovery, no re-check job). App tabs: Cars, My Search, Shortlist, Settings,
-  History, **Guide** (built from live `/about` data — keep it in sync), author marquee "Johnny_Vu". App language
+  History, **Guide** (built from live `/about` data — keep it in sync; since v3.15.0 short: sources as one list, a one-line Trade Me note, no unusable sources, no current filter, no fixed rules), author marquee "Johnny_Vu". App language
   English (default) or Vietnamese (`lib/l10n.dart`, every UI text as `L.t('English', 'Tiếng Việt')`).
 - **Web version** (owner 2026-12-07, v3.5.0): the same Flutter app at `https://<nsv2 domain>/acf/`, **no login**; public
   visitors may view/filter/save/refresh; admin functions (recipients, time, app update, diagnostics, prices, imports)
@@ -67,6 +67,9 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
 - **Listing limit** (owner 2026-12-09, v3.9.0; VI "Thời hạn tin: [30] ngày", Cars tab between the filter and the search
   box): cars first seen more than N days ago (default 30) are hidden from every list and the e-mail even if still
   advertised; Shortlisted cars stay (`exclusions.keep`, kv `listing_max_age_days`).
+  Since v3.15.0 (owner 2026-12-11) such cars are also **deleted** from the server at each daily search
+  (`exclusions.purge_expired`; Shortlist and owner-added cars stay); their source key is kept in `expired_listings`
+  so a still-advertised car is never downloaded again as "new".
 - **Compact cards** (owner 2026-12-09, v3.9.0): car cards show name, year, km, fuel, price, source; "+" shows the rest; tapping the name opens the listing (v3.10.1).
 - **Add car** (owner 2026-12-10, v3.12.0; VI "Thêm xe"): Shortlist tab, Android only — owner-typed cars (e.g. Facebook
   Marketplace) via `/api/v1/imports`, listed under "Added by you"; Facebook/Trade Me links are never fetched.

@@ -194,9 +194,12 @@ Every check is stored (`listing_verifications`) with time, HTTP status, final UR
 - Two listings from the same source are never merged (a dealer with two stock numbers has two cars).
 - Without VIN or plate, listings from different sources merge only when all of these hold:
   - same make, model and year;
-  - both odometers are known and within 100 km of each other;
-  - the exact same advertised price, or the same known colour;
-  - no conflicting VIN, plate or colour.
+  - both odometers are known, and
+  - either the exact same advertised price with odometers within 1,000 km (v3.15.0: a dealer car also advertised
+    elsewhere, where the odometer is rounded or updated differently), or the same basic colour with odometers within
+    100 km;
+  - no conflicting VIN, plate or colour. Colours are compared by basic family ("Pearl White" = "White"; "White" vs
+    "Silver" conflicts); a colour name without a recognisable family proves nothing either way.
 - A similar title, price or mileage alone never merges two cars.
 - Groups use complete linkage: every member must match every other member, so A≈B and B≈C never chain A to C.
 - Representative listing: active first, then most recently verified, then cheapest advertised price.

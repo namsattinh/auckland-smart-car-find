@@ -143,8 +143,8 @@ case "$action" in
     mv -f "$tmp" "$dir/acf-$ver.apk"
     printf '{"version": "%s", "sha256": "%s"}\n' "${ver#v}" "$sha" > "$dir/latest.json.new"
     chown acf:acf "$dir/latest.json.new"; chmod 0640 "$dir/latest.json.new"; mv -f "$dir/latest.json.new" "$dir/latest.json"
-    # keep the two newest APKs (the current one and the previous one)
-    ls -1t "$dir"/acf-v*.apk 2>/dev/null | tail -n +3 | while IFS= read -r old; do rm -f -- "$old"; done
+    # keep only the newest APK (owner 2026-12-11: no old app versions on the server)
+    ls -1t "$dir"/acf-v*.apk 2>/dev/null | tail -n +2 | while IFS= read -r old; do rm -f -- "$old"; done
     log "app $ver stored for in-app update ($(stat -c %s "$dir/acf-$ver.apk") bytes)"
     ;;
   install-local)

@@ -66,3 +66,14 @@ def test_representative_prefers_active_recent_then_cheapest():
         it(4, "d", total_price_nzd=28000),
     ]
     assert representative(g).listing_id == 3
+
+
+def test_cross_listed_car_with_rounded_odometer_or_shade_name_is_one_car():
+    # owner 2026-12-11: a dealer car also advertised elsewhere must be shown once
+    assert len(group([it(1, "a", odometer_km=98541), it(2, "b", odometer_km=98000, colour=None)])) == 1  # same price
+    assert len(group([it(1, "a", colour="Pearl White"), it(2, "b", colour="WHITE", odometer_km=60040)])) == 1
+    assert len(group([it(1, "a", colour="Pearl White"), it(2, "b", colour="Crystal White Pearl")])) == 1
+    # still never: a different basic colour, a different price beyond 100 km, or more than 1,000 km apart
+    assert len(group([it(1, "a", colour="Pearl White"), it(2, "b", colour="Silver Metallic")])) == 2
+    assert len(group([it(1, "a"), it(2, "b", odometer_km=60500, price_nzd=26990)])) == 2
+    assert len(group([it(1, "a", colour=None), it(2, "b", colour=None, odometer_km=61200)])) == 2

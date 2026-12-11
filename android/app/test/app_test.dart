@@ -1176,23 +1176,17 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Smart Car Finder - Hướng dẫn'), findsOneWidget);
     expect(find.text('Ứng dụng này làm gì?'), findsOneWidget);
+    // the Guide text sits in its own SelectionArea (owner 2026-12-11: it could not be copied)
+    expect(find.ancestor(of: find.text('Ứng dụng này làm gì?'), matching: find.byType(SelectionArea)), findsOneWidget);
     final sc = find.descendant(of: find.byType(GuideTab), matching: find.byType(Scrollable)).first;
-    await t.scrollUntilVisible(find.byKey(const Key('src-andrewsimms')), 120, scrollable: sc);
-    expect(find.textContaining('320 tin rao'), findsOneWidget);
+    await t.scrollUntilVisible(find.byKey(const Key('guide-source-names')), 120, scrollable: sc);
+    expect(find.textContaining('nguồn, đọc tự động mỗi ngày'), findsOneWidget);
     await t.scrollUntilVisible(find.byKey(const Key('guide-trademe')), 120, scrollable: sc);
-    expect(find.textContaining('Trade Me: CHƯA kết nối'), findsOneWidget);
-    await t.scrollUntilVisible(find.byKey(const Key('src-kianz')), 120, scrollable: sc);
-    expect(find.textContaining('No national used-car listing exists'), findsOneWidget);
-    await t.scrollUntilVisible(find.textContaining('Nhiên liệu: '), 120, scrollable: sc);
-    expect(find.textContaining('Nhiên liệu: Hybrid (HEV, hybrid toàn phần), Hybrid sạc điện (PHEV)'), findsOneWidget);
-    await t.scrollUntilVisible(find.byKey(const Key('guide-engine')), 120, scrollable: sc);
-    expect(find.textContaining('từ 2.0 L trở lên'), findsOneWidget);
-    expect(
-      find.textContaining('Nước sản xuất (theo quê hương của hãng xe): Châu Âu (EU + Anh), Nhật Bản, Hàn Quốc'),
-      findsOneWidget,
-    );
-    await t.scrollUntilVisible(find.byKey(const Key('guide-price')), 120, scrollable: sc);
-    expect(find.textContaining('đến NZD \$30,000 (bộ lọc ở tab Xe)'), findsOneWidget);
+    expect(find.textContaining('Trade Me: chưa kết nối'), findsOneWidget);
+    // owner 2026-12-11: no list of unusable sources, current filter or fixed rules
+    expect(find.textContaining('No national used-car listing exists'), findsNothing);
+    expect(find.textContaining('Bộ lọc hiện tại'), findsNothing);
+    expect(find.textContaining('Quy tắc cố định'), findsNothing);
     await t.scrollUntilVisible(find.byKey(const Key('guide-lists')), 120, scrollable: sc);
     expect(find.textContaining('Giữ tất cả xe còn được xác minh đang rao'), findsOneWidget);
     await t.scrollUntilVisible(find.byKey(const Key('guide-last-refresh')), 120, scrollable: sc);
@@ -1370,7 +1364,7 @@ void main() {
     expect(find.textContaining('07:18 NZDT  ·  Daily search'), findsOneWidget);
   });
 
-  testWidgets('guide explains the Trade Me e-mail rules and the clean-up mode', (t) async {
+  testWidgets('guide gives a short Trade Me note', (t) async {
     tall(t);
     final s = FakeServer()..trademeActive = true;
     await t.pumpWidget(appWith(s, await signedIn(), FakeLauncher()));
@@ -1378,15 +1372,8 @@ void main() {
     await t.tap(find.text('Guide'));
     await t.pumpAndSettle();
     final sc = find.byType(Scrollable).last;
-    await t.scrollUntilVisible(find.byKey(const Key('guide-trademe-rules')), 120, scrollable: sc);
-    expect(find.textContaining('checked every 20 minutes'), findsOneWidget);
-    expect(find.textContaining('never given a guessed price'), findsOneWidget);
-    await t.scrollUntilVisible(find.byKey(const Key('guide-trademe-coverage')), 120, scrollable: sc);
-    expect(find.textContaining('Trade Me coverage is PARTIAL'), findsOneWidget);
-    expect(find.textContaining('Saved searches seen so far: 2'), findsOneWidget);
-    await t.scrollUntilVisible(find.byKey(const Key('guide-trademe-cleanup')), 120, scrollable: sc);
-    expect(find.textContaining('in test mode only (counts, moves nothing)'), findsOneWidget);
-    await t.scrollUntilVisible(find.textContaining('Size is not a condition'), 120, scrollable: sc);
+    await t.scrollUntilVisible(find.byKey(const Key('guide-trademe')), 120, scrollable: sc);
+    expect(find.textContaining('at most 10 cars, so coverage is partial'), findsOneWidget);
   });
 
   testWidgets('Trade Me e-mail cars say they come from a partial source; the Cars tab says coverage is partial', (

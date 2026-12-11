@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.15.0 — 2026-12-11 (server + web + APK)
+- Guide: text can be selected and copied again (one selection area per tab); "Where does the data come from?" is a
+  short list of the sources with a one-line Trade Me note; unusable sources, the current filter and the fixed rules
+  are no longer listed (owner request).
+- Listing limit: cars first seen longer ago than the limit are now deleted from the server at each daily search
+  (Shortlist and owner-added cars stay); a deleted car that is still advertised is not downloaded again.
+- Duplicates across sources: the same car advertised by a dealer and elsewhere is shown once — the exact same price
+  with odometers within 1,000 km, or the same basic colour ("Pearl White" = "White") within 100 km.
+- Only the newest APK is kept: old APK files removed from the GitHub releases (backend packages kept for rollback);
+  `acf-deploy` keeps one APK on the server.
+
 ## v3.14.0 — 2026-12-11 (server only)
 - 44 more Auckland dealers (owner request): 43 MotorCentral dealer websites found through the public
   Yardstock dealer directory (about 2,289 cars from 2016 before filtering) and Tristram Auckland (JSON-LD parser).

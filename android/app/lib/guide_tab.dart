@@ -17,7 +17,6 @@ class GuideTab extends StatefulWidget {
 
 class _GuideTabState extends State<GuideTab> {
   AboutInfo? _info;
-  FilterInfo? _fi;
   String? _error;
 
   @override
@@ -29,16 +28,9 @@ class _GuideTabState extends State<GuideTab> {
   Future<void> _load() async {
     try {
       final i = await widget.api.about();
-      FilterInfo? fi;
-      try {
-        fi = await widget.api.filters();
-      } on ApiException catch (e) {
-        if (e.unauthorized) rethrow;
-      }
       if (!mounted) return;
       setState(() {
         _info = i;
-        _fi = fi;
         _error = null;
       });
     } on ApiException catch (e) {
@@ -46,13 +38,6 @@ class _GuideTabState extends State<GuideTab> {
       if (mounted) setState(() => _error = e.message);
     }
   }
-
-  static String _availability(String a) => switch (a) {
-    'working' => L.t('in use', 'đang dùng'),
-    'requires_authorization' => L.t('needs permission', 'cần được phép'),
-    'requires_payment' => L.t('paid only', 'phải trả phí'),
-    _ => L.t('not usable', 'không dùng được'),
-  };
 
   static String _duration(num? s) {
     if (s == null) return L.t('no data yet', 'chưa có số liệu');
@@ -106,19 +91,7 @@ class _GuideTabState extends State<GuideTab> {
       ),
     );
 
-    final f = i.filters;
-    final price = formatNzd(f?.priceTo ?? i.maxPriceNzd ?? 35000);
-    final fi = _fi;
-    final any = L.t('any', 'bất kỳ');
-    String labels(List<String> ids, List<Choice>? choices) {
-      final m = {for (final c in choices ?? const <Choice>[]) c.id: L.choice(c.id, c.label)};
-      return ids.isEmpty
-          ? L.t('none required', 'không bắt buộc mục nào')
-          : ids.map((x) => m[x] ?? L.choice(x, x)).join(', ');
-    }
-
     final working = i.sources.where((s) => s.working).toList();
-    final others = i.sources.where((s) => !s.working).toList();
     final w = i.weights;
     final lr = i.lastRefresh, ls = i.lastSearch;
 
@@ -140,204 +113,29 @@ class _GuideTabState extends State<GuideTab> {
           ),
 
           h(L.t('Where does the data come from?', 'Lấy dữ liệu từ đâu?')),
-          for (final s in working)
-            b(
-              '${s.name} — ${Uri.tryParse(s.baseUrl)?.host ?? s.baseUrl}: ${_availability(s.availability)}'
-              '${s.lastListingCount != null ? L.t(', last read found ${s.lastListingCount} listings', ', lần đọc gần nhất có ${s.lastListingCount} tin rao') : ''}.',
-              key: Key('src-${s.id}'),
-            ),
           p(
+            L.t(
+              '${working.length} sources, read automatically every day (only websites that allow it): ',
+              '${working.length} nguồn, đọc tự động mỗi ngày (chỉ các trang cho phép): ',
+            ),
+            key: const Key('guide-sources'),
+          ),
+          p(working.map((s) => s.name).join(', '), key: const Key('guide-source-names')),
+          b(
             i.trademeStatus == 'active'
                 ? L.t(
-                    'Trade Me: reading the Trade Me saved-search alert e-mails sent to a dedicated Gmail inbox. The app does '
-                        'NOT open Trade Me pages (its terms forbid robots), so Trade Me cars are only "Potential" and you need '
-                        'to open the listing to check it.',
-                    'Trade Me: đang đọc email thông báo (saved search) của Trade Me gửi về hộp thư Gmail riêng. Ứng dụng '
-                        'KHÔNG truy cập trang Trade Me (điều khoản của Trade Me cấm robot), nên xe từ Trade Me chỉ được '
-                        'xếp vào "Gần đạt" và bạn cần mở tin để kiểm tra.',
+                    'Trade Me: only from the Trade Me saved-search alert e-mails (the app never opens Trade Me). Each e-mail '
+                        'holds at most ${i.trademe['max_listings_per_email'] ?? 10} cars, so coverage is partial; Trade Me '
+                        'cars are at most "Potential" — open the listing to check it.',
+                    'Trade Me: chỉ lấy từ email thông báo saved search của Trade Me (ứng dụng không mở trang Trade Me). Mỗi '
+                        'email có tối đa ${i.trademe['max_listings_per_email'] ?? 10} xe nên chỉ bao phủ một phần; xe Trade '
+                        'Me tối đa là "Gần đạt" — hãy mở tin để kiểm tra.',
                   )
                 : L.t(
-                    'Trade Me: NOT connected yet. The only permitted way is to read the Trade Me saved-search alert e-mails '
-                        'sent to a dedicated Gmail; this needs you to create the Gmail and the saved searches. So the lists do '
-                        'NOT cover the whole market yet.',
-                    'Trade Me: CHƯA kết nối. Cách hợp lệ duy nhất là đọc email thông báo saved search của Trade Me gửi về '
-                        'một Gmail riêng; việc này cần bạn tạo Gmail và saved search. Vì vậy danh sách hiện tại CHƯA bao phủ '
-                        'toàn bộ thị trường.',
+                    'Trade Me: not connected (only possible through Trade Me saved-search alert e-mails).',
+                    'Trade Me: chưa kết nối (chỉ có thể qua email thông báo saved search của Trade Me).',
                   ),
             key: const Key('guide-trademe'),
-          ),
-          if (i.trademeStatus == 'active')
-            b(
-              L.t(
-                'Trade Me alert e-mails are accepted only from Trade Me\'s own sender, with a Trade Me alert subject and a '
-                    'passed Gmail authentication check (DKIM/DMARC); other mail is never read or touched. Cars without a price '
-                    'in the e-mail are never given a guessed price and are not shown. The tracking links in the e-mail are '
-                    'never opened by the server; only you open them by tapping. The inbox is also checked every '
-                    '${i.trademe['poll_minutes'] ?? 20} minutes, so an alert that arrives after the daily search is still '
-                    'picked up (this never sends an extra report).',
-                'Email cảnh báo Trade Me chỉ được nhận khi đúng người gửi của Trade Me, đúng tiêu đề cảnh báo và đã qua kiểm tra '
-                    'xác thực của Gmail (DKIM/DMARC); thư khác không bao giờ bị đọc hay thay đổi. Xe không có giá trong email sẽ '
-                    'không bị đoán giá và không được hiển thị. Máy chủ không bao giờ mở các đường link theo dõi trong email; chỉ '
-                    'bạn mở khi bấm vào. Hộp thư còn được kiểm tra mỗi ${i.trademe['poll_minutes'] ?? 20} phút, nên email đến sau '
-                    'lần tìm hằng ngày vẫn được xử lý (không gửi thêm báo cáo). Nút Làm mới cũng đọc email cảnh báo mới.',
-              ),
-              key: const Key('guide-trademe-rules'),
-            ),
-          if (i.trademeStatus == 'active')
-            b(
-              L.t(
-                'Trade Me coverage is PARTIAL: Trade Me puts at most ${i.trademe['max_listings_per_email'] ?? 10} cars in '
-                    'each saved-search alert e-mail, while the same search can have thousands of cars on the website. Every '
-                    'alert e-mail in the mailbox is read (there is no daily limit) and a car that appears in several '
-                    'searches is shown once. For more Trade Me cars, create more saved searches on Trade Me, split by make, '
-                    'model or price range, all sending their alerts to the same Gmail. Saved searches seen so far: '
-                    '${i.trademe['saved_searches_seen'] ?? 0}.',
-                'Trade Me chỉ được bao phủ MỘT PHẦN: mỗi email cảnh báo saved search có tối đa '
-                    '${i.trademe['max_listings_per_email'] ?? 10} xe, trong khi cùng một tìm kiếm trên website có thể có hàng '
-                    'nghìn xe. Mọi email cảnh báo trong hộp thư đều được đọc (không giới hạn mỗi ngày) và xe xuất hiện ở nhiều '
-                    'tìm kiếm chỉ hiện một lần. Muốn có thêm xe Trade Me, hãy tạo thêm saved search trên Trade Me, chia theo '
-                    'hãng, dòng xe hoặc khoảng giá, tất cả gửi về cùng Gmail. Số saved search đã nhận: '
-                    '${i.trademe['saved_searches_seen'] ?? 0}.',
-              ),
-              key: const Key('guide-trademe-coverage'),
-            ),
-          if (i.trademeStatus == 'active')
-            b(
-              L.t(
-                'Some alert e-mails show a car without a price. The server never opens Trade Me, so the price stays unknown '
-                    'and the car is not listed. On the Cars tab, "Trade Me cars without a price" lets you open each car '
-                    'yourself and type the price shown on Trade Me; the car is then evaluated with your price (marked '
-                    '"entered by you"). A price in a later alert replaces yours.',
-                'Một số email cảnh báo có xe không ghi giá. Máy chủ không bao giờ mở Trade Me nên giá để trống và xe không '
-                    'được liệt kê. Ở tab Xe, mục "Xe Trade Me thiếu giá" cho bạn tự mở từng xe và nhập giá hiển thị trên '
-                    'Trade Me; sau đó xe được đánh giá với giá bạn nhập (ghi là "do bạn nhập"). Giá trong email cảnh báo '
-                    'sau sẽ thay thế giá của bạn.',
-              ),
-              key: const Key('guide-trademe-owner-price'),
-            ),
-          if (i.trademeStatus == 'active')
-            b(
-              L.t(
-                'Mailbox clean-up: after the cars from an alert e-mail are safely saved, the e-mail gets the label '
-                    '"${i.trademe['processed_label'] ?? 'CarFinder/Processed'}" and is archived (it leaves the Inbox, nothing is '
-                    'deleted). E-mails that failed stay in the Inbox. Processed e-mails older than '
-                    '${i.trademe['trash_after_days'] ?? 30} days may be moved to Gmail Trash (never deleted permanently); this '
-                    'step is currently ${i.trademe['trash_mode'] == 'on' ? 'ON' : 'in test mode only (counts, moves nothing)'}.',
-                'Dọn hộp thư: sau khi xe trong một email cảnh báo đã được lưu an toàn, email được gắn nhãn '
-                    '"${i.trademe['processed_label'] ?? 'CarFinder/Processed'}" và lưu trữ (rời khỏi Hộp thư đến, không xoá gì). '
-                    'Email xử lý lỗi vẫn ở Hộp thư đến. Email đã xử lý quá ${i.trademe['trash_after_days'] ?? 30} ngày có thể được '
-                    'chuyển vào Thùng rác của Gmail (không bao giờ xoá vĩnh viễn); bước này hiện '
-                    '${i.trademe['trash_mode'] == 'on' ? 'ĐANG BẬT' : 'chỉ chạy thử (chỉ đếm, không chuyển thư nào)'}.',
-              ),
-              key: const Key('guide-trademe-cleanup'),
-            ),
-          if (others.isNotEmpty)
-            p(
-              L.t(
-                'Sources checked but not usable (actual reason, as recorded on the server):',
-                'Các nguồn đã kiểm tra nhưng không dùng được (lý do thực tế, ghi bằng tiếng Anh từ máy chủ):',
-              ),
-            ),
-          for (final s in others)
-            b(
-              '${s.name}: ${_availability(s.availability)} — ${s.reason ?? s.coverageNote ?? L.t('no public used-car listing', 'không có danh sách xe cũ công khai')}',
-              key: Key('src-${s.id}'),
-            ),
-
-          h(L.t('Current filter (change it in Cars → Filters)', 'Bộ lọc hiện tại (chỉnh ở tab Xe → Bộ lọc)')),
-          if (f != null) ...[
-            b('${L.t('Body style: ', 'Kiểu thân xe: ')}${labels(f.bodies, fi?.bodies)}.'),
-            b(
-              L.t(
-                'Seats: ${f.seats.join(', ')}. A listing that does not state the seats is at most "Potential".',
-                'Số chỗ: ${f.seats.join(', ')} chỗ. Tin không ghi số chỗ thì xe chỉ ở mức "Gần đạt".',
-              ),
-            ),
-            b(
-              '${L.t('Year: from ', 'Năm sản xuất: từ ')}${f.yearFrom ?? any}${L.t(' to ', ' đến ')}${f.yearTo ?? any}.',
-            ),
-            b('${L.t('Fuel: ', 'Nhiên liệu: ')}${labels(f.fuels, fi?.fuels)}.'),
-            b('${L.t('Required equipment: ', 'Trang bị bắt buộc: ')}${labels(f.options, fi?.options)}.'),
-            b(
-              L.t(
-                'Country of origin (home country of the brand): ${labels(f.origins, fi?.origins)}. Europe includes the UK. '
-                    'A brand that is not in the table is at most "Potential".',
-                'Nước sản xuất (theo quê hương của hãng xe): ${labels(f.origins, fi?.origins)}. Châu Âu gồm cả Anh. '
-                    'Hãng không có trong bảng thì xe chỉ ở mức "Gần đạt".',
-              ),
-              key: const Key('guide-origin'),
-            ),
-            b(
-              f.engineMinL == null
-                  ? L.t('Engine size: any.', 'Dung tích động cơ: bất kỳ.')
-                  : L.t(
-                      'Engine size: ${f.engineMinL} L or larger (nominal size, e.g. 1998 cc = 2.0 L). Read only from the '
-                          'listing itself; a listing that does not state it is at most "Potential". Not applied to electric cars.',
-                      'Dung tích động cơ: từ ${f.engineMinL} L trở lên (theo dung tích danh nghĩa, ví dụ 1998 cc = 2.0 L). '
-                          'Chỉ lấy từ chính tin rao; tin không ghi thì xe chỉ ở mức "Gần đạt". Xe điện không có động cơ nên '
-                          'không áp dụng.',
-                    ),
-              key: const Key('guide-engine'),
-            ),
-            b(
-              '${L.t('Kilometres: from ', 'Số km: từ ')}${(f.kmFrom ?? 0) == 0 ? '0' : '${f.kmFrom! ~/ 1000} 000'}${L.t(' to ', ' đến ')}${f.kmTo == null ? any : '${f.kmTo! ~/ 1000} 000'}${L.t(' km (required).', ' km (bắt buộc).')}',
-            ),
-          ],
-          p(
-            L.t(
-              'Tap Update to save the filter on the server: every stored listing is re-filtered at once (a few seconds). '
-                  'Update does NOT search for new cars; new cars are found by the automatic daily search.',
-              'Nhấn Cập nhật để lưu bộ lọc lên máy chủ: toàn bộ xe đã lưu được lọc lại ngay (vài giây). Cập nhật KHÔNG tìm '
-                  'xe mới; xe mới do lần tìm kiếm tự động hằng ngày tìm ra.',
-            ),
-          ),
-          h(L.t('Fixed rules (always applied)', 'Quy tắc cố định (luôn áp dụng)')),
-          b(L.t('Auckland only.', 'Chỉ xe ở Auckland.')),
-          b(
-            L.t(
-              'Exterior colour (in the filter, also used by My Car Search): Include = only cars of the ticked colours '
-                  '(Any = every colour), Exclude = no cars of the ticked colours (default: Exclude black and blue). A colour '
-                  'covers every shade that names it (Light Blue, Black Blue and Navy are blue). The colour is taken only '
-                  'from the listing itself, never guessed from the trim name. With Include, a car whose colour is not '
-                  'stated is not shown.',
-              'Màu ngoại thất (trong Bộ lọc, áp dụng cả cho Tìm riêng): Chọn = chỉ hiện xe có màu được tích (Any = mọi '
-                  'màu), Loại = không hiện xe có màu được tích (mặc định: Loại đen và xanh dương). Mỗi màu gồm mọi sắc '
-                  'thái có tên màu đó (Light Blue, Black Blue, Navy đều là xanh dương). Màu chỉ lấy từ chính tin rao, '
-                  'không đoán theo tên phiên bản. Khi dùng Chọn, xe không ghi màu sẽ không hiện.',
-            ),
-          ),
-          b(
-            L.t(
-              'Price: the advertised price from ${formatNzd(f?.priceFrom ?? 0)} to $price (Cars filter), whether or not it '
-                  'includes on-road costs.',
-              'Giá: giá rao từ ${formatNzd(f?.priceFrom ?? 0)} đến $price (bộ lọc ở tab Xe), không phân biệt đã gồm phí lăn '
-                  'bánh hay chưa.',
-            ),
-            key: const Key('guide-price'),
-          ),
-          b(
-            L.t(
-              'A listing must be verified as still advertised within ${i.verifiedWithinHours.round()} hours. "HTTP 200" '
-                  'alone is not proof; a temporary error does not mean the car is sold.',
-              'Tin phải được xác minh còn đang rao trong vòng ${i.verifiedWithinHours.round()} giờ. Trả về "HTTP 200" chưa '
-                  'đủ làm bằng chứng; tạm thời không truy cập được cũng không có nghĩa là xe đã bán.',
-            ),
-          ),
-          b(
-            L.t(
-              'Size is not a condition: a car is not compared with the Range Rover Evoque any more (owner decision '
-                  '2026-12-07). On-road costs are not a condition either.',
-              'Kích thước không còn là điều kiện: xe không còn bị so với Range Rover Evoque (quyết định của chủ sở hữu '
-                  '2026-12-07). Chi phí lăn bánh cũng không phải là điều kiện.',
-            ),
-          ),
-          b(
-            L.t(
-              'Kept apart: CarPlay/navigation ≠ touchscreen; ordinary cruise control ≠ ACC; parking sensors ≠ blind spot '
-                  'monitoring (BSM); collision warning ≠ autonomous emergency braking (AEB). "Unknown" is not "absent".',
-              'Phân biệt rõ: CarPlay/định vị ≠ màn hình cảm ứng; cruise control thường ≠ ACC; cảm biến đỗ xe ≠ cảnh báo điểm '
-                  'mù (BSM); cảnh báo va chạm ≠ phanh khẩn cấp tự động (AEB). "Không biết" khác với "không có".',
-            ),
           ),
 
           h(L.t('Three result lists', 'Ba danh sách kết quả')),
@@ -445,10 +243,10 @@ class _GuideTabState extends State<GuideTab> {
           p(
             L.t(
               'Listing limit (Cars tab, below the filter): cars first found more than that many days ago (default 30) '
-                  'are hidden from the lists and the e-mail even if still advertised; Shortlisted cars stay. Each car '
+                  'are hidden and then deleted from the server (they do not come back); Shortlisted cars stay. Each car '
                   'card shows name, year, km, fuel, price and source; press + for the rest; tap the name to open the listing.',
-              'Thời hạn tin (tab Cars, dưới Bộ lọc): xe được tìm thấy lần đầu quá số ngày này (mặc định 30) bị ẩn khỏi '
-                  'danh sách và email dù tin còn rao; xe đã chọn vẫn giữ. Mỗi thẻ xe chỉ hiện tên, năm, km, nhiên '
+              'Thời hạn tin (tab Xe, dưới Bộ lọc): xe được tìm thấy lần đầu quá số ngày này (mặc định 30) bị ẩn khỏi '
+                  'danh sách rồi bị xoá khỏi máy chủ (không hiện lại); xe đã chọn vẫn giữ. Mỗi thẻ xe chỉ hiện tên, năm, km, nhiên '
                   'liệu, giá và nguồn; nhấn + để xem phần còn lại; nhấn vào tên xe để mở tin rao.',
             ),
           ),

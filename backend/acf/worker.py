@@ -27,7 +27,7 @@ import time
 import uuid
 from datetime import datetime, timedelta
 
-from acf import db, emailer, mysearch, pipeline, timeutil
+from acf import db, emailer, exclusions, mysearch, pipeline, timeutil
 from acf.config import Settings, get_settings
 from acf.providers.base import Provider
 from acf.providers.registry import build_providers
@@ -434,6 +434,7 @@ def pipeline_retention(conn: sqlite3.Connection, s: Settings) -> None:
         )
         conn.execute("DELETE FROM application_events WHERE at < ?", (cutoff,))
         conn.execute("DELETE FROM enrollment_codes WHERE expires_at < ?", (cutoff,))
+    exclusions.purge_expired(conn)  # listing limit (owner 2026-12-11): delete cars older than the limit
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -11,6 +11,11 @@ lists are filtered when they are read.
 Listing age limit (owner 2026-12-09, Cars tab "Listing limit: [30] days"): a car first seen more than that many days
 ago is hidden from the same lists and the e-mail even while its advert is still live. Cars the owner moved to the
 Shortlist are kept (a deliberate pick). Default 30 days.
+
+Since 2026-12-11 (owner) such cars are also DELETED from the server (``purge_expired``, after each daily search and
+once a day), so the database stays small; Shortlist cars and cars the owner added stay. Only the source key is
+kept (``expired_listings``) so a car that is still advertised is not downloaded again and shown as "new".
+Raising the limit later does not bring deleted cars back.
 """
 
 from __future__ import annotations
@@ -152,3 +157,36 @@ def summary(conn: sqlite3.Connection, *, include_synthetic: bool = False) -> lis
         p = norm(n)
         out.append({"name": n, "hidden": sum(1 for t in texts if p and p in t)})
     return out
+
+
+TOMBSTONE_KEEP_DAYS = 365
+
+
+def purge_expired(conn: sqlite3.Connection, now: datetime | None = None) -> int:
+    """Delete every listing first seen before the listing limit, except Shortlist cars and cars linked to an owner
+    import; remember their source keys. Returns the number of listings deleted."""
+    now = now or db.utcnow()
+    cutoff, now_s = age_cutoff(conn, now), db.iso(now)
+    where = (
+        "first_seen_at < ? AND id NOT IN (SELECT listing_id FROM shortlist) "
+        "AND id NOT IN (SELECT listing_id FROM manual_imports WHERE listing_id IS NOT NULL)"
+    )
+    with db.tx(conn):
+        conn.execute(
+            "INSERT OR IGNORE INTO expired_listings(source_id, source_listing_id, first_seen_at, removed_at) "
+            f"SELECT source_id, source_listing_id, first_seen_at, ? FROM vehicle_listings WHERE {where}",
+            (now_s, cutoff),
+        )
+        n = conn.execute(f"DELETE FROM vehicle_listings WHERE {where}", (cutoff,)).rowcount
+        conn.execute("DELETE FROM expired_listings WHERE removed_at < ?", (db.iso(now - timedelta(days=TOMBSTONE_KEEP_DAYS)),))
+        conn.execute(
+            "DELETE FROM vehicles WHERE id NOT IN (SELECT vehicle_id FROM vehicle_listings WHERE vehicle_id IS NOT NULL)"
+        )
+        if n:
+            db.event(conn, "exclusions", f"listing limit: {n} car(s) older than {max_age_days(conn)} days deleted")
+    return n
+
+
+def expired_keys(conn: sqlite3.Connection, source_id: str) -> set[str]:
+    """Source listing ids deleted by the listing limit (never fetched or stored again while remembered)."""
+    return {r[0] for r in conn.execute("SELECT source_listing_id FROM expired_listings WHERE source_id=?", (source_id,))}

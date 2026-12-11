@@ -203,6 +203,13 @@ def apply_result(conn: sqlite3.Connection, p: Provider, ref: ListingRef, res: Pa
             features_json=json.dumps(lst.features),
             description=lst.description,
         )
+        if (
+            row is None
+            and conn.execute(
+                "SELECT 1 FROM expired_listings WHERE source_id=? AND source_listing_id=?", (p.id, ref.source_listing_id)
+            ).fetchone()
+        ):
+            return None  # deleted by the listing limit (owner 2026-12-11): never stored again as a "new" car
         if row:
             sets = ", ".join(f"{k}=:{k}" for k in vals)
             conn.execute(
@@ -765,6 +772,8 @@ def run_collection(
     run_id = _new_run(conn, s, providers, kind, report_date, now_fn)
     # apply the current rules/filter first (no network, ~1 s): listings that a rule change made relevant again (e.g.
     # the dropped Evoque size rule, 2026-12-07) count as tracked and are re-verified in this same run
+    # listing limit (owner 2026-12-11): cars first seen longer ago are deleted (Shortlist / owner-added cars stay)
+    exclusions.purge_expired(conn, now_fn())
     reevaluate_all(conn, s, providers, now_fn(), None, fast=True)
     prog.phase("discovering and checking")
 
@@ -784,8 +793,11 @@ def run_collection(
             )
         }
         listed = {ref.source_listing_id for ref in refs}
+        expired = exclusions.expired_keys(c, p.id)
         todo, skipped = [], []
         for ref in refs:
+            if ref.source_listing_id in expired:
+                continue  # deleted by the listing limit: not fetched again
             r = known_rows.get(ref.source_listing_id)
             if not p.verifiable or r is None or r["status"] in ("sold", "expired", "withdrawn"):
                 todo.append(ref)  # new/relisted -> full detail; e-mail sources: the alert copy is the evidence

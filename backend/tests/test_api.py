@@ -598,3 +598,36 @@ def test_listing_limit_hides_cars_first_seen_too_long_ago(settings, client):
     client.put("/api/v1/listing-limit", json={"days": 30})
     client.put(f"/api/v1/shortlist/{ids['83001']}")
     assert [x["id"] for x in client.get("/api/v1/shortlist").json()["items"]] == [ids["83001"]]
+
+
+def test_listing_limit_deletes_old_cars_but_keeps_shortlist_and_never_reimports(settings, client):
+    """Owner 2026-12-11: cars past the listing limit are deleted from the server (Shortlist cars stay); a car still
+    advertised is not downloaded again as "new" by the next daily search."""
+    from datetime import timedelta
+
+    from acf import exclusions
+    from acf.synthetic import SyntheticSite
+    from tests.conftest import good_car
+
+    site = SyntheticSite(
+        [good_car("84001"), good_car("84002", model="Corolla Cross", variant="Hybrid GX"), good_car("84003", year=2020)]
+    )
+    c = db.connect(settings.db_path)
+    pipeline.run_collection(c, settings, [FixtureProvider(site)], kind="manual")
+    ids = {r["source_listing_id"]: r["id"] for r in c.execute("SELECT id, source_listing_id FROM vehicle_listings")}
+    old = db.iso(db.utcnow() - timedelta(days=40))
+    with db.tx(c):
+        c.execute("UPDATE vehicle_listings SET first_seen_at=? WHERE id IN (?, ?)", (old, ids["84001"], ids["84003"]))
+    c.close()
+    client.put(f"/api/v1/shortlist/{ids['84003']}")
+    c = db.connect(settings.db_path)
+    assert exclusions.purge_expired(c) == 1
+    left = {r[0] for r in c.execute("SELECT source_listing_id FROM vehicle_listings")}
+    assert left == {"84002", "84003"}  # 84001 deleted; the shortlisted 84003 kept although old
+    assert c.execute("SELECT COUNT(*) FROM listing_verifications WHERE listing_id=?", (ids["84001"],)).fetchone()[0] == 0
+    # the next daily search still sees 84001 on the site but neither fetches nor stores it again
+    pipeline.run_collection(c, settings, [FixtureProvider(site)], kind="manual")
+    assert {r[0] for r in c.execute("SELECT source_listing_id FROM vehicle_listings")} == {"84002", "84003"}
+    assert exclusions.purge_expired(c) == 0
+    c.close()
+    assert [x["id"] for x in client.get("/api/v1/shortlist").json()["items"]] == [ids["84003"]]

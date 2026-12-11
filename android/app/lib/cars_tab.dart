@@ -1126,9 +1126,9 @@ class _ListingLimitFieldState extends State<ListingLimitField> {
             child: Text(
               _error ??
                   L.t(
-                    'Cars first found more than ${l.days} days ago are hidden (${l.hidden} now), even if still advertised. '
-                        'Shortlisted cars stay.',
-                    'Xe được tìm thấy lần đầu quá ${l.days} ngày sẽ bị ẩn (hiện ${l.hidden} xe), dù tin còn rao. '
+                    'Cars first found more than ${l.days} days ago are hidden (${l.hidden} now), then deleted from the '
+                        'server. Shortlisted cars stay.',
+                    'Xe được tìm thấy lần đầu quá ${l.days} ngày bị ẩn (hiện ${l.hidden} xe), rồi bị xoá khỏi máy chủ. '
                         'Xe đã chọn vẫn giữ.',
                   ),
               key: const Key('age-note'),
