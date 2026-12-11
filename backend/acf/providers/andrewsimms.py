@@ -61,6 +61,23 @@ def _fuel_from_title(*texts: str | None) -> str | None:
     return None
 
 
+# Auckland suburbs used in dealer addresses that omit the word "Auckland". Names that also exist in other NZ cities
+# (Avondale, Northcote, Sydenham, ...) are left out; an address naming another city is never treated as Auckland.
+_AUCKLAND_SUBURB = re.compile(
+    r"\b(Manukau|Penrose|Takanini|Papatoetoe|Otahuhu|Ōtāhuhu|Onehunga|Henderson|Wairau Valley|Albany|East Tamaki|"
+    r"Mt\.? Wellington|Mount Wellington|Botany|Papakura|Glenfield|Takapuna|Ellerslie|Greenlane|Sylvia Park|Wiri|Mangere|"
+    r"Māngere|Pukekohe|Orewa|Silverdale|New Lynn|Westgate|Highbrook|Mt\.? Roskill|Mount Roskill|Panmure|Glen Innes|"
+    r"Rosedale|Grey Lynn|Ponsonby|Parnell|Newmarket|Mt\.? Eden|Mount Eden|Kumeu|Flat Bush|Manurewa)\b",
+    re.I,
+)
+_OTHER_CITY = re.compile(
+    r"\b(Christchurch|Hamilton|Wellington(?<!Mt Wellington)(?<!Mount Wellington)|Tauranga|Dunedin|Whangarei|Rotorua|"
+    r"Napier|Hastings|Nelson|Palmerston North|New Plymouth|Whanganui|Invercargill|Lower Hutt|Upper Hutt|Porirua|"
+    r"Queenstown|Taupo|Timaru|Blenheim|Gisborne)\b",
+    re.I,
+)
+
+
 def _region(location: str | None) -> str | None:
     """'11 Cavendish Drive, Manukau, Auckland, 2104' -> 'Auckland'; a yard elsewhere -> its city (then rejected as
     outside Auckland); no address -> None (the listing is not verified)."""
@@ -68,8 +85,11 @@ def _region(location: str | None) -> str | None:
         return None
     if "auckland" in location.lower():
         return "Auckland"
-    parts = [p.strip() for p in location.split(",") if p.strip() and not p.strip().isdigit()]
-    return parts[-1] if parts else None
+    if _AUCKLAND_SUBURB.search(location) and not _OTHER_CITY.search(location):
+        return "Auckland"  # e.g. '10 Norman Spencer Drive, Manukau 2104' (address without the word Auckland)
+    parts = [re.sub(r"\s*\b\d{4}$", "", p.strip()) for p in location.split(",") if p.strip() and not p.strip().isdigit()]
+    parts = [p for p in parts if p]
+    return parts[-1] if parts else None  # postcode dropped: "Lower Hutt, Wellington 5010" -> "Wellington"
 
 
 class AndrewSimms(Provider):

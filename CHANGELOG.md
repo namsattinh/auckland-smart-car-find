@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.13.0 — 2026-12-11 (server only)
+- More Auckland dealers (owner request "find every dealer that can be a source"), all with robots.txt and terms
+  checked: MotorCentral sites Industry Motor Group, Shore Prestige, Planet Cars, Sharp Cars, Acme Cars, DJ Auto and
+  Trust Motors; and a new parser for dealer sites that publish schema.org `Car` JSON-LD (`providers/jsonld.py`):
+  MotorCom, Motor Traders, Kaitiaki Cars. About 860 more cars from 2016 before filtering.
+- Yard addresses without the word "Auckland" (e.g. "Manukau 2104") are recognised by Auckland suburb; a postcode
+  after the city no longer hides it ("Wellington 5010" -> Wellington).
+
 ## v3.12.1 — 2026-12-10 (server only)
 - Source list: the Winger Motors note added in 3.12.0 removed again (owner request).
 

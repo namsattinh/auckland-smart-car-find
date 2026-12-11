@@ -87,6 +87,25 @@ DEALERS: tuple[Dealer, ...] = (
         "www.gvi.kiwi",
         "Japanese imports incl. many hybrids and EVs, about 230 cars from 2016 (owner request 2026-12-10).",
     ),
+    # owner request 2026-12-11 ("find every Auckland dealer that can be a source"): same template, robots.txt allows
+    # /vehicles and /vehicle/, no terms of use prohibiting automated access (Industry Motors' PDF terms read)
+    Dealer(
+        "industrymotors",
+        "Industry Motor Group (Penrose, Takanini)",
+        "www.industrymotors.co.nz",
+        "Used cars, about 160 from 2016; also a Hamilton yard (non-Auckland cars rejected).",
+    ),
+    Dealer("shoreprestige", "Shore Prestige (Wairau Valley)", "www.shoreprestige.co.nz", "European and prestige cars, about 60."),
+    Dealer("planetcars", "Planet Cars (Onehunga)", "www.planetcars.co.nz", "Used cars, about 50 from 2016."),
+    Dealer("sharpcars", "Sharp Cars (Papatoetoe)", "www.sharpcars.co.nz", "Small yard, mostly older cars."),
+    Dealer("acmecars", "Acme Cars (Newmarket)", "www.acmecars.co.nz", "Prestige cars, about 15 from 2016."),
+    Dealer(
+        "djauto",
+        "DJ Auto (Penrose)",
+        "www.djauto.co.nz",
+        "Japanese imports incl. hybrids, about 110 from 2016; also a Christchurch yard (non-Auckland cars rejected).",
+    ),
+    Dealer("trustmotors", "Trust Motors (Manukau)", "www.trustmotors.co.nz", "Used cars, about 170 from 2016."),
 )
 DEALER_IDS = frozenset(d.id for d in DEALERS)
 

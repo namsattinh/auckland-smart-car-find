@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from acf.config import Settings
-from acf.providers import motorcentral
+from acf.providers import jsonld, motorcentral
 from acf.providers.andrewsimms import AndrewSimms
 from acf.providers.base import Provider, UnavailableSource
 from acf.providers.easyauto123 import EasyAuto123
@@ -167,7 +167,9 @@ UNAVAILABLE: list[UnavailableSource] = [
 
 
 LEGACY_DEFAULT_PROVIDERS = frozenset({"twocheapcars", "hyundainz", "andrewsimms"})
-NEW_DEFAULT_PROVIDERS = frozenset({"southernautos", "easyauto123"} | motorcentral.DEALER_IDS)  # added 2026-12-03/06
+NEW_DEFAULT_PROVIDERS = frozenset(
+    {"southernautos", "easyauto123"} | motorcentral.DEALER_IDS | jsonld.SITE_IDS
+)  # added 2026-12-03/06/11
 
 
 def build_providers(settings: Settings) -> list[Provider]:
@@ -189,6 +191,7 @@ def build_providers(settings: Settings) -> list[Provider]:
     if "easyauto123" in wanted:
         out.append(EasyAuto123(min_year=settings.min_year))
     out.extend(motorcentral.build(wanted, settings.min_year))
+    out.extend(jsonld.build(wanted, settings.min_year))
     if settings.trademe_imap_user and settings.trademe_imap_password:
         from acf.providers.trademe_email import TradeMeEmail
 
