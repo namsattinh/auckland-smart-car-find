@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.16.0 — 2026-12-11 (server only)
+- More Auckland dealers on two further dealer-website platforms (`providers/dealerplatforms.py`): Autostock sites
+  GM Car Wholesalers, Best Cars 4 U, Motor Mates, Esteem Cars, 13 Autos, Ute Direct; PHP "vehicle-detail" sites
+  Osaka Carz, G Class Motors, Automax Cars, NZ Auto Hub, Silver Fern Autos. A POA car is never shown without a price; a removed car (empty page) is read as gone.
+
 ## v3.15.1 — 2026-12-11 (server only)
 - 10 more Auckland dealers (owner request, Wairau Valley focus): Jan Japan / NJ Japan Motors (incl. 96 Wairau Road),
   Grande Motors, Bro Cars, A2Z Cars, Wheels Online (MotorCentral); Auckland MINI Garage, Manukau Autos, Roger Gill
