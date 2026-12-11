@@ -1,3 +1,3 @@
 """Auckland Smart Car Finder backend."""
 
-__version__ = "3.16.2"
+__version__ = "3.16.3"

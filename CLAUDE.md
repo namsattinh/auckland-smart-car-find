@@ -60,7 +60,7 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   re-checked only with the daily search (v3.6.2); since v3.7.5 cars no longer advertised leave it (no status line), and it
   is sorted/searchable like Cars. Matching and e-mail are unaffected.
 - **New cars** (owner 2026-12-07, v3.6.4–3.6.5): cars first seen in the latest daily search have a light-blue title only (no background/badge) and are listed first in each list (price order kept within groups), `is_new`.
-- **Order, search, price range** (owner 2026-12-08, v3.7.0): app lists sorted new → name A–Z → newest year → lowest price; a search box narrows the shown list; the Cars filter has price From/To (defaults 0 / 35,000; Settings has no price since v3.7.1; advertised price, ORC ignored).
+- **Order, search, price range** (owner 2026-12-08, v3.7.0): app lists sorted new → name A–Z → newest year → lowest price (since v3.16.3: new → cheapest vs market → name A–Z → newest year → lowest price); a search box narrows the shown list; the Cars filter has price From/To (defaults 0 / 35,000; Settings has no price since v3.7.1; advertised price, ORC ignored).
 - **Exclude** (owner 2026-12-09, v3.8.0; VI "Loại trừ"): names typed in the My Search tab hide every car whose name
   contains them (case/space/punctuation-insensitive) from all app lists and the e-mail (`acf/exclusions.py`, applied
   when lists are read; nothing deleted; Remove shows them again).

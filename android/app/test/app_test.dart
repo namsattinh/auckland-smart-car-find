@@ -1994,6 +1994,29 @@ void main() {
     expect(sortCars([Car.fromJson(s.potential[0]), Car.fromJson(s.potential[1])]).map((c) => c.id), [9, 10]);
   });
 
+  test('sort: new, cheapest vs market (none last), name A-Z, newest year, lowest price', () {
+    Car c(int id, String name, int year, int price, {int? pct, bool isNew = false}) => Car.fromJson({
+      'id': id,
+      'name': name,
+      'year': year,
+      'price_nzd': price,
+      'url': 'https://synthetic.acf.test/car/$id/x',
+      'classification': 'potential',
+      'is_new': isNew,
+      'market_pct': pct,
+    });
+    final l = [
+      c(1, 'Toyota Aqua', 2019, 15000),
+      c(2, 'Kia Niro', 2020, 25000, pct: 5),
+      c(3, 'Toyota Prius', 2018, 20000, pct: -12),
+      c(4, 'Honda Vezel', 2019, 22000, pct: -12),
+      c(5, 'Lexus UX', 2019, 30000, pct: 8, isNew: true),
+      c(6, 'Honda Jazz', 2018, 14000),
+      c(7, 'Toyota Prius', 2018, 19000, pct: 0),
+    ];
+    expect(sortCars(l).map((x) => x.id), [5, 4, 3, 7, 2, 6, 1]);
+  });
+
   testWidgets('cars are sorted new, make A-Z, newest year, lowest price; the search box narrows the list', (t) async {
     tall(t);
     Map<String, dynamic> car(int id, String name, int year, int price, {bool isNew = false}) => {

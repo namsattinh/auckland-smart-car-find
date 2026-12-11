@@ -984,12 +984,18 @@ Widget sectionTitle(BuildContext context, String title, String subtitle, {Key? k
 /// Default price "To" of the Cars filter (owner 2026-12-08).
 const defaultPriceTo = 35000;
 
-/// Display order (owner 2026-12-08): new cars first, then make (and model) A–Z, newest year first, lowest advertised
-/// price first; ties keep the server order.
+/// Display order (owner 2026-12-12): new cars first, then the cheapest compared with the market (lowest
+/// price-vs-market %; cars without a market comparison after those with one), then make (and model) A–Z, newest year
+/// first, lowest advertised price first; ties keep the server order.
 List<Car> sortCars(List<Car> l) {
   final idx = {for (var i = 0; i < l.length; i++) l[i].id: i};
   int cmp(Car a, Car b) {
     if (a.isNew != b.isNew) return a.isNew ? -1 : 1;
+    if (a.marketPct != b.marketPct) {
+      if (a.marketPct == null) return 1;
+      if (b.marketPct == null) return -1;
+      return a.marketPct!.compareTo(b.marketPct!);
+    }
     final n = a.name.toLowerCase().compareTo(b.name.toLowerCase());
     if (n != 0) return n;
     final y = (b.year ?? 0).compareTo(a.year ?? 0);

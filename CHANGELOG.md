@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.16.3 — 2026-12-12 (server + web; Android from the next APK)
+- New list order (owner request), in Cars, My Search and Shortlist: new cars first, then the cheapest compared with
+  the market (lowest price-vs-market %, cars without a comparison after those with one), then name A–Z, newest year,
+  lowest advertised price.
+
 ## v3.16.2 — 2026-12-12 (server only)
 - Faster lists (owner report: adding an Exclude name took long to answer): the price-vs-market note is now computed
   only for the cars a list shows instead of for every stored car on each load of Cars, My Search and Shortlist
