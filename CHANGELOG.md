@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.14.0 — 2026-12-11 (server only)
+- 44 more Auckland dealers (owner request): 43 MotorCentral dealer websites found through the public
+  Yardstock dealer directory (about 2,289 cars from 2016 before filtering) and Tristram Auckland (JSON-LD parser).
+- MotorCentral parser: "Electric Mirrors"/"Electric Windows" in a feature list no longer makes a car electric (the
+  energy label "Motive Power" or a bare fuel word is used); a sale price "was $X now $Y" reads Y; the older template
+  (`small-8` rows, "Address:" in the dealer text) is parsed; a dealer whose yards are all in Auckland may give its
+  yard list as the location when the car page names none.
+
 ## v3.13.1 — 2026-12-11 (server only)
 - 4 more Auckland dealers: Mr Motors and Lincoln Road Cars (MotorCentral); South Auckland Motors and Auckland
   Central Nissan (Andrew Simms) through the JSON-LD parser (used stock only). "$X Drive Away" prices are read as

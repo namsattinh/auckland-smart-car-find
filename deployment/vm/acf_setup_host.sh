@@ -76,7 +76,7 @@ if [ ! -f "$ETC/acf.env" ]; then
   cat > "$ETC/acf.env" <<EOF
 ACF_DB_PATH=$VAR/acf.db
 ACF_BACKUP_DIR=$VAR/backups
-ACF_PROVIDERS=twocheapcars,hyundainz,andrewsimms,southernautos,easyauto123,ajmotors,infinitycars,pearcebrothers,nzcheapcars,bestdeal0800,autozone,thegarage,carsconnect,alexandermotors,luxxio,gvi,industrymotors,shoreprestige,planetcars,sharpcars,acmecars,djauto,trustmotors,mrmotors,lincolnroadcars,motorcom,motortraders,kaitiakicars,southaucklandmotors,andrewsimmsnissan
+ACF_PROVIDERS=twocheapcars,hyundainz,andrewsimms,southernautos,easyauto123,ajmotors,infinitycars,pearcebrothers,nzcheapcars,bestdeal0800,autozone,thegarage,carsconnect,alexandermotors,luxxio,gvi,industrymotors,shoreprestige,planetcars,sharpcars,acmecars,djauto,trustmotors,mrmotors,lincolnroadcars,acev,aucklandpetrolheads,auracars,auto4u,autocentral,autocorner,autoglobe,autolegend,autosave,autostation,carplanet,carpoint,championmotors,cmknz,countiescommercial,croydons,devcars,dreamlinemotors,driveandsavecars,dtrmotors,frontlinecars,fusioncars,futuremotors,highbeamcars,ichinenautos,justqualitycars,mhm,merlionmotors,millcars,number1motors,oceaniccars,oracleautos,paragonmotors,philgoodmotors,precisionautos,sitharicars,supercheaprides,carwarehouse,takapunamotorgroup,uniquecarsltd,vdomotors,visionautos,wilkinsontrading,motorcom,motortraders,kaitiakicars,southaucklandmotors,andrewsimmsnissan,tristramauckland
 EOF
 fi
 chmod 0640 "$ETC/acf.env" && chown root:acf "$ETC/acf.env"

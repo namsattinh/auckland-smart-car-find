@@ -104,6 +104,19 @@ SITES: tuple[Site, ...] = (
         text_from=("Dealer Comments", "Features"),
         text_to=("Contact Auckland Central", "Contact Andrew Simms", "View More", "Finance Information"),
     ),
+    Site(
+        "tristramauckland",
+        "Tristram Auckland (Mt Wellington)",
+        "www.tristramauckland.co.nz",
+        "/stock?condition=Used",
+        r"^/stock/details/(?P<id>\d+)/(?P<year>(?:19|20)\d\d)-[a-z0-9-]+-used$",
+        "robots.txt disallows only /wp-admin/; no website terms of use published; privacy policy has no automation "
+        "clause (checked 2026-12-11)",
+        "Franchise dealer, used stock of all makes.",
+        location_rx=r"A: ([A-Z0-9][^:]{5,80}?) Get Directions",
+        text_from=("Dealer Comments", "Features"),
+        text_to=("Contact Tristram", "View More", "Finance Information"),
+    ),
 )
 SITE_IDS = frozenset(s.id for s in SITES)
 

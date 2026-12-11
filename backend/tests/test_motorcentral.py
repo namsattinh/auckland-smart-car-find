@@ -180,3 +180,50 @@ def test_registry_defaults_and_disable():
     off = [x.id for x in build_providers(Settings(providers_enabled="twocheapcars,hyundainz,andrewsimms,-ajmotors"))]
     assert "ajmotors" not in off and "nzcheapcars" in off
     assert [x.id for x in build_providers(Settings(providers_enabled="nzcheapcars"))] == [NZ.id]
+
+
+def older(price_html, description_tail="Address: 9 Synthetic Road Penrose, Auckland", features=("Electric Mirrors",)):
+    rows = "".join(
+        f'<div class="small-4 columns title ellipsis">{k}</div>\n<div class="small-8 columns">\n  {v}\n</div>'
+        for k, v in (("Engine", "1500cc"), ("Body", "5 Door, Hatchback"), ("Odometer", "61,220km"))
+    )
+    feats = "".join(f'<li class="check-heavy">{f}</li>' for f in features)
+    return f"""<html><head><meta property="og:title" content="2021 Honda Fit e:HEV | Synthetic" /></head><body>
+<h1>2021 Honda Fit</h1>{rows}<span class="price">{price_html}</span><ul>{feats}</ul>
+<div class="describe">Synthetic text.<br />{description_tail}
+</div></body></html>"""
+
+
+def test_older_template_sale_price_address_and_fuel_words():
+    out = MotorCentralDealer(AJ)
+    ref = ListingRef("43501", f"https://{AJ.host}/vehicle/2021-Honda-Fit/43501")
+    sale = (
+        '<span class="retail"><span class="pre">was </span><span class="amount">$18,995</span></span>'
+        '<span class="special"><span class="pre">now </span><span class="amount">$16,995</span>'
+        '<span class="on-road-costs"> plus $300 ORC</span></span>'
+    )
+    r = out.classify(ref, 200, ref.url, older(sale), [], None)
+    assert r.outcome == PageOutcome.ACTIVE, r.reason
+    lst = r.listing
+    assert (lst.price_nzd, lst.orc_nzd, lst.orc_included) == (16995, 300, False)  # the "now" price, not "was"
+    assert (lst.odometer_km, lst.engine_cc) == (61220, 1500)
+    assert lst.location == "9 Synthetic Road Penrose, Auckland" and lst.region == "Auckland"
+    assert lst.fuel == "Hybrid"  # from the title "e:HEV"
+    # "Electric Mirrors" never makes a car electric; the energy label or a bare fuel word does
+    plain = older('<span class="amount">$9,990</span>')
+    r = out.classify(ref, 200, ref.url, plain.replace("2021 Honda Fit e:HEV", "2021 Honda Fit"), [], None)
+    assert r.listing.price_nzd == 9990 and r.listing.fuel is None and r.outcome == PageOutcome.VERIFICATION_FAILED
+    labelled = plain.replace("2021 Honda Fit e:HEV", "2021 Honda Fit").replace("Synthetic text.", "<p>Motive Power: Petrol</p>")
+    assert out.classify(ref, 200, ref.url, labelled, [], None).listing.fuel == "Petrol"
+    bare = older('<span class="amount">$9,990</span>', features=("Electric Mirrors", "Petrol"))
+    assert out.classify(ref, 200, ref.url, bare.replace(" e:HEV", ""), [], None).listing.fuel == "Petrol"
+
+
+def test_dealer_yards_fallback_when_page_names_no_yard():
+    legend = next(d for d in DEALERS if d.id == "autolegend")
+    out = MotorCentralDealer(legend)
+    ref = ListingRef("2748", f"https://{legend.host}/vehicle/2021-Honda-Fit/2748")
+    r = out.classify(ref, 200, ref.url, older('<span class="amount">$5,790</span>', description_tail=""), [], None)
+    assert r.outcome == PageOutcome.ACTIVE, r.reason
+    assert r.listing.location == legend.yards and r.listing.region == "Auckland"
+    assert not next(d for d in DEALERS if d.id == "ajmotors").yards  # multi-city dealers never get a fallback

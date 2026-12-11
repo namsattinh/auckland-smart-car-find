@@ -43,6 +43,9 @@ class Dealer:
     name: str
     host: str
     note: str
+    # fallback location for a dealer whose car pages do not say which yard holds the car; set only when every yard of
+    # the dealer is in Auckland (the dealer's published yard addresses)
+    yards: str = ""
 
 
 DEALERS: tuple[Dealer, ...] = (
@@ -113,8 +116,69 @@ DEALERS: tuple[Dealer, ...] = (
         "Japanese imports incl. many hybrids, about 95 from 2016.",
     ),
     Dealer("lincolnroadcars", "Lincoln Road Cars (Henderson)", "www.lincolnroadcars.co.nz", "Small family yard."),
+    Dealer("acev", "ACEV (Takapuna)", "www.acev.co.nz", "Used cars, about 49 from 2016."),
+    Dealer(
+        "aucklandpetrolheads", "Auckland Petrolheads (Auckland)", "www.aucklandpetrolheads.co.nz", "Used cars, about 8 from 2016."
+    ),
+    Dealer("auracars", "Aura Cars (Manukau)", "www.auracars.co.nz", "Used cars, about 14 from 2016."),
+    Dealer("auto4u", "Auto4U Direct Import (Auckland)", "www.auto4u.co.nz", "Used cars, about 41 from 2016."),
+    Dealer("autocentral", "Auto Central Cars (Penrose)", "www.autocentral.co.nz", "Used cars, about 97 from 2016."),
+    Dealer("autocorner", "Auto Corner (New Lynn)", "www.autocorner.co.nz", "Used cars, about 52 from 2016."),
+    Dealer("autoglobe", "Auto Globe (St Johns)", "www.autoglobe.kiwi", "Used cars, about 41 from 2016."),
+    Dealer(
+        "autolegend",
+        "Auto Legend (Wairau Valley, Albany)",
+        "www.autolegend.co.nz",
+        "Used cars, about 88 from 2016.",
+        yards="141 Wairau Road, Wairau Valley, Auckland (or the Albany yard, Auckland)",
+    ),
+    Dealer("autosave", "Autosave (Papatoetoe)", "www.autosave.co.nz", "Used cars, about 20 from 2016."),
+    Dealer("autostation", "Autostation (Wairau Valley)", "www.autostation.co.nz", "Used cars, about 52 from 2016."),
+    Dealer("carplanet", "Car Planet (Papatoetoe)", "www.carplanet.co.nz", "Used cars, about 7 from 2016."),
+    Dealer("carpoint", "Car Point (Mangere)", "www.carpoint.kiwi", "Used cars, about 340 from 2016."),
+    Dealer("championmotors", "Champion Motors (Ōtāhuhu)", "www.championmotors.co.nz", "Used cars, about 20 from 2016."),
+    Dealer("cmknz", "CMK (Auckland)", "www.cmknz.co.nz", "Used cars, about 31 from 2016."),
+    Dealer(
+        "countiescommercial",
+        "Counties Commercial Centre (Pukekohe)",
+        "www.countiescommercial.co.nz",
+        "Used cars, about 22 from 2016.",
+    ),
+    Dealer("croydons", "Croydons Wholesalers (Henderson)", "www.croydons.co.nz", "Used cars, about 16 from 2016."),
+    Dealer("devcars", "Devonport Car Company (Belmont)", "www.devcars.co.nz", "Used cars, about 41 from 2016."),
+    Dealer("dreamlinemotors", "Dreamline Motor Company (Takanini)", "www.dreamlinemotors.nz", "Used cars, about 19 from 2016."),
+    Dealer(
+        "driveandsavecars", "Drive N Save Cars (Wairau Valley)", "www.driveandsavecars.co.nz", "Used cars, about 81 from 2016."
+    ),
+    Dealer("dtrmotors", "DTR Motors (New Lynn)", "www.dtrmotors.co.nz", "Used cars, about 103 from 2016."),
+    Dealer("frontlinecars", "Frontline Cars (Penrose)", "www.frontlinecars.co.nz", "Used cars, about 17 from 2016."),
+    Dealer("fusioncars", "Fusion Cars (Auckland)", "www.fusioncars.co.nz", "Used cars, about 7 from 2016."),
+    Dealer("futuremotors", "Future Motors (Avondale)", "www.futuremotors.co.nz", "Used cars, about 18 from 2016."),
+    Dealer("highbeamcars", "High Beam Cars (Otahuhu)", "www.highbeamcars.co.nz", "Used cars, about 26 from 2016."),
+    Dealer("ichinenautos", "Ichinen Autos (Greenlane)", "www.ichinenautos.co.nz", "Used cars, about 77 from 2016."),
+    Dealer("justqualitycars", "Just Quality Cars (Auckland)", "www.justqualitycars.co.nz", "Used cars, about 58 from 2016."),
+    Dealer("mhm", "Macdonald Halligan Motors (Ellerslie)", "www.mhm.co.nz", "Used cars, about 30 from 2016."),
+    Dealer("merlionmotors", "Merlion Motor Group (Penrose)", "www.merlionmotors.co.nz", "Used cars, about 32 from 2016."),
+    Dealer("millcars", "Millar Car Centre (Henderson)", "www.millcars.co.nz", "Used cars, about 28 from 2016."),
+    Dealer("number1motors", "Number 1 Motors (Manukau)", "www.number1motors.co.nz", "Used cars, about 8 from 2016."),
+    Dealer("oceaniccars", "Oceanic Cars (Manukau)", "www.oceaniccars.co.nz", "Used cars, about 36 from 2016."),
+    Dealer("oracleautos", "Oracle Autos (Penrose)", "www.oracleautos.co.nz", "Used cars, about 221 from 2016."),
+    Dealer("paragonmotors", "Paragon Motors (Penrose)", "www.paragonmotors.co.nz", "Used cars, about 16 from 2016."),
+    Dealer("philgoodmotors", "Phil Good Motors (Otahuhu)", "www.philgoodmotors.co.nz", "Used cars, about 10 from 2016."),
+    Dealer("precisionautos", "Precision Autos (Henderson)", "www.precisionautos.co.nz", "Used cars, about 99 from 2016."),
+    Dealer("sitharicars", "Sithari Cars (Henderson)", "www.sitharicars.co.nz", "Used cars, about 104 from 2016."),
+    Dealer("supercheaprides", "Supercheap Rides (East Tamaki)", "www.supercheaprides.co.nz", "Used cars, about 8 from 2016."),
+    Dealer("carwarehouse", "The Car Warehouse (Henderson)", "www.carwarehouse.co.nz", "Used cars, about 11 from 2016."),
+    Dealer(
+        "takapunamotorgroup", "Takapuna Motor Group (Takapuna)", "www.takapunamotorgroup.co.nz", "Used cars, about 42 from 2016."
+    ),
+    Dealer("uniquecarsltd", "Unique Cars (NZ) Ltd (Manurewa)", "www.uniquecarsltd.co.nz", "Used cars, about 40 from 2016."),
+    Dealer("vdomotors", "V Do Motors (Onehunga)", "www.vdomotors.co.nz", "Used cars, about 45 from 2016."),
+    Dealer("visionautos", "Vision Auto Sales (Penrose)", "www.visionautos.co.nz", "Used cars, about 160 from 2016."),
+    Dealer("wilkinsontrading", "Wilkinson Trading (Panmure)", "www.wilkinsontrading.co.nz", "Used cars, about 54 from 2016."),
 )
 DEALER_IDS = frozenset(d.id for d in DEALERS)
+_FUEL_WORD = re.compile(r"(?i)petrol|diesel|hybrid|petrol hybrid|plug-in hybrid|electric")
 
 
 def _text(fragment: str) -> str:
@@ -198,7 +262,7 @@ class MotorCentralDealer(Provider):
     def parse(self, text: str, ref: ListingRef, m: re.Match) -> ParsedListing:
         rows: dict[str, str] = {}
         for k, v in re.findall(
-            r'columns title ellipsis">([^<]+)</div>\s*<div class="small-7 columns[^"]*"[^>]*>(.*?)</div>', text, re.S
+            r'columns title ellipsis">([^<]+)</div>\s*<div class="small-[78] columns[^"]*"[^>]*>(.*?)</div>', text, re.S
         ):
             rows.setdefault(_text(k).lower(), _text(v))
         # newer MotorCentral template (e.g. Auto Zone): <li class="vehicle-detail"><div class="title">..</div><div class="value">..
@@ -227,7 +291,11 @@ class MotorCentralDealer(Provider):
         engine = rows.get("engine", "")
         cc = re.search(r"(\d{3,5})\s*cc", engine, re.I)
         fuel_txt = rows.get("fuel type") or (engine.split(",", 1)[1] if "," in engine else engine)
-        price_m = re.search(r'class="amount">\s*([^<]*)(?:<span class="on-road-costs">([^<]*))?', text)
+        amount_rx = r'class="amount">\s*([^<]*)(?:</span>)?(?:<span class="on-road-costs">([^<]*))?'
+        price_m = re.search(amount_rx, text)
+        # a sale shows "was $X" (class retail) then, right after it, "now $Y" (class special): Y is the advertised price
+        if price_m and re.match(r'\s*</span>\s*<span class="special">', text[price_m.end() : price_m.end() + 80]):
+            price_m = re.compile(amount_rx).search(text, price_m.end()) or price_m
         price = _int(price_m.group(1)) if price_m and re.search(r"\d", price_m.group(1)) else None
         orc_txt = (price_m.group(2) or "") if price_m else ""
         if re.search(r"drive\s*away|incl", orc_txt + (price_m.group(1) if price_m else ""), re.I):
@@ -248,11 +316,17 @@ class MotorCentralDealer(Provider):
         if location is None:  # branch block of the yard holding this car: <div class="branch-address ..."><a>addr</a>
             bm = re.search(r'class="branch-address[^"]*">.*?<a [^>]*>([^<]+)</a>', text, re.S)
             location = _text(bm.group(1)) if bm and "," in bm.group(1) else None
+        if location is None:  # older template: the dealer's description ends "Address: 487 Great South Road Penrose, Auckland"
+            am = re.search(r"Address:\s*(\d[^<\n]{5,80}?,\s*[A-Z][A-Za-z ]{2,30}?)\s*(?:<|\n)", text)
+            location = html.unescape(am.group(1)).strip() if am else None
+        location = location or self.dealer.yards or None
         features = [_text(x) for x in re.findall(r'<li class="check-heavy[^"]*">(.*?)</li>', text, re.S)]
         desc = re.search(r'<div class="describe">(.*?)</div>', text, re.S)
         stock = re.search(r"Stock#\s*([^<\s]+)", text)
         vin = rows.get("vin") or None
         plate = rows.get("plate no.") or rows.get("plate") or None
+        # the energy label ("Motive Power: Petrol"); feature lists say "Electric Mirrors", so only a bare fuel word counts
+        motive = re.search(r"Motive Power:\s*((?:Plug-?in )?[A-Za-z]+(?: hybrid)?)\b", _text(text), re.I)
         h1 = re.search(r"<h1[^>]*>(.*?)</h1>", text, re.S)
         return ParsedListing(
             source_listing_id=ref.source_listing_id,
@@ -263,7 +337,10 @@ class MotorCentralDealer(Provider):
             variant=variant,
             year=int(m.group(1)),
             odometer_km=_int(rows.get("odometer")),
-            fuel=_fuel(fuel_txt) or _fuel_from_title(title) or _fuel(" ".join(features)),
+            fuel=_fuel(fuel_txt)
+            or _fuel(motive.group(1) if motive else None)
+            or _fuel_from_title(title)
+            or _fuel(" ".join(f for f in features if _FUEL_WORD.fullmatch(f.strip()))),
             body=body,
             transmission=rows.get("transmission") or None,
             colour=rows.get("ext colour") or None,
