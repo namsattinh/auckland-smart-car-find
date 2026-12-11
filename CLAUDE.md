@@ -95,8 +95,10 @@ The owner is the product owner, not the technical operator. Claude is developer,
   - a Gradle Maven-Central mirror, only when Maven Central is blocked.
 - The cloud environment "auckland-smart-car-finder" runs this script at container build; its network is unrestricted (set 2026-12-01), so don't ask for per-domain approvals. Data-access legality is enforced in code: robots.txt, terms review, rate limits.
 - Persistent permissions for routine work: `.claude/settings.json` (read only when this is the only repo in a session). In the Claude app the owner can pick **Auto** mode in the mode dropdown. Never bypass platform controls.
-- **Standing approval (owner, 2026-12-08):** Claude may deploy releases to production and build/publish APKs without
-  asking (still only from `main` with all required CI checks green; NASDAQ health verified before/after).
+- **Standing approval (owner, 2026-12-08):** Claude may deploy server-only releases to production without asking
+  (still only from `main` with all required CI checks green; NASDAQ health verified before/after).
+  **Since 2026-12-11 (owner): ask the owner before every APK release** (any version bump that makes the app version
+  equal the backend version, which builds and publishes an APK). Server-only releases keep the app version lower.
 - Interrupt the owner only for:
   - account login or authorisation, secret entry, payments;
   - physical device access, third-party written permission;
