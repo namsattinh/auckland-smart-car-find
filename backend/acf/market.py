@@ -37,8 +37,12 @@ def _fuel(f: str | None) -> str:
     return "petrol" if "petrol" in f else f
 
 
-def reference(conn: sqlite3.Connection, include_synthetic: bool = False) -> dict[int, dict]:
-    """listing id -> {"market_pct", "market_median_nzd", "market_count"} for every listing with enough similar cars."""
+def reference(conn: sqlite3.Connection, include_synthetic: bool = False, ids=None) -> dict[int, dict]:
+    """listing id -> {"market_pct", "market_median_nzd", "market_count"} for every listing with enough similar cars.
+
+    ``ids``: only these listings get a result (the cars a list actually shows) - comparing every stored car with every
+    similar one took seconds on the 1 GB VM at each list load (owner report 2026-12-12)."""
+    wanted = None if ids is None else set(ids)
     rows = conn.execute(
         "SELECT id, vehicle_id, make, model, fuel, year, odometer_km, price_nzd FROM vehicle_listings "
         "WHERE price_nzd > 0 AND year IS NOT NULL AND odometer_km IS NOT NULL AND make IS NOT NULL AND model IS NOT NULL "
@@ -46,25 +50,28 @@ def reference(conn: sqlite3.Connection, include_synthetic: bool = False) -> dict
         (*GONE, int(include_synthetic)),
     ).fetchall()
     groups: dict[tuple, list] = {}
-    for r in rows:
-        groups.setdefault((_key(r["make"]), _key(r["model"]), _fuel(r["fuel"])), []).append(r)
+    for r in rows:  # plain tuples: (id, vehicle_id, year, km, price)
+        key = (_key(r["make"]), _key(r["model"]), _fuel(r["fuel"]))
+        groups.setdefault(key, []).append((r["id"], r["vehicle_id"], r["year"], r["odometer_km"], r["price_nzd"]))
     out: dict[int, dict] = {}
     for cars in groups.values():
         if len(cars) <= MIN_COMPARABLES:
             continue
-        for c in cars:
+        for cid, cveh, cyear, ckm, cprice in cars:
+            if wanted is not None and cid not in wanted:
+                continue
             by_vehicle: dict = {}
-            for o in cars:
-                if o["id"] == c["id"] or (c["vehicle_id"] is not None and o["vehicle_id"] == c["vehicle_id"]):
+            for oid, oveh, oyear, okm, oprice in cars:
+                if oid == cid or (cveh is not None and oveh == cveh):
                     continue
-                if abs(o["year"] - c["year"]) > YEAR_WINDOW or abs(o["odometer_km"] - c["odometer_km"]) > KM_WINDOW:
+                if abs(oyear - cyear) > YEAR_WINDOW or abs(okm - ckm) > KM_WINDOW:
                     continue
-                by_vehicle.setdefault(o["vehicle_id"] if o["vehicle_id"] is not None else f"l{o['id']}", o["price_nzd"])
+                by_vehicle.setdefault(oveh if oveh is not None else f"l{oid}", oprice)
             if len(by_vehicle) < MIN_COMPARABLES:
                 continue
             med = median(by_vehicle.values())
-            out[c["id"]] = {
-                "market_pct": round((c["price_nzd"] - med) / med * 100),
+            out[cid] = {
+                "market_pct": round((cprice - med) / med * 100),
                 "market_median_nzd": round(med),
                 "market_count": len(by_vehicle),
             }

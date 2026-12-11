@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.16.2 — 2026-12-12 (server only)
+- Faster lists (owner report: adding an Exclude name took long to answer): the price-vs-market note is now computed
+  only for the cars a list shows instead of for every stored car on each load of Cars, My Search and Shortlist
+  (seconds on the 1 GB VM; about 30x less work at 3,600 stored cars). Same results.
+
 ## v3.16.1 — 2026-12-12 (server + web + APK, owner approved)
 - Guide, "Where does the data come from?": the sources are grouped by the suburb of their yards (a dealer with
   several yards is listed under each), the groups ordered by distance from home (Forrest Hill, North Shore) with an

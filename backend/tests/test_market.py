@@ -56,3 +56,14 @@ def test_make_model_case_and_punctuation_insensitive(conn):
     for p in (30000, 30000, 30000):
         add(conn, p, make="TOYOTA", model="CHR", fuel="Petrol Hybrid")
     assert market.reference(conn)[me]["market_pct"] == 10
+
+
+def test_only_requested_ids_are_computed_with_the_same_result(conn):
+    setup(conn)
+    me = add(conn, 18000)
+    others = [add(conn, p, year=2020, km=80000) for p in (19000, 20000, 21000)]
+    full = market.reference(conn)
+    part = market.reference(conn, ids=[me])
+    assert part == {me: full[me]}
+    assert set(full) >= {me, *others}
+    assert market.reference(conn, ids=[]) == {}

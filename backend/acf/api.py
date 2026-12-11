@@ -295,7 +295,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         picked = shortlist.ids(conn)
         since = pipeline.last_full_search_started(conn)  # first seen in the latest daily search -> "new" (blue)
-        mk = market.reference(conn, include_syn)
+        unverified = pipeline.unverified_listings(conn, s, now, include_synthetic=include_syn)
+        my = mysearch.matches(conn, s, now, include_synthetic=include_syn)
+        shown_ids = [r["id"] for part in (rows, unverified, my, lists["potential"]) for r in part]
+        mk = market.reference(conn, include_syn, ids=shown_ids)
 
         def public_car(row: dict) -> dict:
             extra = {
@@ -311,7 +314,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         last = conn.execute(
             "SELECT status, error, finished_at FROM collection_runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1"
         ).fetchone()
-        unverified = pipeline.unverified_listings(conn, s, now, include_synthetic=include_syn)
         return {
             "count": len(rows),
             "confirmed_total": len(lists["confirmed"]),  # every currently verified qualifying match is returned
@@ -329,10 +331,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "unverified_count": len(unverified),
             "potential_count": len(lists["potential"]),
             "potential_total": len(lists["potential"]),  # every potential match is returned
-            "my_search": [
-                public_car(r) | {"matched_searches": r["matched_searches"]}
-                for r in mysearch.matches(conn, s, now, include_synthetic=include_syn)
-            ],
+            "my_search": [public_car(r) | {"matched_searches": r["matched_searches"]} for r in my],
             "potential": [public_car(r) for r in lists["potential"]],
             "last_successful_update_utc": last_ok[0] if last_ok else None,
             "last_successful_update_local": timeutil.fmt_local(db.parse_iso(last_ok[0])) if last_ok else None,
@@ -571,7 +570,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rows = mysearch.matches(conn, s, db.utcnow(), include_synthetic=include_syn)
         picked = shortlist.ids(conn)
         since = pipeline.last_full_search_started(conn)
-        mk = market.reference(conn, include_syn)
+        mk = market.reference(conn, include_syn, ids=[r["id"] for r in rows])
         items = [
             _shown(pipeline.car_public(r), dev, mk)
             | {
@@ -586,8 +585,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # ---- Shortlist (owner 2026-12-07): ticked cars, shared by web and app, re-checked regularly ----------------
     @app.get("/api/v1/shortlist")
     def shortlist_get(dev: Viewer, conn: Conn):
-        mk = market.reference(conn, include_syn)
-        items = [_shown(c, dev, mk) for c in shortlist.items(conn, include_synthetic=include_syn)]
+        cars = shortlist.items(conn, include_synthetic=include_syn)
+        mk = market.reference(conn, include_syn, ids=[c["id"] for c in cars])
+        items = [_shown(c, dev, mk) for c in cars]
         last = db.kv_get(conn, "shortlist_last_check")
         return {
             "items": items,
