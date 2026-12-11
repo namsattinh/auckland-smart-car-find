@@ -1,9 +1,9 @@
 # Changelog
 
-## v3.16.1 — 2026-12-11 (server + web)
+## v3.16.1 — 2026-12-12 (server + web + APK, owner approved)
 - Guide, "Where does the data come from?": the sources are grouped by the suburb of their yards (a dealer with
   several yards is listed under each), the groups ordered by distance from home (Forrest Hill, North Shore) with an
-  approximate distance (`acf/areas.py`, `/about` `source_areas`). On the web now; on Android from the next APK.
+  approximate distance (`acf/areas.py`, `/about` `source_areas`). On the web and in the 3.16.1 APK.
 - 1 more Auckland dealer: Motor Brothers (Manukau, about 90 cars from 2016; JSON-LD `/stock` platform, UUID car ids).
 - Test: every enabled source has a known Auckland yard suburb.
 - Source health (owner request): a source that fails 3 daily searches in a row is retired - left out of the daily
