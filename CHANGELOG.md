@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.15.1 — 2026-12-11 (server only)
+- 10 more Auckland dealers (owner request, Wairau Valley focus): Jan Japan / NJ Japan Motors (incl. 96 Wairau Road),
+  Grande Motors, Bro Cars, A2Z Cars, Wheels Online (MotorCentral); Auckland MINI Garage, Manukau Autos, Roger Gill
+  Motors, Forthing Auckland, Fasst Auto (JSON-LD `/stock` sites). About 690 more cars from 2016 before filtering.
+
 ## v3.15.0 — 2026-12-11 (server + web + APK)
 - Guide: text can be selected and copied again (one selection area per tab); "Where does the data come from?" is a
   short list of the sources with a one-line Trade Me note; unusable sources, the current filter and the fixed rules

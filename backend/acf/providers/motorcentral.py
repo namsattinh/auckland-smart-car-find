@@ -176,6 +176,18 @@ DEALERS: tuple[Dealer, ...] = (
     Dealer("vdomotors", "V Do Motors (Onehunga)", "www.vdomotors.co.nz", "Used cars, about 45 from 2016."),
     Dealer("visionautos", "Vision Auto Sales (Penrose)", "www.visionautos.co.nz", "Used cars, about 160 from 2016."),
     Dealer("wilkinsontrading", "Wilkinson Trading (Panmure)", "www.wilkinsontrading.co.nz", "Used cars, about 54 from 2016."),
+    Dealer(
+        "janjapan",
+        "Jan Japan / NJ Japan Motors (Wairau Valley, East Tamaki, Henderson)",
+        "www.janjapan.co.nz",
+        "Japanese imports incl. many hybrids, about 230 from 2016.",
+    ),
+    Dealer("grandemotors", "Grande Motors (East Tamaki)", "www.grandemotors.co.nz", "Used cars, about 200 from 2016."),
+    Dealer("brocars", "Bro Cars (Papatoetoe)", "www.brocars.co.nz", "Used cars, about 50 from 2016."),
+    Dealer("a2zcars", "A2Z Cars (Onehunga)", "www.a2zcars.co.nz", "Used cars, about 23 from 2016."),
+    Dealer(
+        "wheelsonline", "Wheels Online (Henderson)", "www.wheelsonline.co.nz", "Japanese imports, about 60 from 2016 (some POA)."
+    ),
 )
 DEALER_IDS = frozenset(d.id for d in DEALERS)
 _FUEL_WORD = re.compile(r"(?i)petrol|diesel|hybrid|petrol hybrid|plug-in hybrid|electric")
