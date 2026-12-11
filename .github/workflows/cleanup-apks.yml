@@ -1,0 +1,46 @@
+# Owner request 2026-12-11: keep only the newest APK on GitHub. Run by hand (Actions -> "Clean up old APKs" -> Run
+# workflow). Deletes the .apk and .apk.sha256 files of every release except the newest release that has an APK.
+# Releases themselves and the backend packages (.tar.gz) are kept: they are needed to roll the server back.
+name: Clean up old APKs
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only list what would be deleted (delete nothing)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Delete APK files of older releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          R="repos/$GITHUB_REPOSITORY"
+          gh api "$R/releases" --paginate \
+            --jq '.[] | select(any(.assets[]; .name | endswith(".apk"))) | [.created_at, .tag_name] | @tsv' \
+            | sort -r > releases.tsv
+          keep="$(head -1 releases.tsv | cut -f2)"
+          [ -n "$keep" ] || { echo "no release with an APK"; exit 0; }
+          echo "keeping the APK of $keep"
+          n=0; bytes=0
+          while IFS=$'\t' read -r _ tag; do
+            [ "$tag" = "$keep" ] && continue
+            while IFS=$'\t' read -r id name size; do
+              echo "$tag: $name ($size bytes)"
+              if [ "$DRY_RUN" != "true" ]; then gh api -X DELETE "$R/releases/assets/$id"; fi
+              n=$((n + 1)); bytes=$((bytes + size))
+            done < <(gh api "$R/releases/tags/$tag" \
+              --jq '.assets[] | select(.name | test("\\.apk(\\.sha256)?$")) | [.id, .name, .size] | @tsv')
+          done < releases.tsv
+          verb=$([ "$DRY_RUN" = "true" ] && echo "would delete" || echo "deleted")
+          echo "$verb $n file(s), $((bytes / 1000000)) MB; kept the APK of $keep" | tee -a "$GITHUB_STEP_SUMMARY"

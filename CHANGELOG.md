@@ -9,7 +9,8 @@
 - Duplicates across sources: the same car advertised by a dealer and elsewhere is shown once — the exact same price
   with odometers within 1,000 km, or the same basic colour ("Pearl White" = "White") within 100 km.
 - Only the newest APK is kept: old APK files removed from the GitHub releases (backend packages kept for rollback);
-  `acf-deploy` keeps one APK on the server.
+  `acf-deploy` keeps one APK on the server. Old APK files on GitHub are removed by the hand-run workflow
+  "Clean up old APKs" (`.github/workflows/cleanup-apks.yml`; releases and backend packages are kept).
 
 ## v3.14.0 — 2026-12-11 (server only)
 - 44 more Auckland dealers (owner request): 43 MotorCentral dealer websites found through the public
