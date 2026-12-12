@@ -1609,6 +1609,30 @@ void main() {
     expect(find.byKey(const Key('market-4')), findsNothing);
   });
 
+  testWidgets('Vehicle card shows the number of NZ owners only when the listing states it', (t) async {
+    Car car(int id, int? owners) => Car.fromJson({
+      'id': id,
+      'name': 'Toyota Aqua',
+      'price_nzd': 18000,
+      'url': 'https://example.com/car/$id',
+      'nz_owners': owners,
+    });
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              for (final c in [car(1, 2), car(2, 0), car(3, null)]) CarCard(car: c, onOpen: (_) {}),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('NZ owners: 2'), findsOneWidget);
+    expect(find.text('NZ owners: 0'), findsOneWidget);
+    expect(find.byKey(const Key('owners-3')), findsNothing);
+  });
+
   testWidgets('temporarily unverifiable vehicle is labelled as still tracked, not sold', (t) async {
     final car = Car(
       id: 100,

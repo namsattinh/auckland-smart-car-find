@@ -189,6 +189,7 @@ def apply_result(conn: sqlite3.Connection, p: Provider, ref: ListingRef, res: Pa
             transmission=lst.transmission,
             colour=lst.colour,
             engine_cc=lst.engine_cc or filters.engine_cc(lst.title, lst.variant),
+            nz_owners=lst.nz_owners,
             price_nzd=price,
             price_source=price_source,
             orc_nzd=lst.orc_nzd,
@@ -1169,6 +1170,7 @@ def car_public(r: dict) -> dict:
         "name": name,
         "year": r["year"],
         "odometer_km": r["odometer_km"],
+        "nz_owners": r.get("nz_owners"),  # owner 2026-12-12: shown when the listing states it
         "fuel": r["fuel"],
         # Upgrade 2026-12-01: the advertised price is what counts (ORC never added or subtracted for eligibility)
         "price_nzd": r["price_nzd"],

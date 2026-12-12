@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.16.6 — 2026-12-12 (server + web; Android from the next APK)
+- Number of NZ owners on each car card when the listing states it (owner request): read from the "NZ Owners" row
+  of MotorCentral dealer pages (most dealers; "-" = not stated → nothing shown; 0 = recent import). Other sources
+  do not state it, so their cars show no owners line. Values fill in as cars are re-checked in the daily search.
+  Informational only: matching and e-mail (six fields) are unchanged. Migration 0015 (additive, `nz_owners`).
+
 ## v3.16.5 — 2026-12-12 (server only)
 - Refresh Now / filter Update / My Car Search no longer fail on the phone (owner report): re-filtering every stored
   car takes ~16 s on the 1/8-OCPU VM, longer than the app waits (20 s incl. network). The re-filter now runs in a

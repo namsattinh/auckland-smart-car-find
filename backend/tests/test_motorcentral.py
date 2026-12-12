@@ -22,6 +22,7 @@ def classic(
     price='$18,980 <span class="on-road-costs">plus $695 ORC</span>',
     yard="100 Synthetic Road, Penrose, Auckland",
     h1="2019 Toyota C-HR G HYBRID",
+    owners="2",
 ):
     rows = "".join(
         row(k, v)
@@ -32,6 +33,7 @@ def classic(
             ("Ext Colour", "White"),
             ("Interior", "Black, 5 Seats"),
             ("Transmission", "CVT"),
+            ("NZ Owners", owners),
         )
     )
     return f"""<html><head><meta property="og:title" content="2019 Toyota C-HR G HYBRID | Synthetic Dealer" /></head><body>
@@ -111,6 +113,7 @@ def test_classic_template_parses_price_orc_seats_and_yard():
     assert (lst.odometer_km, lst.fuel, lst.engine_cc) == (48000, "Hybrid", 1800)
     assert (lst.price_nzd, lst.orc_nzd, lst.orc_included) == (18980, 695, False)
     assert lst.body == "5 Door, RV/SUV, 5 seats" and lst.colour == "White"
+    assert lst.nz_owners == 2
     assert lst.region == "Auckland" and lst.dealer == AJ.name and lst.stock_number == "SYN1001"
     assert "Adaptive Cruise Control" in lst.features and lst.url == f"https://{AJ.host}{CHR}"
 
@@ -227,3 +230,10 @@ def test_dealer_yards_fallback_when_page_names_no_yard():
     assert r.outcome == PageOutcome.ACTIVE, r.reason
     assert r.listing.location == legend.yards and r.listing.region == "Auckland"
     assert not next(d for d in DEALERS if d.id == "ajmotors").yards  # multi-city dealers never get a fallback
+
+
+def test_nz_owners_number_or_not_stated():
+    for shown, want in (("0", 0), ("5", 5), ("-", None), ("", None), ("Unknown", None)):
+        p = P(AJ, {CHR: classic(owners=shown)}, [[CHR]])
+        c = make_client(p, S)
+        assert p.fetch(c, p.discover(c)[0]).listing.nz_owners == want, shown

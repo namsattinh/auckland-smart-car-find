@@ -186,7 +186,7 @@ def test_refresh_flow_and_cars(settings, client, token):
         or True
     )
     assert all(
-        set(x) >= {"name", "year", "odometer_km", "fuel", "price_nzd", "url", "score", "evidence_completeness"}
+        set(x) >= {"name", "year", "odometer_km", "fuel", "price_nzd", "url", "score", "evidence_completeness", "nz_owners"}
         for x in cars["cars"]
     )
     hist = client.get("/api/v1/history", headers=H(token)).json()["runs"][0]

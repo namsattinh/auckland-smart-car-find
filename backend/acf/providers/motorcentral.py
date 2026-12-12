@@ -37,6 +37,12 @@ _PERMISSION = (
 _MAKES = {"LandRover": "Land Rover", "AlfaRomeo": "Alfa Romeo", "AstonMartin": "Aston Martin", "MercedesBenz": "Mercedes-Benz"}
 
 
+def _owners(v: str | None) -> int | None:
+    """The "NZ Owners" detail: a plain number (0 for a recent import); "-" or anything else = not stated."""
+    m = re.fullmatch(r"\s*(\d{1,2})\s*", v or "")
+    return int(m.group(1)) if m else None
+
+
 @dataclass(frozen=True)
 class Dealer:
     id: str
@@ -357,6 +363,7 @@ class MotorCentralDealer(Provider):
             transmission=rows.get("transmission") or None,
             colour=rows.get("ext colour") or None,
             engine_cc=int(cc.group(1)) if cc else None,
+            nz_owners=_owners(rows.get("nz owners")),
             price_nzd=price,
             orc_nzd=orc,
             orc_included=orc_included,
