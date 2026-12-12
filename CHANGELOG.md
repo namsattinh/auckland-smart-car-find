@@ -1,5 +1,8 @@
 # Changelog
 
+## v3.16.7 — 2026-12-12 (server + web + APK, owner approved)
+- The owners line is shortened to "Owner: N" (owner request). APK with the owners line of v3.16.6.
+
 ## v3.16.6 — 2026-12-12 (server + web; Android from the next APK)
 - Number of NZ owners on each car card when the listing states it (owner request): read from the "NZ Owners" row
   of MotorCentral dealer pages (most dealers; "-" = not stated → nothing shown; 0 = recent import). Other sources

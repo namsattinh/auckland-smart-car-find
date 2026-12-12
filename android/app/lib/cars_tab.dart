@@ -1242,7 +1242,7 @@ class _CarCardState extends State<CarCard> {
             Text(L.t('Year: ', 'Năm: ') + (c.year?.toString() ?? L.t('unknown', 'chưa rõ'))),
             Text(L.t('Odometer: ', 'Số km: ') + formatKm(c.odometerKm)),
             if (c.nzOwners != null)
-              Text('${L.t('NZ owners: ', 'Số chủ tại NZ: ')}${c.nzOwners}', key: Key('owners-${c.id}')),
+              Text('${L.t('Owner: ', 'Owner: ')}${c.nzOwners}', key: Key('owners-${c.id}')),
             Text(L.t('Fuel: ', 'Nhiên liệu: ') + (c.fuel ?? L.t('unknown', 'chưa rõ'))),
             Text(L.t('Price: ', 'Giá: ') + formatCarPrice(c)),
             if (formatMarket(c) case final m?)

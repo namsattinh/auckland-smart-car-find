@@ -1628,8 +1628,8 @@ void main() {
         ),
       ),
     );
-    expect(find.text('NZ owners: 2'), findsOneWidget);
-    expect(find.text('NZ owners: 0'), findsOneWidget);
+    expect(find.text('Owner: 2'), findsOneWidget);
+    expect(find.text('Owner: 0'), findsOneWidget);
     expect(find.byKey(const Key('owners-3')), findsNothing);
   });
 

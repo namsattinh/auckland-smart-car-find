@@ -80,7 +80,7 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
 - **Price vs market** (owner 2026-12-11, v3.16.0): car cards show % below/above the median advertised price of
   similar cars held on the server (same make/model/fuel, year ±1, km ±30,000, ≥ 3 distinct cars, else nothing;
   `acf/market.py`, docs/MATCHING.md). Informational only: matching and e-mail are unaffected.
-- **NZ owners** (owner 2026-12-12, v3.16.6): car cards show "NZ owners: N" only when the listing states it (MotorCentral
+- **NZ owners** (owner 2026-12-12, v3.16.6): car cards show "Owner: N" (v3.16.7) only when the listing states it (MotorCentral
   "NZ Owners" row; `nz_owners`, NULL = not stated). Informational only: matching and e-mail are unaffected.
 - **Copyable text** (owner 2026-12-07, v3.6.5): the tabs are wrapped in `SelectionArea` (long-press on Android, drag on the web).
 - **Trade Me:** only via the owner's own saved-search alert e-mails read over IMAP from a dedicated Gmail
