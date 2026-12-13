@@ -482,7 +482,7 @@ def test_cli_trademe_check_previews_autotrader_alerts_read_only_without_personal
         "<p>$18,990 | 45,000 km | Auckland</p>"
     )
     at = _msg(html=html, sender="AutoTrader <alerts@autotrader.co.nz>", subject="New cars for you", auth=at_auth, mid="<a@at>")
-    other = _msg(html="<p>x</p>", sender="Spoof <x@autotrader.co.nz.evil.example>", subject="s", auth=at_auth, mid="<s@x>")
+    other = _msg(html="<p>x</p>", sender="Spoof <x@autotrader.co.nz.evil.example.com>", subject="s", auth=at_auth, mid="<s@x>")
     box = FakeGmail([_msg(), at, other])
     monkeypatch.setattr(trademe_email.imaplib, "IMAP4_SSL", lambda h, port, timeout: box)
     s = replace(settings, trademe_imap_user="alerts@example.com", trademe_imap_password="secret-app-pw")
