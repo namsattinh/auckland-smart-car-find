@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import re
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from acf import __version__, auth, backup, db, pipeline
@@ -145,8 +148,76 @@ def _trademe_check(s, days: int, conn=None) -> int:
         ]
         out["last_cleanup"] = db.kv_get(conn, "trademe_email_last_audit")
         out["last_poll"] = db.kv_get(conn, "trademe_last_poll_result")
+    with contextlib.suppress(Exception):  # read-only preview of AutoTrader alerts (owner 2026-12-13): format discovery
+        out["autotrader"] = autotrader_preview(p, days)
     print(json.dumps(out, indent=2))
     return 0
+
+
+_EMAIL_RX = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_URL_RX = re.compile(r"https?://([^/\s\"'<>?#]+)([^\s\"'<>?#]*)[^\s\"'<>]*", re.I)
+
+
+def autotrader_preview(p, days: int, limit: int = 3) -> dict:
+    """Read-only (EXAMINE + BODY.PEEK) look at AutoTrader saved-search alert e-mails in the same mailbox, so their
+    format can be learned before a parser is written. autotrader.co.nz is never requested. Printed text has e-mail
+    addresses redacted and links cut to host + path (no query strings, which can carry personal tokens)."""
+    import email as _email
+    import email.policy
+    from email.utils import parseaddr, parsedate_to_datetime
+
+    from acf.providers import trademe_email as tm
+
+    since = (datetime.now(UTC) - timedelta(days=days)).strftime("%d-%b-%Y")
+    imap = p._connect()
+    found: dict[str, dict] = {}
+    try:
+        folders = ["INBOX"] + [f for f in [tm.TradeMeEmail._all_mail(imap)] if f]
+        for folder in folders:
+            typ, _ = imap.select(f'"{folder}"' if " " in folder or "/" in folder else folder, readonly=True)
+            if typ != "OK":
+                continue
+            typ, data = imap.uid("SEARCH", None, f'(SINCE "{since}" FROM "autotrader.co.nz")')
+            if typ != "OK":
+                continue
+            for uid in (data[0] or b"").split():
+                typ, msg_data = imap.uid("FETCH", uid, "(BODY.PEEK[])")
+                if typ != "OK" or not msg_data or not isinstance(msg_data[0], tuple):
+                    continue
+                msg = _email.message_from_bytes(msg_data[0][1], policy=email.policy.default)
+                sender = parseaddr(str(msg.get("From", "")))[1].lower()
+                if not sender.endswith(("@autotrader.co.nz", ".autotrader.co.nz")):
+                    continue
+                key = str(msg.get("Message-ID") or uid)
+                if key in found:
+                    continue
+                try:
+                    sent = parsedate_to_datetime(str(msg.get("Date"))).astimezone(UTC).isoformat()
+                except (TypeError, ValueError):
+                    sent = None
+                top = str((msg.get_all("Authentication-Results") or [""])[0])
+                raw = tm._text(msg)
+                text = _URL_RX.sub(lambda m: f"<{m.group(1)}{m.group(2)}>", tm._strip_html(raw))
+                text = _EMAIL_RX.sub("<email>", re.sub(r"[ \t\u00a0]+", " ", text))
+                text = re.sub(r"\n\s*\n+", "\n", text).strip()
+                links = sorted({f"{m.group(1)}{m.group(2)}" for m in _URL_RX.finditer(raw)})
+                found[key] = {
+                    "sent_utc": sent,
+                    "sender": sender,
+                    "subject": str(msg.get("Subject", "")),
+                    "gmail_auth_pass": bool(
+                        top.lower().startswith("mx.google.com")
+                        and re.search(r"(dkim|dmarc)=pass\b[^;]*autotrader\.co\.nz", top, re.I)
+                    ),
+                    "html": "<html" in raw.lower(),
+                    "links": links[:60],
+                    "text": text[:6000],
+                }
+    finally:
+        with contextlib.suppress(Exception):
+            imap.logout()
+    msgs = sorted(found.values(), key=lambda m: m["sent_utc"] or "", reverse=True)
+    return {"messages": len(msgs), "samples": msgs[:limit]}
 
 
 def potential_gaps(conn) -> dict:

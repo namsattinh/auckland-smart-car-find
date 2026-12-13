@@ -467,3 +467,32 @@ def test_trash_after_30_days_is_on_by_default_and_only_for_processed_alerts(monk
 
     monkeypatch.delenv("ACF_TRADEME_TRASH_MODE", raising=False)
     assert Settings().trademe_trash_mode == "on"
+
+
+def test_cli_trademe_check_previews_autotrader_alerts_read_only_without_personal_data(settings, monkeypatch, capsys):
+    import json as _json
+
+    from acf import cli
+    from acf.providers import trademe_email
+
+    at_auth = "mx.google.com; dkim=pass header.i=@autotrader.co.nz; dmarc=pass header.from=autotrader.co.nz"
+    html = (
+        "<p>Hi owner@example.com, 2 new cars match your search</p>"
+        '<a href="https://autotrader.co.nz/used-cars-for-sale/toyota/aqua/1234567?utm=tok&u=99">2019 Toyota Aqua</a>'
+        "<p>$18,990 | 45,000 km | Auckland</p>"
+    )
+    at = _msg(html=html, sender="AutoTrader <alerts@autotrader.co.nz>", subject="New cars for you", auth=at_auth, mid="<a@at>")
+    other = _msg(html="<p>x</p>", sender="Spoof <x@autotrader.co.nz.evil.example>", subject="s", auth=at_auth, mid="<s@x>")
+    box = FakeGmail([_msg(), at, other])
+    monkeypatch.setattr(trademe_email.imaplib, "IMAP4_SSL", lambda h, port, timeout: box)
+    s = replace(settings, trademe_imap_user="alerts@example.com", trademe_imap_password="secret-app-pw")
+    monkeypatch.setattr(cli, "get_settings", lambda: s)
+    assert cli.main(["trademe-check", "--days", "3"]) == 0
+    out = capsys.readouterr().out
+    j = _json.loads(out)["autotrader"]
+    assert j["messages"] == 1 and box.stores == []  # read-only; the look-alike domain is ignored
+    m = j["samples"][0]
+    assert m["sender"] == "alerts@autotrader.co.nz" and m["gmail_auth_pass"] and m["subject"] == "New cars for you"
+    assert "autotrader.co.nz/used-cars-for-sale/toyota/aqua/1234567" in m["links"]
+    assert "2019 Toyota Aqua" in m["text"] and "$18,990" in m["text"]
+    assert "owner@example.com" not in out and "utm=tok" not in out and "secret-app-pw" not in out

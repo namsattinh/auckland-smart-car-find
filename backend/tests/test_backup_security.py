@@ -74,9 +74,11 @@ def test_no_secrets_or_real_emails_committed():
         for m in re.finditer(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}", text):
             if f.name.endswith((".lock", ".txt")) and "hash" in text[:200]:
                 continue
-            assert ALLOWED_EMAIL.search(m.group(0)) or "noreply" in m.group(0) or m.group(0).endswith(("trademe.co.nz",)), (
-                f"{m.group(0)} in {f}"
-            )
+            assert (
+                ALLOWED_EMAIL.search(m.group(0))
+                or "noreply" in m.group(0)
+                or m.group(0).endswith(("trademe.co.nz", "@autotrader.co.nz"))
+            ), f"{m.group(0)} in {f}"
 
 
 def test_no_database_or_env_files_tracked():

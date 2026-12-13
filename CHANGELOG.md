@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.16.8 — 2026-12-13 (server only)
+- AutoTrader saved-search alert e-mails (owner subscribed with the same Gmail as the Trade Me alerts; terms forbid
+  automated access to autotrader.co.nz, so only the owner's own e-mails will be read, like Trade Me): the read-only
+  `trademe-check` now also previews AutoTrader alerts (sender, subject, Gmail DKIM/DMARC result, text with e-mail
+  addresses redacted, links cut to host + path) so the parser can be written from a real alert. No AutoTrader cars
+  are collected yet.
+
 ## v3.16.7 — 2026-12-12 (server + web + APK, owner approved)
 - The owners line is shortened to "Owner: N" (owner request). APK with the owners line of v3.16.6.
 
