@@ -393,7 +393,7 @@ class Worker:
         if self.conn.execute("SELECT 1 FROM scheduled_jobs WHERE status IN ('queued','running')").fetchone():
             return None
         try:
-            pending = mail[0].pending_count(self.conn)
+            pending = sum(p.pending_count(self.conn) for p in mail)
             result = {"at": db.iso(now), "pending": pending}
         except Exception as e:  # noqa: BLE001 - mailbox down: try again next poll
             pending, result = 0, {"at": db.iso(now), "error": type(e).__name__}

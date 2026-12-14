@@ -328,6 +328,16 @@ class TradeMeEmail(Provider):
         # counters of the last discover()/housekeeping (no personal data, no links): diagnostics + trademe-check
         self.stats: dict[str, int] = {}
 
+    # ---- per-source hooks (AutoTraderEmail overrides them; same mailbox, same housekeeping) -------------------
+    def _classify(self, msg) -> tuple[bool, str]:
+        return classify_message(msg)
+
+    def _parse(self, raw: str, sent_at: datetime) -> list[ParsedListing]:
+        return parse_alert(raw, sent_at)
+
+    def _criteria(self, since: str) -> str:
+        return _search_criteria(since)
+
     # ---- IMAP helpers --------------------------------------------------------------------------------------
     def _connect(self):
         imap = self.imap_factory(self.imap_host)
@@ -345,7 +355,7 @@ class TradeMeEmail(Provider):
         typ, _ = imap.select(f'"{folder}"' if " " in folder or "/" in folder else folder, readonly=True)  # EXAMINE
         if typ != "OK":
             return []
-        typ, data = imap.uid("SEARCH", None, _search_criteria(since))
+        typ, data = imap.uid("SEARCH", None, self._criteria(since))
         if typ != "OK":
             raise RuntimeError(f"IMAP search failed: {typ}")
         found: list[AlertMessage] = []
@@ -357,7 +367,7 @@ class TradeMeEmail(Provider):
             meta = msg_data[0][0].decode("ascii", "replace") if isinstance(msg_data[0][0], bytes) else ""
             gm = re.search(r"X-GM-MSGID (\d+)", meta)
             msg = email.message_from_bytes(msg_data[0][1], policy=email.policy.default)
-            ok, why = classify_message(msg)
+            ok, why = self._classify(msg)
             if not ok:
                 self.stats["ignored"] = self.stats.get("ignored", 0) + 1
                 log.info("trademe mailbox: message ignored (%s)", why)
@@ -370,7 +380,7 @@ class TradeMeEmail(Provider):
             mid = str(msg.get("Message-ID") or "").strip() or f"gm:{gm.group(1) if gm else uid.decode()}"
             am = AlertMessage(mid, gm.group(1) if gm else None, uid, folder, sent, str(msg.get("Subject", ""))[:120])
             try:
-                listings = parse_alert(_text(msg), sent)
+                listings = self._parse(_text(msg), sent)
             except Exception as e:  # noqa: BLE001 - a malformed message must not stop the others
                 am.status, am.error = "empty", f"parse error {type(e).__name__}"
                 listings = []
@@ -591,7 +601,7 @@ class TradeMeEmail(Provider):
                 if typ != "OK" or not msg_data or not isinstance(msg_data[0], tuple):
                     continue
                 hdr = email.message_from_bytes(msg_data[0][1], policy=email.policy.default)
-                if not classify_message(hdr)[0] or str(hdr.get("Message-ID") or "").strip() != message_id:
+                if not self._classify(hdr)[0] or str(hdr.get("Message-ID") or "").strip() != message_id:
                     continue
                 t, _ = imap.uid("STORE", uids[0], "+X-GM-LABELS", "(\\Trash)")  # Gmail: move to Trash (not deleted)
                 if t == "OK":
@@ -610,7 +620,7 @@ class TradeMeEmail(Provider):
             typ, _ = imap.select(self.folder, readonly=True)
             if typ != "OK":
                 return 0
-            typ, data = imap.uid("SEARCH", None, _search_criteria(since))
+            typ, data = imap.uid("SEARCH", None, self._criteria(since))
             if typ != "OK":
                 return 0
             n = 0
@@ -619,7 +629,7 @@ class TradeMeEmail(Provider):
                 if typ != "OK" or not msg_data or not isinstance(msg_data[0], tuple):
                     continue
                 hdr = email.message_from_bytes(msg_data[0][1], policy=email.policy.default)
-                if not classify_message(hdr)[0]:
+                if not self._classify(hdr)[0]:
                     continue
                 mid = str(hdr.get("Message-ID") or "").strip()
                 row = conn.execute("SELECT status, attempts FROM trademe_messages WHERE message_id=?", (mid,)).fetchone()

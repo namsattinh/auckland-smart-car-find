@@ -86,6 +86,9 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
 - **Trade Me:** only via the owner's own saved-search alert e-mails read over IMAP from a dedicated Gmail
   (`providers/trademe_email.py`, `acf-admin set-trademe-mail`); never request trademe.co.nz; such listings are at
   most potential.
+- **AutoTrader** (owner 2026-12-13, v3.17.0): same rules, via the owner's AutoTrader saved-search alert e-mails in the
+  same Gmail (`providers/autotrader_email.py`, sender `mailer@autotrader.co.nz`); never request autotrader.co.nz
+  (its terms allow browser viewing for personal use only); links hidden from public web visitors.
 - Security: no secrets in git; `.env.example` only; device tokens stored hashed; HTTPS only; synthetic test data only.
 - **NASDAQ Scanner protection:** never modify its repo, files (`/opt|/var/lib|/etc/nasdaq-scanner-v2`, `nsv2*` units,
   `/etc/nsv2-caddy`), DB, ports (8731) or credentials — except the single owner-approved, auto-rolled-back Caddy route

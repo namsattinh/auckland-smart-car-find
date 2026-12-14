@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.17.0 — 2026-12-14 (server + web)
+- New source: AutoTrader NZ saved-search alert e-mails (owner request; the owner subscribed with the same Gmail as the
+  Trade Me alerts). Parsed from the first real alert (sender `mailer@autotrader.co.nz`): title, odometer, engine cc,
+  transmission, fuel, location, price (`*` = excludes on-road costs, otherwise ORC not stated). Cards are paired
+  with their links in order and must agree on the make, otherwise the e-mail is left unparsed (never guessed).
+  Like Trade Me: autotrader.co.nz is never requested, availability is not re-checked (at most Potential, never
+  Confirmed or My Car Search), links are hidden from public web visitors, processed alerts are archived and moved
+  to Trash after 30 days. The late-arrival mail poll now counts both kinds of alert.
+
 ## v3.16.8 — 2026-12-13 (server only)
 - AutoTrader saved-search alert e-mails (owner subscribed with the same Gmail as the Trade Me alerts; terms forbid
   automated access to autotrader.co.nz, so only the owner's own e-mails will be read, like Trade Me): the read-only

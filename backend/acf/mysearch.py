@@ -190,7 +190,7 @@ def matches_search(r, q: dict, now: datetime, s: Settings, col: tuple = DEFAULT_
         return False
     if (r["region"] or "").strip().lower() != "auckland":
         return False  # unknown location is never a match
-    if r["status"] != "active" or r["source_id"] in ("trademe_email",):
+    if r["status"] != "active" or r["source_id"] in ("trademe_email", "autotrader_email"):
         return False  # unverifiable sources never make a My Car Search Match
     v = db.parse_iso(r["verified_at"])
     if v is None or (now - v).total_seconds() > s.verify_max_age_hours * 3600:

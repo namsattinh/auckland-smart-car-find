@@ -210,6 +210,17 @@ def build_providers(settings: Settings, conn=None) -> list[Provider]:
                 trash_mode=settings.trademe_trash_mode,
             )
         )
+        from acf.providers.autotrader_email import AutoTraderEmail  # same mailbox (owner 2026-12-13)
+
+        out.append(
+            AutoTraderEmail(
+                settings.trademe_imap_host,
+                settings.trademe_imap_user,
+                settings.trademe_imap_password,
+                archive=settings.trademe_archive,
+                trash_mode=settings.trademe_trash_mode,
+            )
+        )
     if "fixture" in wanted:
         if not settings.allow_fixture_provider:
             raise RuntimeError("fixture provider requested but ACF_ALLOW_FIXTURE_PROVIDER is not set")

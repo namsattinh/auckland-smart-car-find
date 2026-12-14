@@ -256,7 +256,7 @@ def apply_result(conn: sqlite3.Connection, p: Provider, ref: ListingRef, res: Pa
     return prev_status
 
 
-UNVERIFIABLE_SOURCES = {"trademe_email"}
+UNVERIFIABLE_SOURCES = {"trademe_email", "autotrader_email"}
 OWNER_PRICE_SOURCES = {"trademe_email"}  # alerts may omit the price; the owner can type it in
 
 
@@ -359,7 +359,8 @@ def evaluate_listing(
     mi.reference = knowledge.reference_vehicle()
     mi.characteristics = knowledge.characteristics(vm)
     if r["source_id"] in UNVERIFIABLE_SOURCES:
-        mi.availability_note = "Trade Me: availability not re-checked (seen in an alert e-mail; open the link to confirm)"
+        who = "AutoTrader" if r["source_id"] == "autotrader_email" else "Trade Me"
+        mi.availability_note = f"{who}: availability not re-checked (seen in an alert e-mail; open the link to confirm)"
     res = matching.evaluate(mi)
     conn.execute(
         """INSERT INTO vehicle_matching_results(listing_id, run_id, classification, reasons_json, score, evaluated_at,

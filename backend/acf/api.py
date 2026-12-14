@@ -196,8 +196,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 host = (urlsplit(car["url"]).hostname or "").lower()
             except ValueError:
                 host = TRACKING_HOST
-            if host == TRACKING_HOST:
-                car = car | {"url": None}
+            if host == TRACKING_HOST or (car.get("source") == "autotrader_email"):
+                car = car | {"url": None}  # e-mail alert links: owner only (AutoTrader 2026-12-13)
         return car
 
     def _public_write(dev: int | None, request: Request) -> None:
@@ -796,7 +796,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # owner 2026-12-11: the Guide lists the sources grouped by yard suburb, nearest to home first
             "home_suburb": areas.HOME,
             "source_areas": areas.grouped(
-                [(r["id"], r["name"]) for r in rows if r["availability"] == "working" and r["id"] != "trademe_email"]
+                [
+                    (r["id"], r["name"])
+                    for r in rows
+                    if r["availability"] == "working" and r["id"] not in ("trademe_email", "autotrader_email")
+                ]
             ),
             "trademe": {
                 "status": "active" if tm_configured else "awaiting_owner_setup",
