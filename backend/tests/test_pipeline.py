@@ -364,3 +364,28 @@ def test_one_source_alone_teaches_nothing(conn, settings, clock):
     run(conn, settings, [FixtureProvider(site)], clock)  # both adverts state 1990 cc / 5 seats, but one source
     assert learning.learn(conn)["learned"] == 0
     assert learning.lookup(conn, "Toyota", "RAV4", 2019, "FULL_HEV") == {}
+
+
+def test_batch_bound_rechecks_tracked_cars_off_the_list_page_before_rejected_ones(conn, settings, clock):
+    """Fix 2026-12-22 (owner: no Ford in the list): live matches that a dealer's list page no longer shows were queued
+    behind permanently rejected cars and never re-checked, so they dropped out of the lists."""
+    from dataclasses import replace
+
+    from acf.synthetic import SYN_BASE
+
+    a = good_car("40003")
+    site = SyntheticSite(
+        [good_car("40001", fuel="Diesel", variant="GX Diesel"), good_car("40002", fuel="Diesel", variant="GX Diesel"), a]
+    )
+    run(conn, settings, [FixtureProvider(site)], clock)
+    first = conn.execute("SELECT verified_at FROM vehicle_listings WHERE source_listing_id='40003'").fetchone()[0]
+    clock.advance(hours=30)
+    site.cars["40004"] = good_car("40004")
+    site.sitemap = lambda: (  # the list page now shows only the new car; the others are still live
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        f"<url><loc>{SYN_BASE}{site.cars['40004'].path}</loc></url></urlset>"
+    )
+    run(conn, replace(settings, max_detail_pages_per_run=2), [FixtureProvider(site)], clock)
+    again = conn.execute("SELECT verified_at FROM vehicle_listings WHERE source_listing_id='40003'").fetchone()[0]
+    assert again > first  # the tracked car was re-checked within the bound
+    assert conn.execute("SELECT count(*) FROM vehicle_listings WHERE source_listing_id='40004'").fetchone()[0] == 1

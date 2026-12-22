@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.17.1 — 2026-12-22 (server only)
+- Fix (owner report: no Ford in the list): in the daily search, cars a dealer's list page no longer shows were queued
+  behind permanently rejected cars and cut off by the per-source batch bound, so some live matches (e.g. 2023/2025
+  Ford Escape hybrids at South Auckland Motors) were not re-checked for 8-11 days and dropped out of the lists. The
+  queue is now ordered: new listings, then cars that can still appear in a list, then the rest, each oldest check
+  first.
+
 ## v3.17.0 — 2026-12-14 (server + web)
 - New source: AutoTrader NZ saved-search alert e-mails (owner request; the owner subscribed with the same Gmail as the
   Trade Me alerts). Parsed from the first real alert (sender `mailer@autotrader.co.nz`): title, odometer, engine cc,

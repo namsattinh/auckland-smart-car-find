@@ -827,6 +827,18 @@ def run_collection(
                 break  # cannot be re-checked at the source; the listing simply ages out of the 26 h window
             if sid not in listed and r["status"] not in ("sold", "expired", "withdrawn"):
                 todo.append(ListingRef(sid, r["url"]))
+
+        # Order before the batch bound (fix 2026-12-22: tracked cars left off a dealer's list page sat at the end
+        # of the queue and were never re-checked, so live matches dropped out of the lists): new listings first, then
+        # cars that can be in a list, then the rest - each group oldest check first, so every car gets its turn.
+        def _rank(ref: ListingRef) -> tuple:
+            r = known_rows.get(ref.source_listing_id)
+            if r is None or r["status"] in ("sold", "expired", "withdrawn"):
+                return (0, "")
+            tracked = auto_candidate(r, s) or (extra_tracked is not None and extra_tracked(r))
+            return (1 if tracked else 2, r["verified_at"] or "")
+
+        todo.sort(key=_rank)
         # Batch bound (memory/time on the 1 GB VM), not a filter: listings over the bound stay "new" and are fetched by
         # the next run; the number deferred is recorded so nothing is silently dropped.
         deferred = max(0, len(todo) - bound)
