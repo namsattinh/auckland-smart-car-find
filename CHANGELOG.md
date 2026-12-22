@@ -1,5 +1,8 @@
 # Changelog
 
+## v3.18.2 — 2026-12-23 (APK, owner approved)
+- Android app with the Sort box (no server change).
+
 ## v3.18.1 — 2026-12-23 (server + web; Android with the next APK)
 - Sort box under the search field in Cars, My Search and Shortlist (owner 2026-12-23): Default (new first, as
   before), cheapest vs market, newest year, newest listed, lowest advertised price, lowest km. Cars without that
