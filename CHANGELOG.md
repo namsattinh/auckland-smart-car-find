@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.18.1 — 2026-12-23 (server + web; Android with the next APK)
+- Sort box under the search field in Cars, My Search and Shortlist (owner 2026-12-23): Default (new first, as
+  before), cheapest vs market, newest year, newest listed, lowest advertised price, lowest km. Cars without that
+  value go last; ties keep the default order; the choice is shared by the three lists. "Newest listed" uses the date
+  the server first found the car (dealers do not publish a listing date), now returned by the API as `first_seen_at`.
+
 ## v3.18.0 — 2026-12-22 (server only)
 - Idle-time catch-up re-check (owner request: the server is mostly idle, so cars should not wait a day for a
   check). Every 15 minutes, when no job is queued or running and the daily search is not due within the hour, the

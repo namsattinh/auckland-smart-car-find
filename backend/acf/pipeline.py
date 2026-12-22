@@ -1226,6 +1226,7 @@ def car_public(r: dict) -> dict:
         "source": r["source_id"],
         "source_name": r.get("source_name"),
         "verified_at": r["verified_at"],
+        "first_seen_at": r.get("first_seen_at"),  # owner 2026-12-23: "date listed" sort = when the server first found it
         "classification": r.get("classification", "confirmed"),
         "uncertainties": json.loads(r.get("uncertainties_json") or "[]"),
     }

@@ -48,6 +48,7 @@ class Car {
     this.marketCount = 0,
     this.nzOwners,
     this.colour,
+    this.firstSeenAt,
   });
   final int id;
   final String name;
@@ -82,6 +83,7 @@ class Car {
   // number of NZ owners when the listing states it (owner 2026-12-12); null = not stated
   final int? nzOwners;
   final String? colour;
+  final String? firstSeenAt; // when the server first found the car (UTC ISO), the "date listed" sort
 
   factory Car.fromJson(Map<String, dynamic> j) => Car(
     id: j['id'] as int,
@@ -114,12 +116,13 @@ class Car {
     marketCount: (j['market_count'] ?? 0) as int,
     nzOwners: j['nz_owners'] as int?,
     colour: j['colour'] as String?,
+    firstSeenAt: j['first_seen_at'] as String?,
   );
 
   /// Everything the card shows; used to skip rebuilding cards that did not change.
   String get signature =>
       '$id|$name|$year|$odometerKm|$fuel|$priceNzd|$priceIncludesOrc|$orcNzd|$classification|'
-      '${uncertainties.join(',')}|$score|$completeness|${sourceName ?? source}|${matchedSearches.join(',')}|$status|$statusReason|$isNew|$marketPct|$marketCount|$nzOwners|$colour';
+      '${uncertainties.join(',')}|$score|$completeness|${sourceName ?? source}|${matchedSearches.join(',')}|$status|$statusReason|$isNew|$marketPct|$marketCount|$nzOwners|$colour|$firstSeenAt';
 }
 
 /// Owner 2026-12-09: a car name on the My Search "Exclude" list; every car with that name is hidden everywhere.

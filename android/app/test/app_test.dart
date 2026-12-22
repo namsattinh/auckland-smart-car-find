@@ -1633,6 +1633,63 @@ void main() {
     expect(find.byKey(const Key('owners-3')), findsNothing);
   });
 
+  test('Sort box orders by one key, nulls last, ties in the default order', () {
+    Car car(int id, {int? pct, int? year, String? seen, int? price, int? km}) => Car.fromJson({
+      'id': id,
+      'name': 'Car $id',
+      'url': 'https://example.com/$id',
+      'market_pct': pct,
+      'year': year,
+      'first_seen_at': seen,
+      'price_nzd': price,
+      'odometer_km': km,
+    });
+    final l = [
+      car(1, pct: 5, year: 2019, seen: '2026-12-01T00:00:00Z', price: 20000, km: 90000),
+      car(2, pct: -12, year: 2022, seen: '2026-12-20T00:00:00Z', price: 25000, km: 30000),
+      car(3, year: 2021, price: 15000),
+      car(4, pct: -3, year: 2020, seen: '2026-12-10T00:00:00Z', km: 60000),
+    ];
+    List<int> ids(String m) => [for (final c in sortCars(l, m)) c.id];
+    expect(ids('market'), [2, 4, 1, 3]);
+    expect(ids('year'), [2, 3, 4, 1]);
+    expect(ids('listed'), [2, 4, 1, 3]);
+    expect(ids('price'), [3, 1, 2, 4]);
+    expect(ids('km'), [2, 4, 1, 3]);
+    expect(ids('default'), [2, 4, 1, 3]); // default: cheapest vs market first, then name
+  });
+
+  testWidgets('choosing a sort in the Sort box reorders the list', (t) async {
+    addTearDown(() => carSortMode.value = 'default');
+    final cars = [
+      Car.fromJson({'id': 1, 'name': 'Alpha', 'url': 'https://example.com/1', 'price_nzd': 30000}),
+      Car.fromJson({'id': 2, 'name': 'Bravo', 'url': 'https://example.com/2', 'price_nzd': 10000}),
+    ];
+    final ctl = TextEditingController();
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => Column(
+              children: [
+                CarSearchField(controller: ctl, onChanged: (_) => setState(() {})),
+                for (final c in sortCars(cars)) Text('row ${c.name}'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    double y(String n) => t.getTopLeft(find.text('row $n')).dy;
+    expect(y('Alpha') < y('Bravo'), isTrue);
+    await t.tap(find.byKey(const Key('car-search-sort')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Lowest price').last);
+    await t.pumpAndSettle();
+    expect(carSortMode.value, 'price');
+    expect(y('Bravo') < y('Alpha'), isTrue);
+  });
+
   testWidgets('Vehicle card shows the exterior colour, or that the listing does not state it', (t) async {
     Car car(int id, String? colour) => Car.fromJson({
       'id': id,

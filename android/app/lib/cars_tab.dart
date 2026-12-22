@@ -987,9 +987,15 @@ const defaultPriceTo = 35000;
 /// Display order (owner 2026-12-12): new cars first, then the cheapest compared with the market (lowest
 /// price-vs-market %; cars without a market comparison after those with one), then make (and model) A–Z, newest year
 /// first, lowest advertised price first; ties keep the server order.
-List<Car> sortCars(List<Car> l) {
+///
+/// Owner 2026-12-23: the Sort box under the search field can instead order by one key — cheapest vs market, newest
+/// year, newest listed (first found by the server), lowest price or lowest km. Cars without that value go last; ties
+/// keep the default order. The choice is shared by Cars, My Search and Shortlist.
+final carSortMode = ValueNotifier<String>('default');
+
+List<Car> sortCars(List<Car> l, [String? mode]) {
   final idx = {for (var i = 0; i < l.length; i++) l[i].id: i};
-  int cmp(Car a, Car b) {
+  int byDefault(Car a, Car b) {
     if (a.isNew != b.isNew) return a.isNew ? -1 : 1;
     if (a.marketPct != b.marketPct) {
       if (a.marketPct == null) return 1;
@@ -1004,8 +1010,39 @@ List<Car> sortCars(List<Car> l) {
     return p != 0 ? p : idx[a.id]!.compareTo(idx[b.id]!);
   }
 
+  // nulls last; `desc` puts the largest value first
+  int key<T extends Comparable<Object>>(Car a, Car b, T? Function(Car) f, {bool desc = false}) {
+    final x = f(a), y = f(b);
+    if (x != y) {
+      if (x == null) return 1;
+      if (y == null) return -1;
+      final c = x.compareTo(y);
+      if (c != 0) return desc ? -c : c;
+    }
+    return byDefault(a, b);
+  }
+
+  final m = mode ?? carSortMode.value;
+  final int Function(Car, Car) cmp = switch (m) {
+    'market' => (a, b) => key<num>(a, b, (c) => c.marketPct),
+    'year' => (a, b) => key<num>(a, b, (c) => c.year, desc: true),
+    'listed' => (a, b) => key<String>(a, b, (c) => c.firstSeenAt, desc: true),
+    'price' => (a, b) => key<num>(a, b, (c) => c.priceNzd),
+    'km' => (a, b) => key<num>(a, b, (c) => c.odometerKm),
+    _ => byDefault,
+  };
   return [...l]..sort(cmp);
 }
+
+/// Sort choices (value, English, Vietnamese).
+const carSortChoices = [
+  ('default', 'Default (new first)', 'Mặc định (xe mới trước)'),
+  ('market', 'Cheapest vs market', '% rẻ hơn thị trường'),
+  ('year', 'Newest year', 'Năm sản xuất mới nhất'),
+  ('listed', 'Newest listed', 'Tin đăng mới nhất'),
+  ('price', 'Lowest price', 'Giá rao thấp nhất'),
+  ('km', 'Lowest km', 'Km ít nhất'),
+];
 
 /// Search box (owner 2026-12-08): every word typed must appear in the car's name, year, fuel, source or price.
 bool carMatchesQuery(Car c, String query) {
@@ -1155,7 +1192,35 @@ class CarSearchField extends StatelessWidget {
   final String fieldKey;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_field(), _sort()]);
+
+  /// Owner 2026-12-23: Sort box under the search field (shared by the three lists).
+  Widget _sort() => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+    child: ValueListenableBuilder<String>(
+      valueListenable: carSortMode,
+      builder: (context, mode, _) => DropdownButtonFormField<String>(
+        key: Key('$fieldKey-sort'),
+        initialValue: mode,
+        isExpanded: true,
+        decoration: InputDecoration(
+          isDense: true,
+          labelText: L.t('Sort', 'Sắp xếp'),
+          prefixIcon: const Icon(Icons.sort),
+          border: const OutlineInputBorder(),
+        ),
+        items: [for (final (v, en, vi) in carSortChoices) DropdownMenuItem(value: v, child: Text(L.t(en, vi)))],
+        onChanged: (v) {
+          if (v == null) return;
+          carSortMode.value = v;
+          onChanged(controller.text); // the list rebuilds in the new order
+        },
+      ),
+    ),
+  );
+
+  Widget _field() => Padding(
     padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
     child: ListenableBuilder(
       listenable: controller,
