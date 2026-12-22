@@ -103,6 +103,11 @@ class Settings:
     # mailbox housekeeping (v3.3.0): label CarFinder/Processed + archive after durable storage; 30-day trash mode
     trademe_archive: bool = field(default_factory=lambda: _bool("ACF_TRADEME_ARCHIVE", True))
     trademe_trash_mode: str = field(default_factory=lambda: (_env("ACF_TRADEME_TRASH_MODE", "on") or "on").lower())
+    # idle-time catch-up re-check (owner 2026-12-22): every N minutes when the worker is free
+    catchup_minutes: int = field(default_factory=lambda: _int("ACF_CATCHUP_MIN", 15))  # 0 = off
+    catchup_age_h: float = field(default_factory=lambda: float(os.environ.get("ACF_CATCHUP_AGE_H", "18")))
+    catchup_batch: int = field(default_factory=lambda: max(1, _int("ACF_CATCHUP_BATCH", 40)))
+    catchup_per_source: int = field(default_factory=lambda: max(1, _int("ACF_CATCHUP_PER_SOURCE", 6)))
     trademe_poll_minutes: int = field(default_factory=lambda: max(5, _int("ACF_TRADEME_POLL_MIN", 20)))
     allow_fixture_provider: bool = field(default_factory=lambda: _bool("ACF_ALLOW_FIXTURE_PROVIDER", False))
 

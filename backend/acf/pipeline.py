@@ -579,6 +579,26 @@ def tracked_listings(conn: sqlite3.Connection, s: Settings, providers: list[Prov
     return out
 
 
+def stale_tracked(conn: sqlite3.Connection, s: Settings, providers: list[Provider], extra, now: datetime) -> set[tuple[str, str]]:
+    """Idle-time catch-up (owner 2026-12-22): tracked listings of re-checkable sources whose last check is older than
+    ACF_CATCHUP_AGE_H (or never), oldest first, at most ACF_CATCHUP_BATCH in total and ACF_CATCHUP_PER_SOURCE per
+    source. Cars that newly match after a filter change are among them, so they show up within minutes."""
+    ok = {p.id for p in providers if p.verifiable}
+    cutoff = db.iso(now - timedelta(hours=s.catchup_age_h))
+    rows = [r for r in tracked_listings(conn, s, providers, extra) if r["source_id"] in ok and (r["verified_at"] or "") < cutoff]
+    rows.sort(key=lambda r: r["verified_at"] or "")
+    out: set[tuple[str, str]] = set()
+    per: dict[str, int] = {}
+    for r in rows:
+        if len(out) >= s.catchup_batch:
+            break
+        if per.get(r["source_id"], 0) >= s.catchup_per_source:
+            continue
+        per[r["source_id"]] = per.get(r["source_id"], 0) + 1
+        out.add((r["source_id"], r["source_listing_id"]))
+    return out
+
+
 def _snapshot(conn, source_id: str, sid: str) -> tuple | None:
     r = conn.execute(
         "SELECT status, price_nzd, odometer_km, colour, title FROM vehicle_listings WHERE source_id=? AND source_listing_id=?",
@@ -876,6 +896,8 @@ def recheck_tracked(
     now_fn: Callable[[], datetime] = db.utcnow,
     job_progress=None,
     extra_tracked=None,
+    only: set[tuple[str, str]] | None = None,
+    kind: str = "refresh",
 ) -> int:
     """Refresh Now (docs/REQUIREMENTS.md §9): re-check every listing already in the database that is still tracked
     when the job starts (not only the cars on screen), through its known link/ID. No discovery, no list/search
@@ -886,12 +908,16 @@ def recheck_tracked(
 
     t0 = time.monotonic()
     tracked = tracked_listings(conn, s, providers, extra_tracked)
+    if only is not None:  # idle-time catch-up: just the given (source, listing) pairs
+        tracked = [r for r in tracked if (r["source_id"], r["source_listing_id"]) in only]
     by_src = _group_by(tracked, "source_id")
     prog = job_progress or JobProgress(None, None, "refresh", {p.id: p.name for p in providers})
-    run_id = _new_run(conn, s, providers, "refresh", None, now_fn)
+    run_id = _new_run(conn, s, providers, kind, None, now_fn)
     prog.phase("checking tracked listings")
 
     def plan(p: Provider, _c) -> list[ListingRef]:
+        if only is not None and not by_src.get(p.id):
+            return []  # catch-up: sources with nothing due are not contacted (mailboxes included)
         if hasattr(p, "record_and_cleanup"):
             # Trade Me alerts: Refresh Now reads the mailbox again, so alerts that arrived after the daily run are
             # ingested immediately (IMAP only; trademe.co.nz is never requested)
@@ -1014,7 +1040,7 @@ def revalidate_confirmed(
 def last_full_search(conn: sqlite3.Connection) -> str | None:
     """Finish time of the last full search (daily or forced), i.e. not a quick check."""
     r = conn.execute(
-        "SELECT finished_at FROM collection_runs WHERE status IN ('succeeded','partial') AND kind NOT IN ('quick','refresh','mail') ORDER BY id DESC LIMIT 1"
+        "SELECT finished_at FROM collection_runs WHERE status IN ('succeeded','partial') AND kind NOT IN ('quick','refresh','mail','catchup') ORDER BY id DESC LIMIT 1"
     ).fetchone()
     return r[0] if r else None
 
@@ -1022,7 +1048,7 @@ def last_full_search(conn: sqlite3.Connection) -> str | None:
 def last_full_search_started(conn: sqlite3.Connection) -> str | None:
     """Start time of the last full search (daily or forced). A car first seen at or after it is "new" (shown in blue)."""
     r = conn.execute(
-        "SELECT started_at FROM collection_runs WHERE status IN ('succeeded','partial') AND kind NOT IN ('quick','refresh','mail') ORDER BY id DESC LIMIT 1"
+        "SELECT started_at FROM collection_runs WHERE status IN ('succeeded','partial') AND kind NOT IN ('quick','refresh','mail','catchup') ORDER BY id DESC LIMIT 1"
     ).fetchone()
     return r[0] if r else None
 
@@ -1185,6 +1211,7 @@ def car_public(r: dict) -> dict:
         "odometer_km": r["odometer_km"],
         "nz_owners": r.get("nz_owners"),  # owner 2026-12-12: shown when the listing states it
         "fuel": r["fuel"],
+        "colour": r.get("colour"),  # owner 2026-12-22: exterior colour as the listing states it (None = not stated)
         # Upgrade 2026-12-01: the advertised price is what counts (ORC never added or subtracted for eligibility)
         "price_nzd": r["price_nzd"],
         "price_includes_orc": bool(r.get("orc_included")),

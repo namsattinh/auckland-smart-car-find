@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.18.0 — 2026-12-22 (server only)
+- Idle-time catch-up re-check (owner request: the server is mostly idle, so cars should not wait a day for a
+  check). Every 15 minutes, when no job is queued or running and the daily search is not due within the hour, the
+  worker re-checks up to 40 tracked cars (at most 6 per source, same polite client and rate limits) whose last check
+  is older than 18 hours, oldest first. Cars that newly match after a filter change (e.g. adding Hatchback) therefore
+  appear within minutes instead of the next morning. Never e-mails; these runs (kind `catchup`) are hidden from
+  History and do not count as a daily search. Settings: `ACF_CATCHUP_MIN` (0 = off), `ACF_CATCHUP_AGE_H`,
+  `ACF_CATCHUP_BATCH`, `ACF_CATCHUP_PER_SOURCE`.
+- Car cards show the exterior colour as the listing states it ("Colour: …", or "not stated"; owner 2026-12-22).
+  The API returns `colour`; the web version has it with this release, the Android app with the next APK. The e-mail
+  keeps its six fields.
+
 ## v3.17.1 — 2026-12-22 (server only)
 - Fix (owner report: no Ford in the list): in the daily search, cars a dealer's list page no longer shows were queued
   behind permanently rejected cars and cut off by the per-source batch bound, so some live matches (e.g. 2023/2025

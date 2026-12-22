@@ -47,6 +47,7 @@ class Car {
     this.marketMedianNzd,
     this.marketCount = 0,
     this.nzOwners,
+    this.colour,
   });
   final int id;
   final String name;
@@ -80,6 +81,7 @@ class Car {
   final int marketCount;
   // number of NZ owners when the listing states it (owner 2026-12-12); null = not stated
   final int? nzOwners;
+  final String? colour;
 
   factory Car.fromJson(Map<String, dynamic> j) => Car(
     id: j['id'] as int,
@@ -111,12 +113,13 @@ class Car {
     marketMedianNzd: j['market_median_nzd'] as int?,
     marketCount: (j['market_count'] ?? 0) as int,
     nzOwners: j['nz_owners'] as int?,
+    colour: j['colour'] as String?,
   );
 
   /// Everything the card shows; used to skip rebuilding cards that did not change.
   String get signature =>
       '$id|$name|$year|$odometerKm|$fuel|$priceNzd|$priceIncludesOrc|$orcNzd|$classification|'
-      '${uncertainties.join(',')}|$score|$completeness|${sourceName ?? source}|${matchedSearches.join(',')}|$status|$statusReason|$isNew|$marketPct|$marketCount|$nzOwners';
+      '${uncertainties.join(',')}|$score|$completeness|${sourceName ?? source}|${matchedSearches.join(',')}|$status|$statusReason|$isNew|$marketPct|$marketCount|$nzOwners|$colour';
 }
 
 /// Owner 2026-12-09: a car name on the My Search "Exclude" list; every car with that name is hidden everywhere.

@@ -49,7 +49,10 @@ It shares only the Oracle VM (and, if the owner approves, the existing HTTPS end
   **Refresh Now** (owner 2026-12-07): re-applies the filter to the stored data at once (`reevaluate_all`, job kind
   `refilter`, seconds), opens no website, never discovers, never emails; the admin `refresh` still runs `recheck_tracked`.
   The daily search (`run_collection`) discovers incrementally with bounded parallelism. Cars-tab **Update** saves the
-  filter and re-filters stored data at once (no discovery, no re-check job). App tabs: Cars, My Search, Shortlist, Settings,
+  filter and re-filters stored data at once (no discovery, no re-check job). **Idle catch-up** (owner 2026-12-22,
+  v3.18.0): every 15 min when the worker is free, a small batch of tracked cars whose last check is > 18 h old is
+  re-checked (oldest first, ≤ 6 per source; `pipeline.stale_tracked`, `Worker.catch_up`, runs kind `catchup`, hidden
+  from History), so newly matching cars appear within minutes. App tabs: Cars, My Search, Shortlist, Settings,
   History, **Guide** (built from live `/about` data — keep it in sync; since v3.15.0 short; since v3.16.1 sources grouped by yard suburb, nearest to Forrest Hill first (`acf/areas.py`; every new source needs a known suburb), a one-line Trade Me note, no unusable sources, no current filter, no fixed rules), author marquee "Johnny_Vu". App language
   English (default) or Vietnamese (`lib/l10n.dart`, every UI text as `L.t('English', 'Tiếng Việt')`).
 - **Web version** (owner 2026-12-07, v3.5.0): the same Flutter app at `https://<nsv2 domain>/acf/`, **no login**; public

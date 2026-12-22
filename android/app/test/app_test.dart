@@ -547,7 +547,7 @@ Widget appWith(FakeServer s, MemoryTokenStore store, FakeLauncher l) => SmartCar
 
 /// A tall phone-sized test surface so the lists below the filter panel are built.
 void tall(WidgetTester t) {
-  t.view.physicalSize = const Size(1080, 3000);
+  t.view.physicalSize = const Size(1080, 3600);
   t.view.devicePixelRatio = 1.5;
   addTearDown(t.view.reset);
 }
@@ -1631,6 +1631,29 @@ void main() {
     expect(find.text('Owner: 2'), findsOneWidget);
     expect(find.text('Owner: 0'), findsOneWidget);
     expect(find.byKey(const Key('owners-3')), findsNothing);
+  });
+
+  testWidgets('Vehicle card shows the exterior colour, or that the listing does not state it', (t) async {
+    Car car(int id, String? colour) => Car.fromJson({
+      'id': id,
+      'name': 'Toyota Aqua',
+      'price_nzd': 18000,
+      'url': 'https://example.com/car/$id',
+      'colour': colour,
+    });
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              for (final c in [car(1, 'Pearl White'), car(2, null)]) CarCard(car: c, onOpen: (_) {}),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Colour: Pearl White'), findsOneWidget);
+    expect(find.text('Colour: not stated'), findsOneWidget);
   });
 
   testWidgets('temporarily unverifiable vehicle is labelled as still tracked, not sold', (t) async {

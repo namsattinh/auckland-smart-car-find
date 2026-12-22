@@ -198,7 +198,7 @@ class Worker:
     # ---- daily report -------------------------------------------------------------------------
     def _durations(self) -> list[float]:
         rows = self.conn.execute(
-            "SELECT started_at, finished_at FROM collection_runs WHERE finished_at IS NOT NULL AND status!='failed' AND kind NOT IN ('quick','refresh','mail') ORDER BY id DESC LIMIT 7"
+            "SELECT started_at, finished_at FROM collection_runs WHERE finished_at IS NOT NULL AND status!='failed' AND kind NOT IN ('quick','refresh','mail','catchup') ORDER BY id DESC LIMIT 7"
         ).fetchall()
         return [(db.parse_iso(f) - db.parse_iso(s)).total_seconds() for s, f in rows][::-1]
 
@@ -414,6 +414,33 @@ class Worker:
             return None
         return jid
 
+    # ---- idle-time catch-up re-check (owner 2026-12-22) -----------------------------------------------
+    def catch_up(self) -> int | None:
+        """Every ACF_CATCHUP_MIN minutes, when no job is queued or running and the daily search is not due within the
+        next hour: re-check a small batch of tracked cars whose last check is getting old (oldest first, a few per
+        source, same polite client and rate limits). Cars that newly match after a filter change are re-checked
+        within minutes instead of waiting for the next daily search. Never sends e-mail; hidden from History."""
+        if self.s.catchup_minutes <= 0:
+            return None
+        now = self.now()
+        last = db.parse_iso(db.kv_get(self.conn, "catchup_last"))
+        if last is not None and (now - last).total_seconds() < self.s.catchup_minutes * 60:
+            return None
+        if self.conn.execute("SELECT 1 FROM scheduled_jobs WHERE status IN ('queued','running')").fetchone():
+            return None
+        nxt = db.parse_iso((self.next_scheduled() or {}).get("collection_starts_utc"))
+        if nxt is not None and timedelta(0) <= nxt - now < timedelta(hours=1):
+            return None  # the daily search is about to start: leave the sources to it
+        with db.tx(self.conn):
+            db.kv_set(self.conn, "catchup_last", db.iso(now))
+        extra = mysearch.make_tracker(self.conn)
+        due = pipeline.stale_tracked(self.conn, self.s, self.providers, extra, now)
+        if not due:
+            return None
+        return pipeline.recheck_tracked(
+            self.conn, self.s, self.providers, now_fn=self.now, extra_tracked=extra, only=due, kind="catchup"
+        )
+
     def tick(self) -> None:
         self.process_manual()
         status = None
@@ -430,6 +457,10 @@ class Worker:
             self.poll_mail()
         except Exception:
             log.exception("mail poll failed")
+        try:
+            self.catch_up()
+        except Exception:
+            log.exception("catch-up re-check failed")
 
 
 def main() -> None:  # pragma: no cover - exercised on the VM

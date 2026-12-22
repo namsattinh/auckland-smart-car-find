@@ -78,3 +78,13 @@ successful full search (`pipeline.last_full_search_started`); the app shows thos
 - Per-source time budget (v3.16.1): detail pages per source and run = min(`ACF_MAX_DETAIL_PAGES`,
   `ACF_SOURCE_TIME_BUDGET_S` / the site's request interval). A 20 s robots.txt Crawl-delay gives 60 pages per run;
   the rest stay "new" and are fetched by the next runs (logged as deferred).
+
+## Idle-time catch-up re-check (v3.18.0, owner 2026-12-22)
+Between daily searches the worker is mostly idle. Every `ACF_CATCHUP_MIN` (15) minutes, when no job is queued or
+running and the daily search does not start within the next hour, `Worker.catch_up` re-checks a small batch of
+tracked cars (`pipeline.stale_tracked`: still able to appear in a list, re-checkable source, last check older than
+`ACF_CATCHUP_AGE_H` = 18 h; oldest first; at most `ACF_CATCHUP_BATCH` = 40 in total and `ACF_CATCHUP_PER_SOURCE` = 6
+per source) through `recheck_tracked(only=..., kind="catchup")`. Same polite client, robots and rate limits; no
+discovery, no mailbox, no e-mail. Catch-up runs are hidden from History and are not a "full search" (new-car marking).
+Effect: cars that start matching after a filter change are verified within minutes, and no tracked car goes more than
+about a day without a check.

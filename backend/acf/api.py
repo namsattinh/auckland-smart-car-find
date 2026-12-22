@@ -668,7 +668,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limit = max(1, min(limit, 200))
         rows = conn.execute(
             """SELECT r.*, d.status AS email_status, d.email_summary, d.note AS report_note
-               FROM collection_runs r LEFT JOIN daily_reports d ON d.run_id = r.id ORDER BY r.id DESC LIMIT ?""",
+               FROM collection_runs r LEFT JOIN daily_reports d ON d.run_id = r.id WHERE r.kind != 'catchup'
+               ORDER BY r.id DESC LIMIT ?""",
             (limit,),
         ).fetchall()
         out = []

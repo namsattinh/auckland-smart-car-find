@@ -438,3 +438,37 @@ def test_source_finder_runs_once_after_the_daily_email(conn, settings, provider,
     clock.advance(minutes=10)
     w.tick()
     assert len(calls) == 1 and calls[0]["max_checks"] == settings.source_finder_max_checks
+
+
+def test_idle_catch_up_rechecks_ageing_tracked_cars_only_when_free(conn, settings, provider, clock):
+    """Owner 2026-12-22: use the idle time between daily searches to re-check tracked cars whose last check is getting
+    old, so cars that newly match after a filter change appear within minutes. Hidden from History, never e-mails."""
+    from acf import pipeline
+
+    pipeline.run_collection(conn, settings, [provider], kind="manual", now_fn=clock)
+    w = mk(conn, settings, provider, clock)
+    db.kv_set(conn, "catchup_last", db.iso(clock()))
+    assert w.catch_up() is None  # too soon since the last catch-up
+    clock.advance(minutes=20)
+    assert w.catch_up() is None  # nothing is old enough yet
+    clock.advance(hours=20)
+    old = dict(conn.execute("SELECT source_listing_id, verified_at FROM vehicle_listings").fetchall())
+    conn.execute(
+        "INSERT INTO scheduled_jobs(id, kind, status, requested_at) VALUES ('j1','manual','running',?)", (db.iso(clock()),)
+    )
+    assert w.catch_up() is None  # the worker is busy
+    conn.execute("DELETE FROM scheduled_jobs")
+    run = w.catch_up()
+    assert run is not None
+    assert conn.execute("SELECT kind FROM collection_runs WHERE id=?", (run,)).fetchone()[0] == "catchup"
+    new = dict(conn.execute("SELECT source_listing_id, verified_at FROM vehicle_listings").fetchall())
+    rechecked = [k for k in old if new[k] != old[k]]
+    assert rechecked and len(rechecked) <= settings.catchup_per_source
+    assert conn.execute("SELECT count(*) FROM daily_reports").fetchone()[0] == 0  # no e-mail
+    from fastapi.testclient import TestClient
+
+    from acf.api import create_app
+
+    runs = TestClient(create_app(settings)).get("/api/v1/history").json()["runs"]
+    assert runs and all(r["kind"] != "catchup" for r in runs)  # hidden from History
+    assert w.catch_up() is None  # next one only after ACF_CATCHUP_MIN minutes
