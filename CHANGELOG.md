@@ -9,7 +9,7 @@
   History and do not count as a daily search. Settings: `ACF_CATCHUP_MIN` (0 = off), `ACF_CATCHUP_AGE_H`,
   `ACF_CATCHUP_BATCH`, `ACF_CATCHUP_PER_SOURCE`.
 - Car cards show the exterior colour as the listing states it ("Colour: …", or "not stated"; owner 2026-12-22).
-  The API returns `colour`; the web version has it with this release, the Android app with the next APK. The e-mail
+  The API returns `colour`; the web version has it with this release, the Android app with APK 3.18.0 (owner approved). The e-mail
   keeps its six fields.
 
 ## v3.17.1 — 2026-12-22 (server only)
