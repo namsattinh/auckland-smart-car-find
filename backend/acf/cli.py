@@ -247,6 +247,7 @@ def potential_gaps(conn) -> dict:
         "hyundai": make_summary(conn, "hyundai"),
     }
 
+
 # Rule words that can appear in a rejection reason; only these counts are reported (never the reason text, prices or links).
 _REASON_KEYS = ("fuel", "body", "seat", "year", "odometer", "price", "colour", "origin", "engine", "auckland", "option", "sold")
 
