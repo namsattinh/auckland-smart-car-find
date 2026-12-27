@@ -389,3 +389,13 @@ def test_batch_bound_rechecks_tracked_cars_off_the_list_page_before_rejected_one
     again = conn.execute("SELECT verified_at FROM vehicle_listings WHERE source_listing_id='40003'").fetchone()[0]
     assert again > first  # the tracked car was re-checked within the bound
     assert conn.execute("SELECT count(*) FROM vehicle_listings WHERE source_listing_id='40004'").fetchone()[0] == 1
+
+
+def test_gaps_report_includes_make_summary_without_prices_or_links(conn, settings, provider, clock):
+    from acf import cli
+
+    run(conn, settings, [provider], clock)
+    out = cli.potential_gaps(conn)["hyundai"]
+    assert out["make"] == "hyundai" and out["listings"] == sum(g["listings"] for g in out["by_model_year"])
+    text = str(out)
+    assert "http" not in text and "NZD" not in text and "price_nzd" not in text
