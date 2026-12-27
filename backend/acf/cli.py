@@ -244,6 +244,48 @@ def potential_gaps(conn) -> dict:
         "potential": len(rows),
         "open_items": items.most_common(),
         "groups": [{"vehicle": k, "cars": g["cars"], "open": dict(g["open"])} for k, g in top],
+        "hyundai": make_summary(conn, "hyundai"),
+    }
+
+
+# Rule words that can appear in a rejection reason; only these counts are reported (never the reason text, prices or links).
+_REASON_KEYS = ("fuel", "body", "seat", "year", "odometer", "price", "colour", "origin", "engine", "auckland", "option", "sold")
+
+
+def make_summary(conn, make: str) -> dict:
+    """Counts per model and year for one make (e.g. Hyundai): classification and rejection rule words only."""
+    from collections import Counter
+
+    rows = conn.execute(
+        "SELECT l.model, l.year, l.status, m.classification, m.reasons_json FROM vehicle_listings l "
+        "LEFT JOIN vehicle_matching_results m ON m.listing_id=l.id "
+        "WHERE lower(l.make) LIKE ? AND l.is_synthetic=0 ORDER BY l.model, l.year",
+        (f"%{make.lower()}%",),
+    ).fetchall()
+    by: dict = {}
+    for r in rows:
+        key = f"{r['model'] or '?'} {r['year'] or '?'}"
+        g = by.setdefault(key, {"listings": 0, "active": 0, "classification": Counter(), "rejected_rules": Counter()})
+        g["listings"] += 1
+        g["active"] += r["status"] == "active"
+        cls = r["classification"] or "not_evaluated"
+        g["classification"][cls] += 1
+        if cls == "rejected":
+            text = (r["reasons_json"] or "").lower()
+            g["rejected_rules"].update(k for k in _REASON_KEYS if k in text)
+    return {
+        "make": make,
+        "listings": len(rows),
+        "by_model_year": [
+            {
+                "vehicle": k,
+                "listings": g["listings"],
+                "active": g["active"],
+                "classification": dict(g["classification"]),
+                "rejected_rules": dict(g["rejected_rules"]),
+            }
+            for k, g in sorted(by.items())
+        ],
     }
 
 
