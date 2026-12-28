@@ -416,3 +416,11 @@ def test_availability_unknown_is_listed_apart_and_never_confirmed_or_potential(c
     assert target in {r["id"] for r in unknown}
     excluded = pipeline.availability_unknown_listings(conn, settings, now, include_synthetic=True, exclude_ids={target})
     assert target not in {r["id"] for r in excluded}
+
+
+def test_gaps_report_shows_saved_filter_rule_fields_only(conn, settings, provider, clock):
+    from acf import cli
+
+    out = cli.potential_gaps(conn)["saved_filter"]
+    assert "price_to" in out and "effective_price_to" in out and "origins" in out
+    assert not any("token" in k or "key" in k for k in out)

@@ -220,6 +220,34 @@ def autotrader_preview(p, days: int, limit: int = 3) -> dict:
     return {"messages": len(msgs), "samples": msgs[:limit]}
 
 
+def saved_filter_summary(conn) -> dict:
+    """The owner's saved Cars-tab filter as the server applies it (only the rule fields; no identifiers)."""
+    from acf import filters, pipeline
+
+    us = pipeline.user_settings(conn)
+    f = filters.load(us.get("filters_json"), 2016)
+    keys = (
+        "bodies",
+        "min_size",
+        "seats",
+        "fuels",
+        "origins",
+        "year_from",
+        "year_to",
+        "price_from",
+        "price_to",
+        "km_from",
+        "km_to",
+        "engine_min_l",
+        "colour_mode",
+        "colours",
+        "options",
+    )
+    out = {k: f.get(k) for k in keys if k in f}
+    out["effective_price_to"] = pipeline.effective_max_price(us, 2016)
+    return out
+
+
 def potential_gaps(conn) -> dict:
     """Why potential matches are not confirmed: counts per open item and per make/model/year/variant (aggregate only)."""
     from collections import Counter
@@ -245,6 +273,7 @@ def potential_gaps(conn) -> dict:
         "open_items": items.most_common(),
         "groups": [{"vehicle": k, "cars": g["cars"], "open": dict(g["open"])} for k, g in top],
         "hyundai": make_summary(conn, "hyundai"),
+        "saved_filter": saved_filter_summary(conn),
     }
 
 
