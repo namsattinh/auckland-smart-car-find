@@ -13,6 +13,7 @@ import json
 import re
 
 from acf import colour as colour_mod
+from acf import regions as regions_mod
 
 # Standard body styles (NZ/Trade Me naming). v3.3.0: the size rule is a separate filter (`min_size`), applied to every
 # selected body style; the old combined choice "suv_evoque" is still accepted and converted (stored filters keep working).
@@ -89,6 +90,7 @@ def defaults(min_year: int = 2016) -> dict:
         "km_from": 0,
         "km_to": 120_000,  # owner 2026-12-08 (was 100,000)
         "origins": ["EU", "JP", "KR"],
+        "regions": list(regions_mod.DEFAULT),  # owner 2026-12-28: Auckland by default; Hamilton / Waikato optional
         "engine_min_l": "1.5",  # owner 2026-12-07 (was 2.0)
         # advertised price range (owner 2026-12-08): From 0, To 35,000; the price in Settings was removed
         "price_from": 0,
@@ -125,11 +127,18 @@ def validate(f: dict, *, this_year: int) -> dict:
     """Normalised copy or FilterError (Vietnamese messages are produced by the app; these are short codes)."""
     f = _legacy(f)
     out = defaults()
-    for key, allowed in (("bodies", BODIES), ("seats", SEATS), ("fuels", FUELS), ("options", OPTIONS), ("origins", ORIGINS)):
+    for key, allowed in (
+        ("bodies", BODIES),
+        ("seats", SEATS),
+        ("fuels", FUELS),
+        ("options", OPTIONS),
+        ("origins", ORIGINS),
+        ("regions", regions_mod.REGIONS),
+    ):
         v = f.get(key, out[key])
         if not isinstance(v, list) or any(x not in allowed for x in v):
             raise FilterError(f"{key}: unknown value")
-        if key in ("bodies", "seats", "fuels", "origins") and not v:
+        if key in ("bodies", "seats", "fuels", "origins", "regions") and not v:
             raise FilterError(f"{key}: choose at least one")
         out[key] = [x for x in (list(allowed) if isinstance(allowed, dict) else allowed) if x in v]  # canonical order
     for lo, hi, lim_lo, lim_hi in (
