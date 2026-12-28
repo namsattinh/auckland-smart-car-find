@@ -38,6 +38,7 @@ from acf import (
     timeutil,
 )
 from acf import colour as colour_mod
+from acf import regions as regions_mod
 from acf.config import Settings, get_settings
 from acf.providers.registry import UNAVAILABLE, build_providers
 from acf.providers.trademe_email import TRACKING_HOST
