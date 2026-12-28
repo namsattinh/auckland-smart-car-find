@@ -3,6 +3,11 @@
 ## Unreleased (region list)
 - Owner decision 2026-12-28: the Cars-tab filter has a region list (default Auckland). Hamilton and Waikato cars are assessed when selected; other towns are still rejected.
 
+## 3.18.7 (app + server)
+
+- Cars tab: region checkboxes in the filter (default Auckland; Hamilton and Waikato optional), matching the region rule from 3.18.6 (owner, 2026-12-28).
+- Availability-unknown cars are shown in the same list, labelled, not counted in totals (3.18.4/3.18.5 follow-up).
+
 ## 3.18.5 (app + server)
 - App: cars whose availability is not yet confirmed ("chưa rõ còn bán") appear in the Cars list after the potential cars, each labelled. They are never counted as confirmed or potential.
 - Server: unchanged behaviour from 3.18.4; release carries the matching signed APK.
