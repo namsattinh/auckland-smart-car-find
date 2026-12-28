@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.18.4 (server-only)
+- Cars API: cars whose availability is not yet confirmed ("chưa rõ còn bán") are returned in `availability_unknown`, labelled. They are never counted as confirmed or potential, never e-mailed, and are not duplicated. The app label needs a new APK.
+
 ## 3.18.3 (server-only)
 - `gaps` report (owner check, read-only): adds a Hyundai summary (counts per model and year, classification, rejection rule words; no prices, links or reason text).
 

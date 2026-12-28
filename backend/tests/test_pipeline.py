@@ -399,3 +399,20 @@ def test_gaps_report_includes_make_summary_without_prices_or_links(conn, setting
     assert out["make"] == "hyundai" and out["listings"] == sum(g["listings"] for g in out["by_model_year"])
     text = str(out)
     assert "http" not in text and "NZD" not in text and "price_nzd" not in text
+
+
+def test_availability_unknown_is_listed_apart_and_never_confirmed_or_potential(conn, settings, provider, clock):
+    run(conn, settings, [provider], clock)
+    now = clock()
+    target = conn.execute(
+        "SELECT m.listing_id FROM vehicle_matching_results m JOIN vehicle_listings l ON l.id=m.listing_id "
+        "WHERE l.status='active' AND l.is_synthetic=1 LIMIT 1"
+    ).fetchone()[0]
+    conn.execute("UPDATE vehicle_matching_results SET classification='availability_unknown' WHERE listing_id=?", (target,))
+    conn.commit()
+    after = pipeline.current_lists(conn, settings, now, include_synthetic=True)
+    assert target not in {r["id"] for r in after["confirmed"] + after["potential"]}
+    unknown = pipeline.availability_unknown_listings(conn, settings, now, include_synthetic=True)
+    assert target in {r["id"] for r in unknown}
+    excluded = pipeline.availability_unknown_listings(conn, settings, now, include_synthetic=True, exclude_ids={target})
+    assert target not in {r["id"] for r in excluded}

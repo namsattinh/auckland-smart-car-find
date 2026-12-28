@@ -1153,6 +1153,35 @@ def _rank_potential(rows):
     )
 
 
+def availability_unknown_listings(
+    conn: sqlite3.Connection,
+    s: Settings,
+    now: datetime | None = None,
+    *,
+    include_synthetic: bool = False,
+    exclude_ids: set[int] | None = None,
+) -> list[dict]:
+    """Listings that match every rule but whose availability is not yet confirmed ("chưa rõ còn bán").
+
+    Shown in the same car list, labelled. They are never counted as confirmed or potential, never e-mailed, and
+    never counted in the confirmed/potential totals. ``exclude_ids`` removes listings already shown as
+    confirmed or potential so no car appears twice.
+    """
+    now = now or db.utcnow()
+    rows = conn.execute(
+        """SELECT l.*, m.score, m.classification, m.reasons_json, m.uncertainties_json, m.completeness,
+                  m.score_json, m.powertrain
+           FROM vehicle_listings l
+           JOIN vehicle_matching_results m ON m.listing_id=l.id
+           WHERE m.classification='availability_unknown' AND l.status='active' AND (? OR l.is_synthetic=0)
+           ORDER BY l.price_nzd IS NULL, l.price_nzd, l.id""",
+        (int(include_synthetic),),
+    ).fetchall()
+    skip = exclude_ids or set()
+    out = [dict(r) for r in rows if r["id"] not in skip]
+    return exclusions.keep(conn, out, now=now)
+
+
 def unverified_listings(
     conn: sqlite3.Connection,
     s: Settings,

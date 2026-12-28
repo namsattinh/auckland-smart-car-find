@@ -333,7 +333,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         since = pipeline.last_full_search_started(conn)  # first seen in the latest daily search -> "new" (blue)
         unverified = pipeline.unverified_listings(conn, s, now, include_synthetic=include_syn)
         my = mysearch.matches(conn, s, now, include_synthetic=include_syn)
-        shown_ids = [r["id"] for part in (rows, unverified, my, lists["potential"]) for r in part]
+        unknown_avail = pipeline.availability_unknown_listings(
+            conn,
+            s,
+            now,
+            include_synthetic=include_syn,
+            exclude_ids={r["id"] for part in (rows, lists["potential"]) for r in part},
+        )
+        shown_ids = [r["id"] for part in (rows, unverified, my, lists["potential"], unknown_avail) for r in part]
         mk = market.reference(conn, include_syn, ids=shown_ids)
 
         def public_car(row: dict) -> dict:
@@ -365,6 +372,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 for r in unverified
             ],
             "unverified_count": len(unverified),
+            # "chưa rõ còn bán": same list, labelled; not confirmed, potential or e-mailed; not in any total above
+            "availability_unknown": [
+                public_car(r) | {"availability_reasons": json.loads(r["reasons_json"] or "[]")} for r in unknown_avail
+            ],
+            "availability_unknown_count": len(unknown_avail),
             "potential_count": len(lists["potential"]),
             "potential_total": len(lists["potential"]),  # every potential match is returned
             "my_search": [public_car(r) | {"matched_searches": r["matched_searches"]} for r in my],
