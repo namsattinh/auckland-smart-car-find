@@ -347,6 +347,7 @@ class OwnerFilters {
     required this.kmFrom,
     required this.kmTo,
     this.origins = const ['EU', 'JP', 'KR'],
+    this.regions = const ['auckland'],
     this.engineMinL = '1.5',
     this.minSize = 'any',
     this.priceFrom = 0,
@@ -363,6 +364,7 @@ class OwnerFilters {
   int? kmFrom; // km (the app shows thousands)
   int? kmTo;
   List<String> origins; // brand home region: AMERICAS | EU | JP | KR | CN
+  List<String> regions; // owner 2026-12-28: auckland (default) | hamilton | waikato
   String? engineMinL; // single choice, e.g. "2.0" = 2.0 L or larger; null = Any
   int? priceFrom; // NZD advertised price (owner 2026-12-08)
   int? priceTo; // null = the maximum price in Settings
@@ -381,6 +383,7 @@ class OwnerFilters {
     kmFrom: j['km_from'] as int?,
     kmTo: j['km_to'] as int?,
     origins: j.containsKey('origins') ? ((j['origins'] ?? []) as List).cast<String>().toList() : ['EU', 'JP', 'KR'],
+    regions: j.containsKey('regions') ? ((j['regions'] ?? []) as List).cast<String>().toList() : ['auckland'],
     engineMinL: j.containsKey('engine_min_l') ? j['engine_min_l']?.toString() : '1.5',
     minSize: (j['min_size'] ?? 'any') as String,
     priceFrom: (j['price_from'] ?? 0) as int?,
@@ -398,6 +401,7 @@ class OwnerFilters {
     'km_from': kmFrom,
     'km_to': kmTo,
     'origins': origins,
+    'regions': regions,
     'engine_min_l': engineMinL,
     'min_size': minSize,
     'price_from': priceFrom,
@@ -425,6 +429,7 @@ class FilterInfo {
   final OwnerFilters defaults;
   final List<Choice> bodies, seats, fuels, options;
   List<Choice> origins = const [];
+  List<Choice> regions = const [];
   List<Choice> minSizes = const [];
   List<Choice> engineSizes = const [];
   List<Choice> colours = const [];
@@ -446,6 +451,7 @@ class FilterInfo {
         (j['reevaluated_in_s'] as num?)?.toDouble(),
       )
       ..origins = Choice.list(c['origins'])
+      ..regions = Choice.list(c['regions'])
       ..minSizes = Choice.list(c['min_sizes'])
       ..engineSizes = Choice.list(c['engine_sizes'])
       ..colours = Choice.list(c['colours'])
@@ -459,6 +465,7 @@ String? validateFilters(OwnerFilters f, {required int thisYear}) {
   if (f.seats.isEmpty) return L.t('Choose at least one seat count', 'Chọn ít nhất một số chỗ');
   if (f.fuels.isEmpty) return L.t('Choose at least one fuel type', 'Chọn ít nhất một loại nhiên liệu');
   if (f.origins.isEmpty) return L.t('Choose at least one country of origin', 'Chọn ít nhất một nước sản xuất');
+  if (f.regions.isEmpty) return L.t('Choose at least one region', 'Chọn ít nhất một vùng');
   if (f.yearFrom != null && f.yearTo != null && f.yearFrom! > f.yearTo!) {
     return L.t('Year: "From" is after "To"', 'Năm: "Từ" lớn hơn "Đến"');
   }
