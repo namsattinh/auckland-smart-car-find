@@ -38,6 +38,7 @@ from acf import (
     timeutil,
 )
 from acf import colour as colour_mod
+from acf import regions as regions_mod
 from acf.config import Settings, get_settings
 from acf.providers.registry import UNAVAILABLE, build_providers
 from acf.providers.trademe_email import TRACKING_HOST
@@ -476,6 +477,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "fuels": [{"id": k, "label": v} for k, v in filters.FUELS.items()],
                 "options": [{"id": k, "label": v} for k, v in filters.OPTIONS.items()],
                 "origins": [{"id": k, "label": v} for k, v in filters.ORIGINS.items()],
+                "regions": [{"id": k, "label": v} for k, v in regions_mod.REGIONS.items()],
                 "engine_sizes": [{"id": k, "label": f"{k} L or larger"} for k in filters.ENGINE_SIZES],
                 "colours": [{"id": k, "label": v} for k, v in colour_mod.BASIC.items()],
                 "colour_modes": [{"id": "include", "label": "Include"}, {"id": "exclude", "label": "Exclude"}],

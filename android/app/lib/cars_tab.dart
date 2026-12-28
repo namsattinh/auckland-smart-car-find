@@ -566,6 +566,14 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
           ),
           gap,
           MultiSelectField(
+            key: const Key('f-region'),
+            label: L.t('Region (Auckland by default)', 'Vùng (mặc định Auckland)'),
+            choices: _tc(fi.regions),
+            selected: f.regions,
+            onChanged: (v) => setState(() => f.regions = v),
+          ),
+          gap,
+          MultiSelectField(
             key: const Key('f-engine'),
             label: L.t('Engine size (this size or larger)', 'Dung tích động cơ (từ mức này trở lên)'),
             choices: _tc(fi.engineSizes),
