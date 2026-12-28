@@ -20,6 +20,7 @@ from datetime import datetime
 
 from acf import colour
 from acf import filters as filters_mod
+from acf import regions as regions_mod
 from acf.equipment import LABELS, MANDATORY, Evidence
 
 # Body-type evidence: dealer body field first; these model names are SUVs/crossovers even when a dealer
@@ -306,11 +307,11 @@ def evaluate(mi: MatchInput) -> MatchResult:
         availability.append(f"availability not verified ({mi.status})")
     elif mi.verified_at is None or (mi.now - mi.verified_at).total_seconds() > mi.verify_max_age_hours * 3600:
         availability.append("listing not verified recently")
+    flt = mi.filters or filters_mod.defaults(mi.min_year)
     if mi.region is None:
         basic_unknown.append("location unknown")
-    elif mi.region.strip().lower() != "auckland":
-        hard.append(f"not in Auckland ({mi.region})")
-    flt = mi.filters or filters_mod.defaults(mi.min_year)
+    elif regions_mod.canonical(mi.region) not in set(flt.get("regions") or regions_mod.DEFAULT):
+        hard.append(f"not in the selected regions ({mi.region})")
     _body_rule(mi, flt, hard, basic_unknown, unc)
     if mi.seats is None:
         unc.append("Seats not verified")
