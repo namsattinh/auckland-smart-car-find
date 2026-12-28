@@ -41,7 +41,7 @@ def test_hamilton_rejected_by_default_and_assessed_when_selected():
     flt = filters.defaults()
     flt["regions"] = ["auckland", "hamilton"]
     selected = matching.evaluate(mi(region="Hamilton", filters=flt))
-    assert not any("selected regions" in h for h in selected.hard)
+    assert not any("selected regions" in h for h in selected.reasons)
 
 
 def test_other_regions_stay_rejected_even_when_all_selected():
