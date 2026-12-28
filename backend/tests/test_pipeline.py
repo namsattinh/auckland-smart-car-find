@@ -399,3 +399,19 @@ def test_gaps_report_includes_make_summary_without_prices_or_links(conn, setting
     assert out["make"] == "hyundai" and out["listings"] == sum(g["listings"] for g in out["by_model_year"])
     text = str(out)
     assert "http" not in text and "NZD" not in text and "price_nzd" not in text
+
+
+def test_availability_unknown_is_listed_apart_and_never_confirmed_or_potential(conn, settings, provider, clock):
+    run(conn, settings, [provider], clock)
+    now = clock()
+    lists = pipeline.current_lists(conn, settings, now)
+    shown = {r["id"] for r in lists["confirmed"] + lists["potential"]}
+    assert shown
+    target = next(iter(shown))
+    conn.execute("UPDATE vehicle_matching_results SET classification='availability_unknown' WHERE listing_id=?", (target,))
+    conn.commit()
+    after = pipeline.current_lists(conn, settings, now)
+    assert target not in {r["id"] for r in after["confirmed"] + after["potential"]}
+    unknown = pipeline.availability_unknown_listings(conn, settings, now, exclude_ids=set())
+    assert target in {r["id"] for r in unknown}
+    assert target not in {r["id"] for r in pipeline.availability_unknown_listings(conn, settings, now, exclude_ids={target})}
