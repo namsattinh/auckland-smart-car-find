@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.18.3 (server-only)
+- `gaps` report (owner check, read-only): adds a Hyundai summary (counts per model and year, classification, rejection rule words; no prices, links or reason text).
+
 ## v3.18.2 — 2026-12-23 (APK, owner approved)
 - Android app with the Sort box (no server change).
 
