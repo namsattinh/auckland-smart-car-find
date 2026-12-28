@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.18.5 (app + server)
+- App: cars whose availability is not yet confirmed ("chưa rõ còn bán") appear in the Cars list after the potential cars, each labelled. They are never counted as confirmed or potential.
+- Server: unchanged behaviour from 3.18.4; release carries the matching signed APK.
+
 ## 3.18.4 (server-only)
 - Cars API: cars whose availability is not yet confirmed ("chưa rõ còn bán") are returned in `availability_unknown`, labelled. They are never counted as confirmed or potential, never e-mailed, and are not duplicated. The app label needs a new APK.
 
