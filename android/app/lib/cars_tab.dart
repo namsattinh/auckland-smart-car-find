@@ -133,7 +133,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
     d.lastRunError,
     d.confirmedTotal,
     d.potentialTotal,
-    for (final l in [d.cars, d.mySearch, d.potential, d.unverified]) l.map((c) => c.signature).join(';'),
+    for (final l in [d.cars, d.mySearch, d.potential, d.unverified, d.availabilityUnknown]) l.map((c) => c.signature).join(';'),
   ].join('#');
 
   void _onExcluded() => _load();
@@ -143,7 +143,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
     await _guard(() async {
       final d = await widget.api.cars();
       if (!mounted) return;
-      widget.shortlist?.syncFrom([...d.cars, ...d.mySearch, ...d.potential, ...d.unverified]);
+      widget.shortlist?.syncFrom([...d.cars, ...d.mySearch, ...d.potential, ...d.unverified, ...d.availabilityUnknown]);
       final sig = _signature(d);
       if (sig != _sig || _error != null || _data == null) {
         setState(() {
@@ -848,7 +848,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
       );
     } else if (d == null) {
       children.add(errorBox(context, _error ?? L.t('Unable to load vehicles.', 'Không tải được danh sách xe.'), _load));
-    } else if (_v(d.cars).isEmpty && _v(d.potential).isEmpty && _v(d.mySearch).isEmpty && _v(d.unverified).isEmpty) {
+    } else if (_v(d.cars).isEmpty && _v(d.potential).isEmpty && _v(d.mySearch).isEmpty && _v(d.unverified).isEmpty && _v(d.availabilityUnknown).isEmpty) {
       children.add(
         Padding(
           padding: const EdgeInsets.all(24),
@@ -924,6 +924,18 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
             ),
           for (final c in _v(d.potential))
             CarCard(key: Key('car-${c.id}'), car: c, onOpen: _open, shortlist: widget.shortlist),
+          // Same list, labelled: availability not yet confirmed. Never counted as confirmed or potential.
+          for (final c in _v(d.availabilityUnknown)) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Text(
+                L.t('Availability unconfirmed', 'Chưa rõ còn bán'),
+                key: Key('avail-unknown-label-${c.id}'),
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ),
+            CarCard(key: Key('avail-unknown-${c.id}'), car: c, onOpen: _open, shortlist: widget.shortlist),
+          ],
         ],
         if (_v(d.unverified).isNotEmpty) ...[
           sectionTitle(

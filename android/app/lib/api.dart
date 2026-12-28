@@ -253,6 +253,7 @@ class CarsResponse {
     this.mySearch = const [],
     int? confirmedTotal,
     this.unverified = const [],
+    this.availabilityUnknown = const [],
   ]) : confirmedTotal = confirmedTotal ?? cars.length;
   final List<Car> cars; // every currently verified confirmed match; the list is not capped per day
   final int confirmedTotal;
@@ -260,6 +261,7 @@ class CarsResponse {
   final int potentialTotal;
   final List<Car> mySearch; // My Car Search Matches (separate list, no limit)
   final List<Car> unverified; // tracked listings awaiting a successful source check
+  final List<Car> availabilityUnknown; // match every rule, availability not yet confirmed: labelled, never confirmed/potential
   final String? lastFullSearchLocal;
   final String? lastSuccessLocal;
   final String? nextUpdateLocal;
@@ -287,6 +289,7 @@ class CarsResponse {
       _cars(j['my_search']),
       (j['confirmed_total'] ?? cars.length) as int,
       _cars(j['unverified']),
+      _cars(j['availability_unknown']),
     );
   }
 }
