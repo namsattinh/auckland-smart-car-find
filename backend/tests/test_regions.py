@@ -24,7 +24,7 @@ def test_canonical_region(town, expected):
 
 
 def test_default_region_is_auckland_and_validation_accepts_choices():
-    assert filters.defaults()["regions"] == ["auckland", "hamilton", "waikato"]
+    assert filters.defaults()["regions"] == ["auckland"]
     out = filters.validate({"regions": ["hamilton", "waikato"]}, this_year=2026)
     assert out["regions"] == ["hamilton", "waikato"]
     with pytest.raises(filters.FilterError):
@@ -33,24 +33,23 @@ def test_default_region_is_auckland_and_validation_accepts_choices():
         filters.validate({"regions": []}, this_year=2026)
 
 
-def test_hamilton_assessed_by_default_and_rejected_when_unticked():
-    from acf import matching
+def test_every_region_is_assessed_but_only_ticked_regions_are_shown():
+    from acf import matching, pipeline
 
-    default_result = matching.evaluate(mi(region="Hamilton"))
-    assert not any("selected regions" in h for h in default_result.reasons)
-    flt = filters.defaults()
-    flt["regions"] = ["auckland"]
-    unticked = matching.evaluate(mi(region="Hamilton", filters=flt))
-    assert unticked.classification == "rejected"
-    assert any("selected regions" in h for h in unticked.reasons)
+    # the server assesses a car in any region; the region choice only decides what the app shows and e-mails
+    for town in ("Hamilton", "Cambridge", "Christchurch"):
+        assert matching.evaluate(mi(region=town)).classification == "potential"
+    rows = [{"region": "Auckland"}, {"region": "Hamilton"}, {"region": "Christchurch"}, {"region": None}]
+    assert [r["region"] for r in pipeline.in_selected_regions(rows, {"auckland"})] == ["Auckland"]
+    assert [r["region"] for r in pipeline.in_selected_regions(rows, {"auckland", "hamilton"})] == ["Auckland", "Hamilton"]
 
 
-def test_other_regions_stay_rejected_even_when_all_selected():
+def test_other_regions_are_assessed_and_hidden_unless_ticked():
     from acf import matching
 
     flt = filters.defaults()
     flt["regions"] = ["auckland", "hamilton", "waikato"]
-    assert matching.evaluate(mi(region="Christchurch", filters=flt)).classification == "rejected"
+    assert matching.evaluate(mi(region="Christchurch", filters=flt)).classification == "potential"
 
 
 def test_waikato_yard_suburbs_are_known_for_the_guide():
@@ -61,4 +60,4 @@ def test_waikato_yard_suburbs_are_known_for_the_guide():
     assert sourcefinder._suburb("Te Rapa, Hamilton 3200") == "Hamilton"
     assert sourcefinder._suburb("Hamilton") == "Hamilton"
     assert "Taupo" in areas.SUBURBS
-    assert sourcefinder._SOURCE_REGIONS == {"auckland", "hamilton", "waikato"}
+    assert sourcefinder.areas.SUBURBS["Hamilton"]

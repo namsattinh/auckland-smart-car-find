@@ -17,6 +17,7 @@ from importlib import resources
 from urllib.parse import urlsplit
 
 from acf import db, dedup, equipment, exclusions, filters, knowledge, learning, matching
+from acf import regions as regions_mod
 from acf.config import Settings
 from acf.http import PoliteClient, RobotsDisallowed
 from acf.providers.base import ListingRef, PageOutcome, PageResult, Provider
@@ -32,6 +33,18 @@ def user_settings(conn: sqlite3.Connection) -> dict:
         "SELECT max_price_nzd, delivery_time, auto_enabled, updated_at, filters_json FROM user_settings WHERE id=1"
     ).fetchone()
     return {"max_price_nzd": r[0], "delivery_time": r[1], "auto_enabled": bool(r[2]), "updated_at": r[3], "filters_json": r[4]}
+
+
+def selected_regions(conn: sqlite3.Connection) -> set[str]:
+    """The canonical regions ticked in the Cars-tab filter (owner 2026-12-29: default Auckland)."""
+    us = user_settings(conn)
+    chosen = filters.load(us.get("filters_json"), 2016).get("regions") or regions_mod.DEFAULT
+    return {regions_mod.canonical(x) for x in chosen} - {None}
+
+
+def in_selected_regions(rows: list, allowed: set[str]) -> list:
+    """Only the cars whose yard region is ticked are shown or e-mailed; every region is still stored and assessed."""
+    return [r for r in rows if regions_mod.canonical(r["region"]) in allowed]
 
 
 def effective_max_price(us: dict, min_year: int = 2016) -> int:
@@ -1090,6 +1103,7 @@ def current_lists(
         out.append(dict(r))
     # owner 2026-12-09: excluded names and cars older than the listing limit are never shown or e-mailed
     out = exclusions.keep(conn, out, now=now)
+    out = in_selected_regions(out, selected_regions(conn))
     if dedupe:
         by_vehicle: dict = {}
         for r in out:
@@ -1179,7 +1193,7 @@ def availability_unknown_listings(
     ).fetchall()
     skip = exclude_ids or set()
     out = [dict(r) for r in rows if r["id"] not in skip]
-    return exclusions.keep(conn, out, now=now)
+    return in_selected_regions(exclusions.keep(conn, out, now=now), selected_regions(conn))
 
 
 def unverified_listings(
@@ -1212,7 +1226,8 @@ def unverified_listings(
            ORDER BY l.last_checked_at DESC, l.id""",
         (cutoff, int(include_synthetic)),
     ).fetchall()
-    return [dict(r) for r in exclusions.keep(conn, rows, now=now) if auto_candidate(r, s)]
+    allowed = selected_regions(conn)
+    return [dict(r) for r in in_selected_regions(exclusions.keep(conn, rows, now=now), allowed) if auto_candidate(r, s)]
 
 
 def current_cars(
