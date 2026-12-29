@@ -3,6 +3,10 @@
 ## Unreleased (region list)
 - Owner decision 2026-12-28: the Cars-tab filter has a region list (default Auckland). Hamilton and Waikato cars are assessed when selected; other towns are still rejected.
 
+## 3.18.9 (server-only)
+
+- Source candidate added: www.projectjauto.co.nz (Project J Auto, Te Rapa, Hamilton; MotorCentral platform; robots.txt read, Disallow only for admin and MotorCentral service paths; no terms page found). The source finder checks it automatically before adding it. Owner request 2026-12-29.
+
 ## 3.18.8 (server-only)
 
 - Source finder accepts Hamilton and Waikato yards (complete adverts at an Auckland, Hamilton or Waikato yard), with yard suburbs for Hamilton, Ngaruawahia, Te Awamutu, Cambridge, Morrinsville, Matamata, Tokoroa, Thames and Taupo for the Guide. Candidate added: www.inghamdriven.nz (its platform is checked automatically; it is rejected if the app cannot read it). Owner request 2026-12-29.
