@@ -268,9 +268,18 @@ def potential_gaps(conn) -> dict:
         g["open"].update(unc)
     top = sorted(groups.items(), key=lambda kv: -kv[1]["cars"])
     learned = {r[0]: r[1] for r in conn.execute("SELECT status, COUNT(*) FROM learned_specs GROUP BY status")}
+    # "chưa rõ còn bán" (owner 2026-12-29): counts only, per region; never confirmed, potential or e-mailed
+    unknown_by_region = Counter(
+        (r[0] or "?")
+        for r in conn.execute(
+            "SELECT l.region FROM vehicle_matching_results m JOIN vehicle_listings l ON l.id=m.listing_id "
+            "WHERE m.classification='availability_unknown' AND l.status='active' AND l.is_synthetic=0"
+        )
+    )
     return {
         "learned_specs": learned,
         "potential": len(rows),
+        "availability_unknown": {"total": sum(unknown_by_region.values()), "by_region": dict(unknown_by_region)},
         "open_items": items.most_common(),
         "groups": [{"vehicle": k, "cars": g["cars"], "open": dict(g["open"])} for k, g in top],
         "hyundai": make_summary(conn, "hyundai"),

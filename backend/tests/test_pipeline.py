@@ -421,6 +421,7 @@ def test_availability_unknown_is_listed_apart_and_never_confirmed_or_potential(c
 def test_gaps_report_shows_saved_filter_rule_fields_only(conn, settings, provider, clock):
     from acf import cli
 
+    assert "availability_unknown" in cli.potential_gaps(conn)
     out = cli.potential_gaps(conn)["saved_filter"]
     assert "price_to" in out and "effective_price_to" in out and "origins" in out and "regions" in out
     assert not any("token" in k or "key" in k for k in out)
