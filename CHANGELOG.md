@@ -3,6 +3,11 @@
 ## Unreleased (region list)
 - Owner decision 2026-12-28: the Cars-tab filter has a region list (default Auckland). Hamilton and Waikato cars are assessed when selected; other towns are still rejected.
 
+## 3.18.17 (app + server)
+
+- App: the Update button is always enabled and reloads the car list with the saved regions; the Auckland-only wording is replaced by the regions ticked (owner 2026-12-30).
+- Server: Waikato choice no longer read as other (3.18.16); end-to-end test that Auckland cars are not listed when Auckland is unticked.
+
 ## 3.18.16 (server-only)
 
 - Fix: the Cars-tab choice "Waikato" was read as "other", which also listed Christchurch, Lower Hutt, Wellington and other regions the owner had not ticked. Now only Waikato towns are Waikato (owner 2026-12-30).
