@@ -61,3 +61,13 @@ def test_waikato_yard_suburbs_are_known_for_the_guide():
     assert sourcefinder._suburb("Hamilton") == "Hamilton"
     assert "Taupo" in areas.SUBURBS
     assert sourcefinder.areas.SUBURBS["Hamilton"]
+
+
+def test_waikato_choice_is_its_own_region_not_other():
+    # the saved Cars-tab choice is "waikato"; it must not fall into "other" (which would show every other region)
+    from acf import regions
+
+    assert regions.canonical("waikato") == "waikato"
+    assert regions.canonical("Waikato") == "waikato"
+    assert regions.canonical("Cambridge") == "waikato"
+    assert regions.canonical("Christchurch") == "other"
