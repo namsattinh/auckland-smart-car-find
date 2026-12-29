@@ -3,6 +3,10 @@
 ## Unreleased (region list)
 - Owner decision 2026-12-28: the Cars-tab filter has a region list (default Auckland). Hamilton and Waikato cars are assessed when selected; other towns are still rejected.
 
+## 3.18.10 (server-only)
+
+- Region default changed (owner 2026-12-29): the Cars filter now selects Auckland, Hamilton and Waikato by default, because the dealers in the sources sell in all three. A saved filter keeps its own choice; untick a region to exclude it.
+
 ## 3.18.9 (server-only)
 
 - Source candidate added: www.projectjauto.co.nz (Project J Auto, Te Rapa, Hamilton; MotorCentral platform; robots.txt read, Disallow only for admin and MotorCentral service paths; no terms page found). The source finder checks it automatically before adding it. Owner request 2026-12-29.

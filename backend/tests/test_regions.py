@@ -24,7 +24,7 @@ def test_canonical_region(town, expected):
 
 
 def test_default_region_is_auckland_and_validation_accepts_choices():
-    assert filters.defaults()["regions"] == ["auckland"]
+    assert filters.defaults()["regions"] == ["auckland", "hamilton", "waikato"]
     out = filters.validate({"regions": ["hamilton", "waikato"]}, this_year=2026)
     assert out["regions"] == ["hamilton", "waikato"]
     with pytest.raises(filters.FilterError):
@@ -33,15 +33,16 @@ def test_default_region_is_auckland_and_validation_accepts_choices():
         filters.validate({"regions": []}, this_year=2026)
 
 
-def test_hamilton_rejected_by_default_and_assessed_when_selected():
+def test_hamilton_assessed_by_default_and_rejected_when_unticked():
     from acf import matching
 
     default_result = matching.evaluate(mi(region="Hamilton"))
-    assert default_result.classification == "rejected"
+    assert not any("selected regions" in h for h in default_result.reasons)
     flt = filters.defaults()
-    flt["regions"] = ["auckland", "hamilton"]
-    selected = matching.evaluate(mi(region="Hamilton", filters=flt))
-    assert not any("selected regions" in h for h in selected.reasons)
+    flt["regions"] = ["auckland"]
+    unticked = matching.evaluate(mi(region="Hamilton", filters=flt))
+    assert unticked.classification == "rejected"
+    assert any("selected regions" in h for h in unticked.reasons)
 
 
 def test_other_regions_stay_rejected_even_when_all_selected():
