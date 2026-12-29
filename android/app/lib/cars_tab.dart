@@ -334,6 +334,9 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
     await _guard(() async {
       final fi = await widget.api.saveFilters(f, keep: keep);
       if (!mounted) return;
+      // reload the list so the cars shown match the newly saved regions (before, the old list stayed on screen)
+      await _load();
+      if (!mounted) return;
       setState(() {
         _fi = fi;
         _setDraft(fi.filters.copy());
