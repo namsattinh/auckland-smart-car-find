@@ -5,7 +5,7 @@
 
 ## 3.18.8 (server-only)
 
-- Source finder accepts Hamilton and Waikato yards (complete adverts at an Auckland, Hamilton or Waikato yard), with yard suburbs for Hamilton, Te Rapa, Ngaruawahia, Te Awamutu, Cambridge, Morrinsville, Matamata, Tokoroa, Thames and Taupo for the Guide. Candidate added: www.inghamdriven.nz (its platform is checked automatically; it is rejected if the app cannot read it). Owner request 2026-12-29.
+- Source finder accepts Hamilton and Waikato yards (complete adverts at an Auckland, Hamilton or Waikato yard), with yard suburbs for Hamilton, Ngaruawahia, Te Awamutu, Cambridge, Morrinsville, Matamata, Tokoroa, Thames and Taupo for the Guide. Candidate added: www.inghamdriven.nz (its platform is checked automatically; it is rejected if the app cannot read it). Owner request 2026-12-29.
 
 ## 3.18.7 (app + server)
 

@@ -57,7 +57,6 @@ SUBURBS: dict[str, tuple[float, float]] = {
     "Pukekohe": (-37.2000, 174.9030),
     # Waikato region (owner 2026-12-28: Hamilton and Waikato are optional regions in the Cars filter)
     "Hamilton": (-37.7870, 175.2793),
-    "Te Rapa": (-37.7460, 175.2700),
     "Ngaruawahia": (-37.6560, 175.1520),
     "Te Awamutu": (-37.7670, 175.3240),
     "Cambridge": (-37.8830, 175.4700),

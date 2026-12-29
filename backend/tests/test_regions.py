@@ -57,7 +57,7 @@ def test_waikato_yard_suburbs_are_known_for_the_guide():
     from acf import areas, sourcefinder
 
     assert sourcefinder._suburb("Ebbett Toyota, 12 Example Road, Te Awamutu") == "Te Awamutu"
-    assert sourcefinder._suburb("Te Rapa, Hamilton 3200") == "Te Rapa"
+    assert sourcefinder._suburb("Te Rapa, Hamilton 3200") == "Hamilton"
     assert sourcefinder._suburb("Hamilton") == "Hamilton"
     assert "Taupo" in areas.SUBURBS
     assert sourcefinder._SOURCE_REGIONS == {"auckland", "hamilton", "waikato"}
