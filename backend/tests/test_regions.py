@@ -50,3 +50,14 @@ def test_other_regions_stay_rejected_even_when_all_selected():
     flt = filters.defaults()
     flt["regions"] = ["auckland", "hamilton", "waikato"]
     assert matching.evaluate(mi(region="Christchurch", filters=flt)).classification == "rejected"
+
+
+def test_waikato_yard_suburbs_are_known_for_the_guide():
+    # a Hamilton or Waikato source needs a known yard suburb (sourcefinder rejects it otherwise)
+    from acf import areas, sourcefinder
+
+    assert sourcefinder._suburb("Ebbett Toyota, 12 Example Road, Te Awamutu") == "Te Awamutu"
+    assert sourcefinder._suburb("Te Rapa, Hamilton 3200") == "Hamilton"
+    assert sourcefinder._suburb("Hamilton") == "Hamilton"
+    assert "Taupo" in areas.SUBURBS
+    assert sourcefinder._SOURCE_REGIONS == {"auckland", "hamilton", "waikato"}

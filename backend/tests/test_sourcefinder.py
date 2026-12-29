@@ -162,9 +162,9 @@ def test_finder_rejects_too_few_cars_non_auckland_and_unknown_platform(conn, fin
     f.run()
     assert "only 2 cars" in _status(conn)[1]
     conn.execute("UPDATE source_candidates SET status='new'")
-    f, _ = finder(_site(), region="Waikato")
+    f, _ = finder(_site(), region="Christchurch")
     f.run()
-    assert "no complete Auckland advert" in _status(conn)[1]
+    assert "no complete Auckland/Waikato advert" in _status(conn)[1]
     conn.execute("UPDATE source_candidates SET status='new'")
     pages = _site()
     del pages["https://www.kiwisynth.example/stock?condition=Used"]

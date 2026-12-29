@@ -4,7 +4,8 @@ sorted by straight-line distance from the owner's home suburb (Forrest Hill, Nor
 Suburb coordinates are approximate suburb centres (WGS84), good to about 1 km - enough to order the groups, never
 shown as a precise distance. A source with several Auckland yards is listed under each of them. The yard suburbs come
 from the source name ("Infinity Cars (Wairau Valley)") or, where the name does not say, from YARDS below (each read from
-the dealer's own website, 2026-12-11). Yards outside Auckland are not listed (their cars are rejected anyway).
+the dealer's own website, 2026-12-11). Waikato yards (Hamilton and the towns of the Waikato region, see acf/regions.py) are listed too when the source
+has them (2026-12-29); yards elsewhere are not listed.
 """
 
 from __future__ import annotations
@@ -54,6 +55,16 @@ SUBURBS: dict[str, tuple[float, float]] = {
     "Manurewa": (-37.0230, 174.8960),
     "Takanini": (-37.0480, 174.9010),
     "Pukekohe": (-37.2000, 174.9030),
+    # Waikato region (owner 2026-12-28: Hamilton and Waikato are optional regions in the Cars filter)
+    "Hamilton": (-37.7870, 175.2793),
+    "Ngaruawahia": (-37.6560, 175.1520),
+    "Te Awamutu": (-37.7670, 175.3240),
+    "Cambridge": (-37.8830, 175.4700),
+    "Morrinsville": (-37.6580, 175.5300),
+    "Matamata": (-37.8090, 175.7740),
+    "Tokoroa": (-38.2270, 175.8700),
+    "Thames": (-37.1390, 175.5440),
+    "Taupo": (-38.6857, 176.0702),
 }
 _ALIASES = {"mount wellington": "Mt Wellington", "mount roskill": "Mt Roskill", "west city": "Henderson"}
 
