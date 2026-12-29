@@ -422,5 +422,5 @@ def test_gaps_report_shows_saved_filter_rule_fields_only(conn, settings, provide
     from acf import cli
 
     out = cli.potential_gaps(conn)["saved_filter"]
-    assert "price_to" in out and "effective_price_to" in out and "origins" in out
+    assert "price_to" in out and "effective_price_to" in out and "origins" in out and "regions" in out
     assert not any("token" in k or "key" in k for k in out)

@@ -232,6 +232,7 @@ def saved_filter_summary(conn) -> dict:
         "seats",
         "fuels",
         "origins",
+        "regions",
         "year_from",
         "year_to",
         "price_from",
