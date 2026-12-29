@@ -322,9 +322,9 @@ class _MySearchTabState extends State<MySearchTab> {
               child: Text(
                 L.t(
                   'Your own searches, like Trade Me filters. They run with the daily search and Refresh Now; matches are '
-                      'listed separately (no limit). Always applied: Auckland, the colour choice of the Cars filter, verified listing.',
+                      'listed separately (no limit). Always applied: the regions ticked in the Cars filter, the colour choice of the Cars filter, verified listing.',
                   'Các tìm kiếm riêng của bạn, giống bộ lọc Trade Me. Chúng chạy cùng lần tìm hằng ngày và Refresh Now; '
-                      'xe khớp được liệt kê riêng (không giới hạn). Luôn áp dụng: Auckland, lựa chọn màu trong Bộ lọc tab Cars, tin đã xác minh.',
+                      'xe khớp được liệt kê riêng (không giới hạn). Luôn áp dụng: các vùng đã tick trong bộ lọc Cars, lựa chọn màu trong Bộ lọc tab Cars, tin đã xác minh.',
                 ),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
