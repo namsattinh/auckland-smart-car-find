@@ -45,6 +45,8 @@ def canonical(region: str | None) -> str | None:
         return "auckland"
     if r == "hamilton":
         return "hamilton"
+    if r == "waikato":  # the Cars-tab choice "Waikato (ngoài Hamilton)" (2026-12-30: was read as "other")
+        return "waikato"
     if r in WAIKATO_TOWNS:
         return "waikato"
     return "other"
