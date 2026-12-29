@@ -171,7 +171,7 @@ def test_potential_requires_basics_and_advertised_price_within_budget():
     unknown_eq = ["Cruise Control"]
     assert matching.evaluate(mi(features=unknown_eq)).classification == "potential"
     assert matching.evaluate(mi(features=unknown_eq, price_nzd=31000)).classification == "rejected"
-    assert matching.evaluate(mi(features=unknown_eq, region="Hamilton")).classification == "rejected"
+    assert matching.evaluate(mi(features=unknown_eq, region="Christchurch")).classification == "rejected"
     assert matching.evaluate(mi(features=unknown_eq, year=2015)).classification == "rejected"
     assert matching.evaluate(mi(features=unknown_eq, region=None)).classification == "unverified"
     assert (
