@@ -669,3 +669,33 @@ def test_slow_refilter_returns_a_running_job_that_finishes_in_the_background(set
     monkeypatch.setattr(api_mod, "REFILTER_WAIT_S", 8.0)
     j = client.post("/api/v1/refresh", headers=H(token)).json()
     assert j["status"] == "succeeded" and j["finished_at"]
+
+
+def test_auckland_cars_never_listed_when_only_other_regions_are_ticked(settings, client, token):
+    # owner 2026-12-30: with Auckland unticked, no Auckland car may appear in any list the app shows
+    c = db.connect(settings.db_path)
+    pipeline.run_collection(c, settings, [FixtureProvider()], kind="scheduled")
+    c.close()
+    with db.connect(settings.db_path) as c2:
+        ids = [r[0] for r in c2.execute("SELECT id FROM vehicle_listings WHERE is_synthetic=1 ORDER BY id")]
+        assert len(ids) >= 2
+        c2.execute("UPDATE vehicle_listings SET region='Auckland' WHERE is_synthetic=1")
+        c2.execute("UPDATE vehicle_listings SET region='Hamilton' WHERE id=?", (ids[0],))
+        c2.execute("UPDATE vehicle_listings SET region='Auckland' WHERE id=?", (ids[1],))
+    flt = client.get("/api/v1/filters", headers=H(token)).json()["filters"]
+    flt["regions"] = ["hamilton", "waikato"]
+    assert client.put("/api/v1/filters", headers=H(token), json={"filters": flt}).status_code == 200
+    body = client.get("/api/v1/cars", headers=H(token)).json()
+    listed = set()
+    for key in ("cars", "unverified", "my_search", "potential", "availability_unknown"):
+        listed |= {x["id"] for x in body[key]}
+    assert ids[1] not in listed  # the Auckland car is not shown in any list
+    # sanity: with Auckland ticked the same car does appear, so the check above is not vacuous
+    flt["regions"] = ["auckland"]
+    assert client.put("/api/v1/filters", headers=H(token), json={"filters": flt}).status_code == 200
+    body_auck = client.get("/api/v1/cars", headers=H(token)).json()
+    seen = set()
+    for key in ("cars", "unverified", "my_search", "potential", "availability_unknown"):
+        seen |= {x["id"] for x in body_auck[key]}
+    assert ids[1] in seen
+    assert not any(x.get("region") == "Auckland" for key in ("cars", "potential") for x in body[key])
