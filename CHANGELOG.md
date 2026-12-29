@@ -3,6 +3,10 @@
 ## Unreleased (region list)
 - Owner decision 2026-12-28: the Cars-tab filter has a region list (default Auckland). Hamilton and Waikato cars are assessed when selected; other towns are still rejected.
 
+## 3.18.11 (server-only)
+
+- The server assesses cars in every region (owner 2026-12-29). The region choice no longer rejects a car; it only decides which cars the app lists and the e-mail sends. The app's default is Auckland. My Car Search and the availability-unknown and still-tracking sections follow the same choice. The source finder accepts any region that has a known yard suburb.
+
 ## 3.18.10 (server-only)
 
 - Region default changed (owner 2026-12-29): the Cars filter now selects Auckland, Hamilton and Waikato by default, because the dealers in the sources sell in all three. A saved filter keeps its own choice; untick a region to exclude it.

@@ -161,8 +161,6 @@ def colour_rule(conn: sqlite3.Connection) -> tuple[str, tuple[str, ...]]:
 
 def _stable_match(r, q: dict, col: tuple = DEFAULT_COLOUR_RULE) -> bool:
     """Facts that do not change on a re-check (used for tracking): make/model/year/body/fuel/colour/region."""
-    if r["region"] and r["region"].strip().lower() != "auckland":
-        return False
     if colour.check(r["colour"], col[0], list(col[1])):
         return False
     if q["make"] and (r["make"] or "").lower() != q["make"].lower():
@@ -217,8 +215,12 @@ def matches(
         (int(include_synthetic),),
     ).fetchall()
     col = colour_rule(conn)
+    from acf.pipeline import in_selected_regions, selected_regions  # local import: pipeline imports mysearch
+
     by_vehicle: dict = {}
-    for r in exclusions.keep(conn, rows, now=now):  # owner 2026-12-09: excluded names / too old never shown
+    for r in in_selected_regions(
+        exclusions.keep(conn, rows, now=now), selected_regions(conn)
+    ):  # owner 2026-12-09: excluded names / too old never shown
         names = [q["name"] for q in searches if matches_search(r, q, now, ss, col)]
         if not names:
             continue

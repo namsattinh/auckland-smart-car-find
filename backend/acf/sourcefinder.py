@@ -32,15 +32,12 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 from acf import areas, db
-from acf import regions as regions_mod
 from acf.config import Settings
 from acf.http import PoliteClient, RobotsDisallowed, UnsafeURLError
 from acf.providers.base import PageOutcome, Provider
 
 log = logging.getLogger(__name__)
 
-# a candidate is usable when its complete adverts are at an Auckland, Hamilton or Waikato yard (2026-12-29)
-_SOURCE_REGIONS = frozenset({"auckland", "hamilton", "waikato"})
 
 CANDIDATES_FILE = Path(__file__).parent / "data" / "dealer_candidates.json"
 RECHECK_DAYS = 30
@@ -224,10 +221,10 @@ class Finder:
             res = p.fetch(client, ref)
             if res.listing is not None:
                 regions.append(res.listing.region)
-            if res.outcome == PageOutcome.ACTIVE and regions_mod.canonical(res.listing.region) in _SOURCE_REGIONS:
+            if res.outcome == PageOutcome.ACTIVE and res.listing.region:
                 good.append(res.listing)
         if not good:
-            return self._reject(host, f"no complete Auckland/Waikato advert among the first car pages (regions {regions})")
+            return self._reject(host, f"no complete advert with a region among the first car pages (regions {regions})")
         row["suburb"] = next((s for s in (_suburb(x.location) for x in good) if s), None)
         if row["suburb"] is None:  # every source needs a known yard suburb (Guide groups by suburb)
             return self._reject(host, f"yard suburb not recognised ({[x.location for x in good]})"[:300])

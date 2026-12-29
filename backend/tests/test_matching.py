@@ -80,7 +80,7 @@ def test_older_than_2016_rejected():
 
 
 def test_location_filter():
-    assert matching.evaluate(mi(region="Wellington")).classification == "rejected"
+    assert matching.evaluate(mi(region="Wellington")).classification == "confirmed"  # region never rejects (owner 2026-12-29)
     assert matching.evaluate(mi(region=None)).classification == "unverified"
 
 
@@ -171,7 +171,7 @@ def test_potential_requires_basics_and_advertised_price_within_budget():
     unknown_eq = ["Cruise Control"]
     assert matching.evaluate(mi(features=unknown_eq)).classification == "potential"
     assert matching.evaluate(mi(features=unknown_eq, price_nzd=31000)).classification == "rejected"
-    assert matching.evaluate(mi(features=unknown_eq, region="Christchurch")).classification == "rejected"
+    assert matching.evaluate(mi(features=unknown_eq, region="Christchurch")).classification == "potential"
     assert matching.evaluate(mi(features=unknown_eq, year=2015)).classification == "rejected"
     assert matching.evaluate(mi(features=unknown_eq, region=None)).classification == "unverified"
     assert (

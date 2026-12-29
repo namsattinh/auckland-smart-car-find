@@ -11,7 +11,7 @@ REGIONS: dict[str, str] = {
     "hamilton": "Hamilton",
     "waikato": "Waikato (ngoài Hamilton)",
 }
-DEFAULT: list[str] = ["auckland", "hamilton", "waikato"]  # owner 2026-12-29: all three by default
+DEFAULT: list[str] = ["auckland"]  # the region the app shows by default (owner 2026-12-29)
 
 # towns of the Waikato region other than Hamilton (lower case, macrons removed)
 WAIKATO_TOWNS = frozenset(

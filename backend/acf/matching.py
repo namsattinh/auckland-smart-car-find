@@ -20,7 +20,6 @@ from datetime import datetime
 
 from acf import colour
 from acf import filters as filters_mod
-from acf import regions as regions_mod
 from acf.equipment import LABELS, MANDATORY, Evidence
 
 # Body-type evidence: dealer body field first; these model names are SUVs/crossovers even when a dealer
@@ -310,8 +309,8 @@ def evaluate(mi: MatchInput) -> MatchResult:
     flt = mi.filters or filters_mod.defaults(mi.min_year)
     if mi.region is None:
         basic_unknown.append("location unknown")
-    elif regions_mod.canonical(mi.region) not in set(flt.get("regions") or regions_mod.DEFAULT):
-        hard.append(f"not in the selected regions ({mi.region})")
+    # owner 2026-12-29: the server assesses cars in every region; the region choice only decides what is shown
+    # (pipeline.in_selected_regions), so the region never rejects a car here.
     _body_rule(mi, flt, hard, basic_unknown, unc)
     if mi.seats is None:
         unc.append("Seats not verified")
