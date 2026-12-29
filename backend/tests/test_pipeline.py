@@ -425,3 +425,25 @@ def test_gaps_report_shows_saved_filter_rule_fields_only(conn, settings, provide
     out = cli.potential_gaps(conn)["saved_filter"]
     assert "price_to" in out and "effective_price_to" in out and "origins" in out and "regions" in out
     assert not any("token" in k or "key" in k for k in out)
+
+
+def test_only_the_ticked_region_is_listed_in_the_cars_tab(conn, settings, provider, clock):
+    # owner 2026-12-29: with Hamilton ticked alone, no Auckland car may appear in the Cars lists
+    from acf import regions as regions_mod
+
+    run(conn, settings, [provider], clock)
+    now = clock()
+    conn.execute(
+        "UPDATE user_settings SET filters_json=json_set(COALESCE(filters_json,'{}'),'$.regions',json('[\"hamilton\"]')) WHERE id=1"
+    )
+    conn.execute("UPDATE vehicle_listings SET region='Auckland' WHERE is_synthetic=1")
+    conn.execute(
+        "UPDATE vehicle_listings SET region='Hamilton' WHERE id = (SELECT MIN(id) FROM vehicle_listings WHERE is_synthetic=1)"
+    )
+    conn.execute("UPDATE vehicle_matching_results SET classification='confirmed'")
+    conn.commit()
+    lists = pipeline.current_lists(conn, settings, now, include_synthetic=True)
+    shown = lists["confirmed"] + lists["potential"]
+    assert shown, "the Hamilton car should be listed"
+    assert all(regions_mod.canonical(r["region"]) == "hamilton" for r in shown)
+    assert not any(regions_mod.canonical(r["region"]) == "auckland" for r in shown)
