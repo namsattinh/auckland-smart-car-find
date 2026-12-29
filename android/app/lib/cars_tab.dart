@@ -450,7 +450,6 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
     if (fi == null || f == null) return const SizedBox.shrink();
     final thisYear = DateTime.now().year;
     final years = [for (var y = thisYear + 1; y >= 1990; y--) y];
-    final changed = !f.sameAs(fi.filters);
     final fr = fi.fixedRules;
     final any = L.t('Any', 'Bất kỳ');
     final price = fr['max_price_nzd'] is int ? formatNzd(fr['max_price_nzd'] as int) : 'Settings';
@@ -623,9 +622,9 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
           const SizedBox(height: 8),
           Text(
             L.t(
-              'Always applied: Auckland · listing verified as currently advertised. '
+              'Always applied: the regions ticked above · listing verified as currently advertised. '
                   'Price = the advertised price, whether or not it includes on-road costs.',
-              'Luôn áp dụng: Auckland · tin đã xác minh còn đang rao. '
+              'Luôn áp dụng: các vùng đã tick ở trên · tin đã xác minh còn đang rao. '
                   'Giá = giá rao, không phân biệt đã gồm phí lăn bánh hay chưa.',
             ),
             style: Theme.of(context).textTheme.bodySmall,
@@ -656,7 +655,7 @@ class _CarsTabState extends State<CarsTab> with WidgetsBindingObserver {
               const SizedBox(width: 8),
               FilledButton.icon(
                 key: const Key('f-update'),
-                onPressed: (!changed || _savingFilters) ? null : _update,
+                onPressed: _savingFilters ? null : _update, // always enabled: reloads the list with the saved regions
                 icon: _savingFilters
                     ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.filter_alt),

@@ -133,9 +133,9 @@ class HomeShell extends StatefulWidget {
 }
 
 String get kAuthorLine => L.t(
-  'Auckland Smart Car Finder  ·  Developed by Johnny_Vu  ·  Verified used cars in Auckland from permitted sources  ·  '
+  'Auckland Smart Car Finder  ·  Developed by Johnny_Vu  ·  Verified used cars from permitted sources  ·  '
       'Evidence-based matching, no fabricated data  ·  Daily search and email at your chosen time',
-  'Auckland Smart Car Finder  ·  Phát triển bởi Johnny_Vu  ·  Xe cũ đã xác minh tại Auckland từ các nguồn được phép  ·  '
+  'Auckland Smart Car Finder  ·  Phát triển bởi Johnny_Vu  ·  Xe cũ đã xác minh từ các nguồn được phép  ·  '
       'Chọn xe dựa trên bằng chứng, không dữ liệu giả  ·  Tự tìm xe và gửi email hằng ngày theo giờ bạn chọn',
 );
 
