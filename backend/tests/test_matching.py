@@ -80,7 +80,7 @@ def test_older_than_2016_rejected():
 
 
 def test_location_filter():
-    assert matching.evaluate(mi(region="Wellington")).classification == "rejected"
+    assert matching.evaluate(mi(region="Wellington")).classification == "confirmed"  # region never rejects (owner 2026-12-29)
     assert matching.evaluate(mi(region=None)).classification == "unverified"
 
 

@@ -164,7 +164,7 @@ def test_finder_rejects_too_few_cars_non_auckland_and_unknown_platform(conn, fin
     conn.execute("UPDATE source_candidates SET status='new'")
     f, _ = finder(_site(), region="Christchurch")
     f.run()
-    assert "no complete advert with a region" in _status(conn)[1] or "suburb not recognised" in _status(conn)[1]
+    assert "added as" in _status(conn)[1]  # any region with a known yard suburb is accepted (owner 2026-12-29)
     conn.execute("UPDATE source_candidates SET status='new'")
     pages = _site()
     del pages["https://www.kiwisynth.example/stock?condition=Used"]

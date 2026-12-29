@@ -38,7 +38,7 @@ def test_every_region_is_assessed_but_only_ticked_regions_are_shown():
 
     # the server assesses a car in any region; the region choice only decides what the app shows and e-mails
     for town in ("Hamilton", "Cambridge", "Christchurch"):
-        assert matching.evaluate(mi(region=town)).classification == "potential"
+        assert matching.evaluate(mi(region=town)).classification == "confirmed"
     rows = [{"region": "Auckland"}, {"region": "Hamilton"}, {"region": "Christchurch"}, {"region": None}]
     assert [r["region"] for r in pipeline.in_selected_regions(rows, {"auckland"})] == ["Auckland"]
     assert [r["region"] for r in pipeline.in_selected_regions(rows, {"auckland", "hamilton"})] == ["Auckland", "Hamilton"]
@@ -49,7 +49,7 @@ def test_other_regions_are_assessed_and_hidden_unless_ticked():
 
     flt = filters.defaults()
     flt["regions"] = ["auckland", "hamilton", "waikato"]
-    assert matching.evaluate(mi(region="Christchurch", filters=flt)).classification == "potential"
+    assert matching.evaluate(mi(region="Christchurch", filters=flt)).classification == "confirmed"
 
 
 def test_waikato_yard_suburbs_are_known_for_the_guide():
