@@ -66,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
             rid = pipeline.run_collection(conn, s, build_providers(s), kind="manual", progress=lambda m: print(m, flush=True))
         print(json.dumps(dict(conn.execute("SELECT * FROM collection_runs WHERE id=?", (rid,)).fetchone())))
     elif a.cmd == "gaps":
-        print(json.dumps(potential_gaps(conn), indent=2))
+        print(json.dumps(potential_gaps(conn, s), indent=2))
     elif a.cmd == "status":
         last = conn.execute(
             "SELECT id, kind, status, started_at, finished_at, listings_collected, confirmed_matches, error FROM collection_runs ORDER BY id DESC LIMIT 1"
@@ -249,7 +249,7 @@ def saved_filter_summary(conn) -> dict:
     return out
 
 
-def potential_gaps(conn) -> dict:
+def potential_gaps(conn, s=None) -> dict:
     """Why potential matches are not confirmed: counts per open item and per make/model/year/variant (aggregate only)."""
     from collections import Counter
 
@@ -276,7 +276,26 @@ def potential_gaps(conn) -> dict:
             "WHERE m.classification='availability_unknown' AND l.status='active' AND l.is_synthetic=0"
         )
     )
+    # what the Cars tab would list, by yard region (counts only): stored vs after the saved region choice
+    from collections import Counter as _C
+
+    from acf import pipeline as _p
+
+    stored = _C(
+        (r[0] or "?")
+        for r in conn.execute(
+            "SELECT l.region FROM vehicle_matching_results m JOIN vehicle_listings l ON l.id=m.listing_id "
+            "WHERE m.classification IN ('confirmed','potential') AND l.is_synthetic=0 AND l.status='active'"
+        )
+    )
+    shown: dict = {}
+    if s is not None:
+        lists = _p.current_lists(conn, s, _p.db.utcnow())
+        shown = dict(_C((r.get("region") or "?") for part in ("confirmed", "potential") for r in lists[part]))
     return {
+        "region_choice": sorted(_p.selected_regions(conn)),
+        "stored_confirmed_or_potential_by_region": dict(stored),
+        "shown_confirmed_or_potential_by_region": shown,
         "learned_specs": learned,
         "potential": len(rows),
         "availability_unknown": {"total": sum(unknown_by_region.values()), "by_region": dict(unknown_by_region)},
