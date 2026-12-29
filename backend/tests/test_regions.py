@@ -24,7 +24,7 @@ def test_canonical_region(town, expected):
 
 
 def test_default_region_is_auckland_and_validation_accepts_choices():
-    assert filters.defaults()["regions"] == ["auckland"]
+    assert filters.defaults()["regions"] == ["auckland", "hamilton", "waikato"]
     out = filters.validate({"regions": ["hamilton", "waikato"]}, this_year=2026)
     assert out["regions"] == ["hamilton", "waikato"]
     with pytest.raises(filters.FilterError):

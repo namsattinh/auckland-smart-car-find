@@ -379,7 +379,7 @@ def test_filters_defaults_update_persist_and_reapply(settings, client, token):
         "km_from": 0,
         "km_to": 120000,
         "origins": ["EU", "JP", "KR"],
-        "regions": ["auckland"],
+        "regions": ["auckland", "hamilton", "waikato"],
         "engine_min_l": "1.5",
         "price_from": 0,
         "price_to": 35000,

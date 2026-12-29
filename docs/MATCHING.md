@@ -16,7 +16,7 @@ text is **never** evidence of absence; unknown equipment alone never rejects a c
 Owner-adjustable rules come from the Cars-tab filter (`acf/filters.py`, stored in `user_settings.filters_json`,
 changed with the app's **Update** button). Defaults are shown in brackets.
 1. **Availability:** `active` and verified within `ACF_VERIFY_MAX_AGE_HOURS` (26). Sold/expired/withdrawn → rejected.
-2. **Region:** the Cars-tab region list (owner 2026-12-28; default Auckland; Hamilton and Waikato optional). Unknown → unverified; a region not selected, or another town → rejected. Towns: `acf/regions.py`.
+2. **Region:** the Cars-tab region list (owner 2026-12-28; default changed 2026-12-29 to Auckland, Hamilton and Waikato; the owner can untick any). Unknown → unverified; a region not selected, or another town → rejected. Towns: `acf/regions.py`.
 3. **Body** [RV/SUV, Station wagon] (default since 2026-12-07; was + Hatchback). Choices: RV/SUV, station wagon, hatchback, sedan, coupe,
    convertible, people mover, ute, van. Unknown body → potential (an unknown body whose size is evidenced as ≥ Evoque
    counts as RV/SUV when RV/SUV is selected).
