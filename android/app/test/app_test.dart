@@ -854,7 +854,7 @@ void main() {
     expect(find.byKey(const Key('f-size')), findsNothing); // size is no longer a condition (owner 2026-12-07)
     expect(find.text('Hybrid (HEV, full hybrid), Plug-in hybrid (PHEV)'), findsOneWidget);
     final upd = find.byKey(const Key('f-update'));
-    expect(t.widget<ButtonStyleButton>(upd).onPressed, isNull); // nothing changed yet
+    expect(t.widget<ButtonStyleButton>(upd).onPressed, isNotNull); // always enabled: Update reloads the list (owner 2026-12-30)
     // Fuel: add Petrol through the drop-down check-box list
     await t.tap(find.byKey(const Key('f-fuel')));
     await t.pumpAndSettle();
